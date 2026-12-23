@@ -51,7 +51,7 @@ export const GAMES: GameMeta[] = [
     tagline: 'Same grid · 80 seconds · most points wins · 2–4 players',
     rules: [
       { title: 'Same grid, all of you', body: 'Two to four players get the same 4×4 letter grid at the same moment.' },
-      { title: 'Drag to spell', body: 'Swipe through letters that touch — across, down or diagonal. Each tile once per word, 3 letters minimum.' },
+      { title: 'Drag to spell', body: 'Swipe through letters that touch — across, down or diagonal. Each tile once per word, 3 letters minimum. Ghanaian words like KENTE and FUFU count too.' },
       { title: 'Longer is better', body: '3 letters = 100, 4 = 400, 5 = 800, 6 = 1400, 7 = 1800, 8+ = 2200.' },
       { title: 'Beat the clock', body: 'After 80 seconds the board locks. Highest score wins — words only you found are marked.' },
     ],
@@ -66,12 +66,12 @@ export const GAMES: GameMeta[] = [
     modes: 'online',
     status: 'live',
     players: [2, 4],
-    tagline: 'Same letters · 5 rounds · first to solve wins · 2–4 players',
+    tagline: 'Same letters · best of 5 rounds · first to solve wins · 2–4 players',
     rules: [
       { title: 'Same letters, all of you', body: 'Two to four players. Each round you all get the same scrambled word — 5 letters at first, up to 7 by the last round.' },
       { title: 'Tap to spell', body: 'Tap the letters in order to build your answer. Tap a placed letter to take it back, or Shuffle for a fresh look.' },
-      { title: 'First one wins the round', body: 'It checks itself once every letter is placed. Any real word that uses all the letters counts.' },
-      { title: '60 seconds a round', body: 'If nobody gets it in time, nobody scores. Most rounds won after five takes the match.' },
+      { title: 'First one wins the round', body: 'It checks itself once every letter is placed. Any real word that uses all the letters counts, Ghanaian ones too.' },
+      { title: '60 seconds a round', body: 'If nobody gets it in time, nobody scores. Most rounds won out of five takes the match, and it stops as soon as nobody can catch the leader.' },
     ],
   },
   {
@@ -88,7 +88,7 @@ export const GAMES: GameMeta[] = [
     tagline: 'Hide a word · crack theirs · six guesses each',
     rules: [
       { title: 'Hide a word', body: 'You each pick a secret 5-letter word: type it on the keys or tap Random. It has to be an everyday word, so nobody hides something obscure.' },
-      { title: 'Take turns guessing', body: 'One guess a turn at the other’s word; any real 5-letter word counts. Green is the right letter in the right spot, yellow is in the word somewhere else, grey isn’t in it. The keys keep track.' },
+      { title: 'Take turns guessing', body: 'One guess a turn at the other’s word; any real 5-letter word counts, KENTE and BANKU included. Green is the right letter in the right spot, yellow is in the word somewhere else, grey isn’t in it. The keys keep track.' },
       { title: 'Crack it first', body: 'Six guesses each. Turns go in pairs, so if the first player cracks it the other still gets their matching guess: crack it too and it’s a draw. Nobody cracks it in six? Also a draw.' },
       { title: 'No peeking', body: 'Online, your word never leaves your phone: it answers each guess with the colours, and you only see the colours of their guesses at yours. At the end both words are revealed and checked against what was locked in and every colour given.' },
     ],
@@ -109,7 +109,7 @@ export const GAMES: GameMeta[] = [
       { title: 'Set a word', body: 'Each round one player picks a secret word — tap a suggestion or type your own (letters only, 3–20). Only its length is shown.' },
       { title: 'Guess letters', body: 'The other player taps letters. Right ones fill in everywhere they appear; each wrong one adds a part to the hangman.' },
       { title: 'Six strikes', body: 'Find the whole word before the sixth wrong guess and you escape — that round is yours. Otherwise the setter takes it.' },
-      { title: 'Swap and settle it', body: 'Two rounds, roles swapped. Most rounds wins; one each is a draw. Online, the word never leaves the setter’s phone, and it’s checked against what they locked in when it’s revealed.' },
+      { title: 'Swap and settle it', body: 'Two rounds, roles swapped. Most rounds wins; at one each, fewer wrong letters takes it. Online, the word never leaves the setter’s phone, and it’s checked against what they locked in when it’s revealed.' },
     ],
   },
   {

@@ -32,6 +32,7 @@ import { ScoreCard } from '../../match/ScoreCard'
 import type { Seated } from '../../match/types'
 import { useAwayPlayers } from '../../match/useOpponentAway'
 import { wordhuntFeats } from './feats'
+import { usePlayback } from './usePlayback'
 import '../../styles/wordhunt.css'
 
 export interface WordHuntState {
@@ -324,13 +325,17 @@ function Results({ room, me, st, mine, grid, exit }: { room: Room; me: Me; st: W
   // everyone else left after the round: results stand, but there's no one to rematch
   const oppGone = room.status === 'abandoned' || !others.length || others.every((p) => !p.online)
 
+  // the words come back one at a time, shortest first, before the result is called
+  const playback = usePlayback(Math.max(0, ...lists.map((l) => l.length)), play)
+  const { done } = playback
+
   const cheered = useRef(false)
   useEffect(() => {
-    if (iWon && !cheered.current) {
+    if (iWon && done && !cheered.current) {
       cheered.current = true
       play('findBig')
     }
-  }, [iWon, play])
+  }, [iWon, done, play])
 
   // The host deals the next grid once everyone is ready.
   const dealt = useRef(false)
@@ -344,6 +349,10 @@ function Results({ room, me, st, mine, grid, exit }: { room: Room; me: Me; st: W
     play('tap')
     set(ref(db, `${roomPath(GAME, room.code)}/state/ready/${me.id}`), true).catch(() => {})
   }
+
+  const ranked = (i: number) => [...lists[i]].sort((a, b) => b.length - a.length || a.localeCompare(b))
+  /** the points of the words that have landed so far */
+  const shownScore = (i: number) => totalScore(ranked(i).slice(Math.max(0, lists[i].length - playback.step)))
 
   const headline = winner === -1 ? 'Draw' : iWon ? 'You win' : `${name(winner)} wins`
 
@@ -380,19 +389,25 @@ function Results({ room, me, st, mine, grid, exit }: { room: Room; me: Me; st: W
   const winSide = winner !== -1 && seated[winner].seat < 2 ? (seated[winner].seat as 0 | 1) : null
 
   return (
-    <main className="wh wh-results screen-in">
-      {iWon && <Confetti />}
+    <main className={`wh wh-results screen-in${done ? '' : ' wh-results--counting'}`} onClick={playback.skip}>
+      {iWon && done && <Confetti />}
       <div className="wh-results__head">
-        {winSide !== null && <VsBlock mood="win" side={winSide} eyes size={64} />}
+        {winSide !== null && (
+          <div className="wh-results__mascot" key={`mascot-${done}`}>
+            <VsBlock mood="win" side={winSide} eyes size={64} />
+          </div>
+        )}
         <p className="label">
           Round {st.round} · final{many ? ` · ${seated.length} players` : ''}
         </p>
-        <h1 className={`wh-results__title${iWon ? ' wh-results__title--win' : ''}`}>{headline}</h1>
+        <h1 key={String(done)} className={`wh-results__title${!done ? ' wh-results__title--wait' : iWon ? ' wh-results__title--win' : ''}`}>
+          {done ? headline : 'Counting up'}
+        </h1>
         <p className="wh-results__line">
           {scores.map((x, i) => (
             <span key={i} className="wh-results__n">
               {i > 0 && <span>—</span>}
-              {x.toLocaleString()}
+              {(done ? x : shownScore(i)).toLocaleString()}
             </span>
           ))}
         </p>
@@ -401,23 +416,25 @@ function Results({ room, me, st, mine, grid, exit }: { room: Room; me: Me; st: W
       <div className="wh-cols">
         {seated.map((p, i) => {
           const other = foundByOthers(i)
-          const sorted = [...lists[i]].sort((a, b) => b.length - a.length || a.localeCompare(b))
+          const sorted = ranked(i)
+          // the shortest is at the bottom, so the best word is always the last to land
+          const from = sorted.length - playback.step
           return (
-            <section key={p.id} className={`wh-col wh-col--${p.seat}${winner === i ? ' wh-col--win' : ''}`}>
+            <section key={p.id} className={`wh-col wh-col--${p.seat}${done && winner === i ? ' wh-col--win' : ''}`}>
               <header>
                 <span className="wh-col__name">
                   {p.name}
                   {p.id === me.id && <em> · you</em>}
                   {left(i) && <em> · left</em>}
                 </span>
-                <span className="wh-col__score">{scores[i].toLocaleString()}</span>
+                <span className="wh-col__score">{(done ? scores[i] : shownScore(i)).toLocaleString()}</span>
               </header>
               {sorted.length ? (
-                <ul>
-                  {sorted.map((w) => {
+                <ul ref={playback.follow}>
+                  {sorted.map((w, k) => {
                     const only = !other.has(w)
                     return (
-                      <li key={w} className={only ? 'only' : ''}>
+                      <li key={w} className={`${only ? 'only' : ''}${!done && k < from ? ' wh-later' : ''}`} data-now={!done && k === Math.max(0, from) ? '' : undefined}>
                         <span>{w}</span>
                         {only && <span className="stamp">Only</span>}
                         <b>+{score(w)}</b>
@@ -433,7 +450,9 @@ function Results({ room, me, st, mine, grid, exit }: { room: Room; me: Me; st: W
         })}
       </div>
 
-      {missed.length > 0 && (
+      <p className="wh-key">Yellow: a word only that player found</p>
+
+      {done && missed.length > 0 && (
         <section className="wh-missed">
           <p className="label">Nobody found · {missed.length} words</p>
           <ul>
@@ -444,7 +463,7 @@ function Results({ room, me, st, mine, grid, exit }: { room: Room; me: Me; st: W
         </section>
       )}
 
-      <RivalryLine r={rivalry} />
+      {done && <RivalryLine r={rivalry} />}
       <ResultActions
         card={card}
         message={message}

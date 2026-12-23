@@ -131,6 +131,30 @@ export function wins(live: Live): [number, number] {
   return w
 }
 
+export interface Verdict {
+  winner: Seat | -1
+  /** what settled it when the rounds were level: fewer wrong letters, or (both hanged) more of the word found */
+  tie?: { by: 'wrong' | 'found'; n: [number, number] }
+}
+
+/**
+ * Who won the match. Most rounds first. One each: the guesser who tried fewer wrong letters. If both
+ * were hanged they had six each, so it goes to whoever had found more of their word. A forfeited round
+ * was never played out, so there's nothing to compare and it stays a draw.
+ */
+export function verdict(live: Live): Verdict {
+  const [a, b] = wins(live)
+  if (a !== b) return { winner: a > b ? 0 : 1 }
+  // the round each seat guessed in
+  const [r0, r1] = ([0, 1] as Seat[]).map((s) => (live.rounds ?? []).find((r) => r.setter !== s))
+  if (!r0?.outcome || !r1?.outcome || r0.outcome === 'forfeit' || r1.outcome === 'forfeit') return { winner: -1 }
+  if (r0.wrong !== r1.wrong) return { winner: r0.wrong < r1.wrong ? 0 : 1, tie: { by: 'wrong', n: [r0.wrong, r1.wrong] } }
+  if (r0.outcome !== 'hanged') return { winner: -1 }
+  const share = (r: Round) => Math.round((100 * r.masked.replace(/_/g, '').length) / r.length)
+  const f: [number, number] = [share(r0), share(r1)]
+  return f[0] === f[1] ? { winner: -1 } : { winner: f[0] > f[1] ? 0 : 1, tie: { by: 'found', n: f } }
+}
+
 function withRound(live: Live, r: Round): Live {
   const rounds = [...(live.rounds ?? [])]
   rounds[live.round] = r

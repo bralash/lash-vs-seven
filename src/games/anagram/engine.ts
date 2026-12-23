@@ -70,6 +70,15 @@ export interface RoundTimes {
   solve: Solve | null
 }
 
+/** True once nobody can catch the leader in the rounds left, not even for a draw. */
+export function isDecided(winners: (string | undefined)[], roundsLeft: number) {
+  const tally = new Map<string, number>()
+  for (const by of winners) if (by) tally.set(by, (tally.get(by) ?? 0) + 1)
+  const [first = 0, second = 0] = [...tally.values()].sort((a, b) => b - a)
+  return first - second > roundsLeft
+}
+
+/** The rounds of the match, up to ROUNDS of them: it stops at the one that decides it. */
 export function timeline(startedAt: number, solved: SolveMap | undefined): RoundTimes[] {
   const rounds: RoundTimes[] = []
   let t = startedAt + COUNTDOWN_MS
@@ -79,6 +88,7 @@ export function timeline(startedAt: number, solved: SolveMap | undefined): Round
     const solve = s && s.at <= limit ? s : null
     const end = solve ? Math.max(solve.at, t) : limit
     rounds.push({ start: t, end, revealEnd: end + REVEAL_MS, solve })
+    if (isDecided(rounds.map((x) => x.solve?.by), ROUNDS - 1 - r)) break
     t = end + REVEAL_MS
   }
   return rounds

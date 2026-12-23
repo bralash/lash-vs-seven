@@ -83,75 +83,145 @@
   background: var(--board);
   box-shadow: var(--shadow-lg);
 }
-.hm-gallows { width: clamp(150px, 46vw, 220px); height: auto; overflow: visible; }
+/* short phones get a smaller one, so the keyboard stays on screen */
+.hm-gallows { width: clamp(120px, min(46vw, 21svh), 220px); height: auto; overflow: visible; }
 /* wider screens: gallows beside the word */
 @media (width >= 640px) {
   .hm-stage { grid-template-columns: minmax(150px, 34%) 1fr; }
   .hm-gallows { width: 100%; }
 }
-.hm-gallows path, .hm-gallows circle {
-  fill: none;
-  stroke-width: 5;
-  stroke-linecap: square;
-  stroke-linejoin: miter;
-}
+.hm-frame path, .hm-rope, .hm-limb, .hm-sleeve, .hm-line, .hm-head__knot { fill: none; stroke-linecap: square; stroke-linejoin: miter; }
 
-/* 1 — the frame draws itself in at the start of each round, then the rope drops */
-.hm-gallows__frame { stroke: var(--paper-2); }
-.hm-gallows__frame path, .hm-gallows__rope {
+/* 1. the frame draws itself in at the start of each round, then the rope drops */
+.hm-frame { stroke: #a9743f; stroke-width: 7; }
+.hm-frame path, .hm-rope {
   stroke-dasharray: 1;
   animation: hm-draw .35s calc(var(--i, 0) * .18s) ease-out both;
 }
-.hm-gallows__rope { stroke: var(--paper-2); --i: 4; }
+.hm-rope { --i: 4; stroke: var(--paper-2); stroke-width: 3.5; transform-origin: 100px 10px; }
 @keyframes hm-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
-/* 2 — each wrong guess drops a part in with a bounce, and he flinches */
-.hm-gallows__man { color: var(--hit); stroke: currentColor; transform-origin: 86px 32px; }
-.hm-gallows__man > path, .hm-gallows__man > circle { animation: hm-part .45s var(--ease-snap) both; }
+/* 2. what he's made of */
+.hm-gallows { --shirt: var(--lash); --skin: var(--paper); }
+.hm-gallows--s1 { --shirt: var(--seven); }
+.hm-head__edge { fill: var(--hit-deep); }
+.hm-head__tile { fill: var(--skin); transition: fill .3s; }
+.hm-head__hole { fill: var(--ink); }
+.hm-head__knot { stroke: var(--paper-2); stroke-width: 3.5; }
+.hm-line { stroke: var(--ink); stroke-width: 3; }
+.hm-mouth { fill: var(--ink); }
+.hm-white { fill: #fff; stroke: var(--ink); stroke-width: 2; }
+.hm-tongue { fill: #ff8f9a; stroke: var(--ink); stroke-width: 2; }
+.hm-sweat { fill: #8ec5ff; stroke: var(--ink); stroke-width: 2; }
+.hm-shirt { fill: var(--shirt); }
+.hm-shorts { fill: #4b4558; }
+.hm-limb { stroke: var(--paper); stroke-width: 6; stroke-linecap: butt; }
+.hm-sleeve { stroke: var(--shirt); stroke-width: 9; stroke-linecap: butt; }
+.hm-hand { fill: var(--paper); }
+.hm-shoe { fill: var(--hit); }
+
+/* 3. each part drops in; he winces at a wrong guess and hops at a right one */
+.hm-part { animation: hm-part .4s var(--ease-snap) both; }
 @keyframes hm-part { from { opacity: 0; transform: translateY(-14px); } }
-.hm-flinch-0 { animation: hm-flinch-a .45s ease-out; }
-.hm-flinch-1 { animation: hm-flinch-b .45s ease-out; }
-@keyframes hm-flinch-a { 20% { transform: translateX(-3px) rotate(-6deg); } 50% { transform: translateX(2px) rotate(4deg); } 80% { transform: rotate(-1deg); } }
-@keyframes hm-flinch-b { 20% { transform: translateX(-3px) rotate(-6deg); } 50% { transform: translateX(2px) rotate(4deg); } 80% { transform: rotate(-1deg); } }
+[class^="hm-react"] { transform-origin: 100px 32px; }
+.hm-react-wince-0 { animation: hm-wince-a .45s ease-out; }
+.hm-react-wince-1 { animation: hm-wince-b .45s ease-out; }
+.hm-react-hop-0 { animation: hm-hop-a .5s ease-out; }
+.hm-react-hop-1 { animation: hm-hop-b .5s ease-out; }
+@keyframes hm-wince-a { 20% { transform: translateX(-3px) rotate(-7deg); } 50% { transform: translateX(2px) rotate(5deg); } 80% { transform: rotate(-1deg); } }
+@keyframes hm-wince-b { 20% { transform: translateX(-3px) rotate(-7deg); } 50% { transform: translateX(2px) rotate(5deg); } 80% { transform: rotate(-1deg); } }
+@keyframes hm-hop-a { 25%, 75% { transform: translateY(-6px); } 50% { transform: translateY(0); } }
+@keyframes hm-hop-b { 25%, 75% { transform: translateY(-6px); } 50% { transform: translateY(0); } }
 .hm-key--miss { animation: hm-shake .35s ease-out; }
 @keyframes hm-shake { 25% { translate: -4px 0; } 50% { translate: 4px 0; } 75% { translate: -2px 0; } }
 
-/* 5 — his face: blinks, glances about, sours as the guesses run out */
-.hm-gallows .hm-face path { stroke-width: 2.2; stroke-linecap: round; }
-.hm-face rect { fill: currentColor; stroke: none; }
-.hm-face__eyes { animation: hm-blink 3.8s infinite, hm-glance 6s steps(1) infinite; transform-box: fill-box; transform-origin: center; }
+/* 4. joints. Every pose sets where a limb rests; the moving ones swing from there. */
+.hm-hang { transform-origin: 100px 10px; animation: hm-sway 1.8s ease-in-out infinite alternate; }
+@keyframes hm-sway { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+.hm-arm, .hm-fore, .hm-leg, .hm-shin { transition: transform .3s var(--ease-out); }
+.hm-arm--l { transform-origin: 87px 70px; transform: rotate(22deg); }
+.hm-arm--r { transform-origin: 113px 70px; transform: rotate(-22deg); }
+.hm-fore--l { transform-origin: 87px 82px; }
+.hm-fore--r { transform-origin: 113px 82px; }
+.hm-leg--l { transform-origin: 91px 101px; transform: rotate(4deg); }
+.hm-leg--r { transform-origin: 109px 101px; transform: rotate(-4deg); }
+.hm-shin--l { transform-origin: 91px 110px; }
+.hm-shin--r { transform-origin: 109px 110px; }
+
+/* one arm: he waves with it */
+.hm-gallows--calm .hm-arm--l { transform: rotate(112deg); }
+.hm-gallows--calm .hm-fore--l { transform: rotate(8deg); animation: hm-wave .45s ease-in-out 8 alternate; }
+@keyframes hm-wave { to { transform: rotate(62deg); } }
+/* two arms: he twiddles his thumbs */
+.hm-gallows--uneasy .hm-arm--l { transform: rotate(18deg); }
+.hm-gallows--uneasy .hm-arm--r { transform: rotate(-18deg); }
+.hm-gallows--uneasy .hm-fore--l { transform: rotate(-82deg); animation: hm-fidget-l .4s ease-in-out infinite alternate; }
+.hm-gallows--uneasy .hm-fore--r { transform: rotate(82deg); animation: hm-fidget-r .4s ease-in-out infinite alternate; }
+@keyframes hm-fidget-l { to { transform: rotate(-104deg); } }
+@keyframes hm-fidget-r { to { transform: rotate(104deg); } }
+/* one guess left: hands to his cheeks, legs running on nothing */
+.hm-gallows--panic .hm-arm--l { transform: rotate(98deg); }
+.hm-gallows--panic .hm-arm--r { transform: rotate(-98deg); }
+.hm-gallows--panic .hm-fore--l { transform: rotate(108deg); }
+.hm-gallows--panic .hm-fore--r { transform: rotate(-108deg); }
+.hm-gallows--panic .hm-drop { animation: hm-tremble .16s linear infinite; }
+@keyframes hm-tremble { 50% { transform: translateX(.8px); } }
+.hm-gallows--panic .hm-leg--l { animation: hm-kick .32s ease-in-out infinite alternate; }
+.hm-gallows--panic .hm-shin--l { transform: rotate(18deg); }
+@keyframes hm-kick { from { transform: rotate(-22deg); } to { transform: rotate(34deg); } }
+
+/* 5. his face */
+.hm-eyes { transform-box: fill-box; transform-origin: center; animation: hm-blink 3.8s infinite, hm-glance 6s steps(1) infinite; }
 @keyframes hm-blink { 0%, 93%, 100% { scale: 1 1; } 96% { scale: 1 .1; } }
-@keyframes hm-glance { 0%, 100% { translate: 0 0; } 30% { translate: -1.5px .8px; } 60% { translate: 1.5px .8px; } }
-.hm-face__mouth { transition: d .3s; }
-.hm-face--worried .hm-face__mouth { animation: hm-wobble .5s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
-@keyframes hm-wobble { to { transform: translateY(.6px) scaleX(.9); } }
-.hm-face--worried { animation: hm-tremble .18s linear infinite; }
-@keyframes hm-tremble { 50% { transform: translateX(.6px); } }
+@keyframes hm-glance { 0%, 100% { translate: 0 0; } 30% { translate: -2.5px 1px; } 60% { translate: 2.5px 1px; } }
+.hm-pupils { animation: hm-dart 1.4s steps(1) infinite; }
+@keyframes hm-dart { 0%, 100% { transform: translate(-1.5px, 0); } 35% { transform: translate(1.5px, 1px); } 70% { transform: translate(0, 2px); } }
+.hm-mouth--shake { transform-box: fill-box; transform-origin: center; animation: hm-wobble .3s ease-in-out infinite alternate; }
+@keyframes hm-wobble { to { transform: scale(.8, 1.1); } }
+.hm-sweat { animation: hm-sweat 1.1s ease-in infinite; }
+@keyframes hm-sweat { 0% { opacity: 0; transform: translateY(-3px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(16px); } }
 
-/* hanged: red, swinging */
-.hm-gallows--hanged .hm-gallows__man { color: var(--strike); }
-.hm-gallows--hanged .hm-gallows__body { animation: hm-swing 1.6s ease-in-out infinite; transform-origin: 86px 10px; }
-@keyframes hm-swing { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+/* 6. hanged: he turns red, goes limp and swings; one shoe drops off */
+.hm-gallows--limp { --skin: #f0695f; }
+.hm-gallows--limp .hm-hang { animation: hm-swing 1.5s ease-in-out infinite alternate; }
+@keyframes hm-swing { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+.hm-gallows--limp .hm-arm--l { transform: rotate(5deg); }
+.hm-gallows--limp .hm-arm--r { transform: rotate(-5deg); }
+.hm-gallows--limp .hm-head { transform: rotate(7deg); transform-origin: 100px 32px; transition: transform .4s var(--ease-out); }
+.hm-shoe--fallen { transform-box: fill-box; transform-origin: center; animation: hm-shoe-fall .55s .35s cubic-bezier(.5, 0, .9, .6) both; }
+@keyframes hm-shoe-fall { from { transform: translateY(-22px); } 85% { transform: translateY(0) rotate(-14deg); } to { transform: none; } }
 
-/* 6 — escaped: the rope snaps, he drops to the ground, arms up, and jumps for joy */
-.hm-gallows--escaped .hm-gallows__man { color: var(--good); }
-.hm-gallows--escaped .hm-gallows__rope { animation: hm-snap .5s ease-in both; transform-origin: 86px 10px; }
-@keyframes hm-snap { 0% { stroke-dashoffset: 0; } 30% { transform: scaleY(1.08); } 100% { stroke-dashoffset: 0; transform: scaleY(.25); opacity: .9; } }
-.hm-gallows--escaped .hm-gallows__body { animation: hm-drop .45s cubic-bezier(.5, 0, .9, .6) .25s both, hm-jump .5s ease-in-out 1.1s infinite alternate; }
-@keyframes hm-drop { from { transform: translateY(0); } to { transform: translateY(23px); } }
-@keyframes hm-jump { from { transform: translateY(23px) scale(1.04, .96); } to { transform: translateY(8px); } }
-.hm-gallows--escaped .hm-gallows__man > path { transition: d .25s var(--ease-snap) .6s; }
-.hm-gallows__burst rect {
-  fill: var(--hit);
-  stroke: none;
-  transform-origin: 86.5px 60.5px;
-  animation: hm-burst .8s .75s var(--ease-out) both;
+/* 7. escaped: the rope snaps, he lands on the ground and dances */
+.hm-gallows--free { --skin: #7fd6a4; }
+.hm-gallows--free .hm-hang { animation: none; }
+.hm-gallows--free .hm-rope { transform: scaleY(.35); animation: hm-snap .45s ease-out both; }
+@keyframes hm-snap { from { transform: none; } 30% { transform: scaleY(1.08); } }
+.hm-gallows--free .hm-drop {
+  transform: translateY(20px);
+  transform-origin: 100px 129px;
+  animation: hm-land .55s cubic-bezier(.5, 0, .9, .6) .15s both, hm-dance .36s ease-in-out .85s infinite alternate;
 }
-.hm-gallows__burst rect:nth-child(3n) { fill: var(--lash); }
-.hm-gallows__burst rect:nth-child(3n + 1) { fill: var(--seven); }
+@keyframes hm-land { from { transform: none; } 70% { transform: translateY(20px); } 85% { transform: translateY(20px) scale(1.08, .86); } to { transform: translateY(20px); } }
+@keyframes hm-dance { from { transform: translateY(20px) rotate(-4deg); } 50% { transform: translateY(11px); } to { transform: translateY(20px) rotate(4deg); } }
+.hm-gallows--free .hm-arm--l { transform: rotate(138deg); animation: hm-cheer-l .36s ease-in-out .85s infinite alternate; }
+.hm-gallows--free .hm-arm--r { transform: rotate(-138deg); animation: hm-cheer-r .36s ease-in-out .85s infinite alternate; }
+@keyframes hm-cheer-l { to { transform: rotate(100deg); } }
+@keyframes hm-cheer-r { from { transform: rotate(-100deg); } to { transform: rotate(-138deg); } }
+.hm-gallows--free .hm-leg--l { animation: hm-step-l .72s ease-in-out .85s infinite; }
+.hm-gallows--free .hm-leg--r { animation: hm-step-r .72s ease-in-out .85s infinite; }
+@keyframes hm-step-l { 25% { transform: rotate(32deg); } 50%, 100% { transform: rotate(4deg); } }
+@keyframes hm-step-r { 0%, 50% { transform: rotate(-4deg); } 75% { transform: rotate(-32deg); } }
+.hm-burst rect {
+  fill: var(--hit);
+  transform-origin: 100px 80px;
+  animation: hm-burst .8s .6s var(--ease-out) both;
+}
+.hm-burst rect:nth-child(3n) { fill: var(--lash); }
+.hm-burst rect:nth-child(3n + 1) { fill: var(--seven); }
 @keyframes hm-burst {
-  from { transform: rotate(var(--a)) translateY(0) scale(.3); opacity: 1; }
-  to { transform: rotate(var(--a)) translateY(-46px) scale(1); opacity: 0; }
+  from { transform: rotate(var(--a)) scale(.3); opacity: 0; }
+  20% { opacity: 1; }
+  to { transform: rotate(var(--a)) translateY(-54px) scale(1); opacity: 0; }
 }
 
 .hm-stage__word { display: grid; gap: 10px; justify-items: center; min-width: 0; }
@@ -236,8 +306,11 @@
 .hm-rounds__row--0 { border-left-color: var(--lash); }
 .hm-rounds__row--1 { border-left-color: var(--seven); }
 .hm-rounds__row strong { font-family: var(--display); font-weight: 400; font-size: 20px; letter-spacing: .06em; }
+.hmm-results__tie { max-width: 34ch; text-wrap: balance; color: var(--ink-soft); }
 .hm-rounds__note { text-align: right; color: var(--ink-soft); }
 
 @media (prefers-reduced-motion: reduce) {
+  /* the poses still change, they just don't move */
+  .hm-burst, .hm-sweat { display: none; }
   .hm-gallows *, .hm-tile--new, .hm-key--miss { animation: none !important; }
 }

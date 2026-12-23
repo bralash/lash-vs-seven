@@ -1,5 +1,6 @@
 import { ref, runTransaction, set } from 'firebase/database'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLetterSlide } from './useLetterSlide'
 import { db } from '../../lib/firebase'
 import { useServerNow } from '../../lib/serverTime'
 import { useSound } from '../../lib/sound'
@@ -24,6 +25,7 @@ import {
   ROUNDS,
   ROUND_MS,
   isAnswer,
+  isDecided,
   phaseAt,
   pickTargets,
   roundKey,
@@ -70,7 +72,7 @@ export const anagramSense: OpsSense = {
     const st = state as unknown as AnagramState
     for (let r = ROUNDS - 1; r >= 0; r--) {
       const solve = st.solved?.[roundKey(r)]
-      if (solve) return { winner: 0, by: solve.by, tag: `${st.match}:${r}`, final: r === ROUNDS - 1 }
+      if (solve) return { winner: 0, by: solve.by, tag: `${st.match}:${r}`, final: r === ROUNDS - 1 || isDecided(Array.from({ length: r + 1 }, (_, i) => st.solved?.[roundKey(i)]?.by), ROUNDS - 1 - r) }
     }
     return null
   },
@@ -95,7 +97,7 @@ export function AnagramMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
   const wins = (p: Seated | null) => (p ? rounds.filter((x) => x.solve?.by === p.id).length : 0)
 
   const abandoned = room.status === 'abandoned'
-  const lastEnd = rounds[ROUNDS - 1].revealEnd
+  const lastEnd = rounds[rounds.length - 1].revealEnd
   const endedEarly = abandoned && (room.endedAt ?? 0) < lastEnd
   const inMatch = !abandoned && phase !== 'results'
 
@@ -127,6 +129,7 @@ export function AnagramMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
   }, [phase, target])
 
   const canPlay = phase === 'play' && !round.solve && !claimLost
+  const slide = useLetterSlide(roundId, picked, order)
   const attempt = picked.map((i) => scrambled[i]).join('')
 
   // mirror my progress so the opponent sees letters filling in
@@ -202,11 +205,13 @@ export function AnagramMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
       const ch = e.key.toUpperCase()
       if (!/^[A-Z]$/.test(ch)) return
       const free = order.find((i) => scrambled[i] === ch && !picked.includes(i))
-      if (free !== undefined) place(free)
+      if (free === undefined) return
+      slide.skip() // typing goes too fast to watch each letter travel
+      place(free)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [canPlay, order, picked, scrambled, place, backspace, clear, reshuffle])
+  }, [canPlay, order, picked, scrambled, place, backspace, clear, reshuffle, slide])
 
   /* ── sounds on phase changes ───────────────────────────────────────── */
   const secsLeft = Math.max(0, Math.ceil((round.start + ROUND_MS - now) / 1000))
@@ -275,9 +280,9 @@ export function AnagramMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
       <RoundPips rounds={rounds} current={r} seats={seats} />
 
       {phase === 'reveal' ? (
-        <Reveal r={r} round={round} target={target} seats={seats} me={me} last={r === ROUNDS - 1} now={now} />
+        <Reveal r={r} round={round} target={target} seats={seats} me={me} last={r === rounds.length - 1} now={now} />
       ) : (
-        <div className="ag-play">
+        <div className="ag-play" ref={slide.stage}>
           <p className="label ag-len">
             Round {r + 1} · {scrambled.length} letters
           </p>
@@ -293,6 +298,7 @@ export function AnagramMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
               return (
                 <button
                   key={k}
+                  data-letter={i}
                   type="button"
                   className={`ag-tile ag-slot${i === undefined ? ' ag-slot--empty' : ''}`}
                   onClick={() => unplace(k)}
@@ -312,6 +318,7 @@ export function AnagramMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
               return (
                 <button
                   key={i}
+                  data-letter={used ? undefined : i}
                   type="button"
                   className={`ag-tile${used ? ' ag-tile--used' : ''}`}
                   onClick={() => place(i)}
@@ -362,9 +369,11 @@ export function AnagramMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
 function RoundPips({ rounds, current, seats }: { rounds: RoundTimes[]; current: number; seats: (Seated | null)[] }) {
   return (
     <ol className="ag-pips" aria-label={`Round ${current + 1} of ${ROUNDS}`}>
-      {rounds.map((x, i) => {
-        const seat = x.solve ? seats.find((p) => p?.id === x.solve!.by)?.seat : undefined
-        const state = i < current || (i === current && x.solve) ? (seat !== undefined ? `won-${seat}` : 'none') : i === current ? 'now' : 'next'
+      {Array.from({ length: ROUNDS }, (_, i) => {
+        // a round the match may not get to has no times yet
+        const x = rounds[i]
+        const seat = x?.solve ? seats.find((p) => p?.id === x.solve!.by)?.seat : undefined
+        const state = i < current || (i === current && x?.solve) ? (seat !== undefined ? `won-${seat}` : 'none') : i === current ? 'now' : 'next'
         return (
           <li key={i} className={`ag-pip ag-pip--${state}`}>
             <span>{i + 1}</span>

@@ -76,12 +76,13 @@
 .ag-tile--used { background: var(--tile-hi); border-bottom-color: var(--tile); box-shadow: none; color: transparent; }
 .ag-tile:disabled { cursor: default; }
 
-.ag-slot { background: var(--hit); border-bottom-color: var(--hit-deep); }
+/* letters slide in from the pool (useLetterSlide), over the top of it */
+.ag-slots { position: relative; z-index: 1; }
+.ag-slot { animation: none; background: var(--hit); border-bottom-color: var(--hit-deep); }
 .ag-slot--empty {
   background: transparent;
   border: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent);
   box-shadow: none;
-  animation: none;
 }
 .ag-slots--wrong .ag-slot:not(.ag-slot--empty) { background: var(--strike); color: var(--paper); border-bottom-color: #9e1a10; }
 .ag-slots--wrong { animation: shake .35s ease both; }

@@ -1,8 +1,8 @@
 import type { FeatDef } from '../../match/feats'
-import { ROUNDS, type RoundTimes } from './engine'
+import type { RoundTimes } from './engine'
 
 export const ANAGRAM_FEATS: FeatDef[] = [
-  { id: 'anagram:fullhouse', game: 'anagram', name: 'Full house', blurb: `Won all ${ROUNDS} rounds of a match.` },
+  { id: 'anagram:fullhouse', game: 'anagram', name: 'Full house', blurb: 'Won every round of a match.' },
   { id: 'anagram:comeback', game: 'anagram', name: 'Comeback', blurb: 'Lost the first round and still won the match.' },
 ]
 

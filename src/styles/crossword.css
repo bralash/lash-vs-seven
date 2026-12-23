@@ -96,7 +96,18 @@
 .cw-sq--cursor { box-shadow: inset 0 -4px 0 var(--hit-deep); }
 .cw-sq--pencil .cw-sq__l { color: var(--ink-soft); }
 .cw-sq--missed .cw-sq__l { color: var(--dim); opacity: .7; }
-.cw-sq--new .cw-sq__l { display: inline-block; animation: stamp-in .35s var(--ease-snap) both; }
+/* a claimed word: its letters land one after another, each on a flash of yellow */
+.cw-sq--new .cw-sq__l { z-index: 1; display: inline-block; animation: stamp-in .3s calc(var(--i, 0) * 55ms) var(--ease-snap) both; }
+.cw-sq--new::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--hit);
+  opacity: 0;
+  pointer-events: none;
+  animation: cw-flash .45s calc(var(--i, 0) * 55ms) ease-out backwards;
+}
+@keyframes cw-flash { from { opacity: 1; } }
 
 /* ── Clue + answer + keys ──────────────────────────────── */
 .cw-side { display: grid; gap: 10px; align-content: start; }
@@ -221,6 +232,25 @@
 .cwm-results__line span { color: var(--dim); }
 .cwm-results__cards { align-items: center; }
 
+/* the finished grid, woven */
+.cw-cloth { display: grid; justify-items: center; gap: 14px; margin: 0; }
+.cw-cloth__loom { padding: 6px; background: var(--board); box-shadow: var(--shadow); }
+.cw-cloth__row {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), min(24px, 2.1svh, calc((100vw - 2 * var(--gutter) - 20px) / var(--cols))));
+  animation: cw-weave .32s calc(.35s + var(--r) * 80ms) var(--ease-out) both paused;
+}
+.cw-cloth--on .cw-cloth__row { animation-play-state: running; }
+.cw-cloth__row:nth-child(even) { animation-name: cw-weave-back; }
+@keyframes cw-weave { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes cw-weave-back { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+.cw-thread { --way: 90deg; --main: #1c5b3a; --mid: #154a2e; --fine: #2a7a50; aspect-ratio: 1; background: linear-gradient(var(--way), var(--ink) 0 6%, var(--main) 6% 30%, var(--fine) 30% 38%, var(--mid) 38% 62%, var(--fine) 62% 70%, var(--main) 70% 94%, var(--ink) 94%); }
+.cw-thread--0 { --main: var(--lash); --mid: #b32d0a; --fine: var(--hit); }
+.cw-thread--1 { --main: var(--seven); --mid: #14318f; --fine: var(--hit); }
+.cw-thread--A { --way: 180deg; }
+.cw-thread--open { --main: var(--paper-2); --mid: var(--paper); --fine: var(--dim); }
+.cw-cloth figcaption { font-size: 12px; color: var(--ink-soft); }
+
 /* ── Phones during the match: pinned to one screen ─────── */
 @media (width < 900px) {
   html.scroll-locked .cwm {
@@ -231,19 +261,24 @@
     grid-template-rows: auto auto minmax(0, 1fr);
   }
   html.scroll-locked .cw-play { min-height: 0; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
-  /* the grid fills the width; when that makes it taller than its space it scrolls, following the
-     selected word, rather than shrinking to specks. The answer is spelled on the grid itself. */
-  html.scroll-locked .cw-stage { position: relative; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 8px; }
-  html.scroll-locked .cw-grid { --cell: min(calc((100vw - 2 * var(--gutter) - 16px) / var(--cols)), 40px); margin-block: auto; }
+  /* the grid shrinks until all of it shows, but never below 24px a square: past that it scrolls,
+     following the selected word. The answer is spelled on the grid itself. */
+  html.scroll-locked .cw-stage { container-type: size; position: relative; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 8px; }
+  html.scroll-locked .cw-grid { --cell: min(calc((100vw - 2 * var(--gutter) - 16px) / var(--cols)), max(24px, calc((100cqh - 24px) / var(--rows))), 40px); margin-block: auto; }
   html.scroll-locked .cw-answer { display: none; }
   html.scroll-locked .cwm .mt-score { padding-block: 6px 8px; }
   html.scroll-locked .cw-status { min-height: 0; padding-block: 4px; }
   html.scroll-locked .cw-cluebar__text { min-height: 2.8em; padding-block: 4px; font-size: 14px; }
   html.scroll-locked .cw-key { min-height: 42px; }
 }
+@media (width < 900px) and (height < 740px) {
+  html.scroll-locked .cwm .mt-score { padding-block: 5px 6px; }
+  html.scroll-locked .cwm .mt-score__meta { display: none; } /* the stripe on the card is the colour */
+  html.scroll-locked .cw-key { min-height: 38px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .cw-sq--new .cw-sq__l, .cw-answer--wrong, .cw-status__event { animation: none; }
+  .cw-sq--new .cw-sq__l, .cw-sq--new::after, .cw-cloth__row, .cw-answer--wrong, .cw-status__event { animation: none; }
 }
 
 /* the watchers' eye chip sits fixed bottom-left: keep the keyboard above it */

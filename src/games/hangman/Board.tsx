@@ -1,6 +1,6 @@
-import { useId, useState, type CSSProperties, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { TARGETS } from '../anagram/words'
-import { MAX_LEN, MAX_WRONG, checkWord } from './engine'
+import { MAX_LEN, checkWord } from './engine'
 
 /* ── The secret word, kept on the setter's device only ─────────────────── */
 
@@ -24,84 +24,6 @@ export function saveSecret(id: string, s: Secret) {
   } catch {
     /* storage blocked: the word lives in memory for this page only */
   }
-}
-
-/* ── Gallows ──────────────────────────────────────────────────────────── */
-
-type Mood = 'smile' | 'flat' | 'worried' | 'dead' | 'happy'
-
-/**
- * The frame draws itself in at the start of a round (remount it per round). Each wrong guess drops
- * in one part and makes him flinch; his face sours as the guesses run out. Escaping snaps the rope:
- * he lands, gets his arms up and jumps. Hanged: he swings with x-ed out eyes.
- */
-export function Gallows({ wrong, outcome }: { wrong: number; outcome?: 'escaped' | 'hanged' | 'forfeit' }) {
-  const hanged = outcome === 'hanged'
-  const escaped = outcome === 'escaped' || outcome === 'forfeit'
-  // getting out means all of him: any parts not drawn yet join the celebration
-  const shown = escaped ? MAX_WRONG : wrong
-  const mood: Mood = hanged ? 'dead' : escaped ? 'happy' : wrong >= 5 ? 'worried' : wrong >= 3 ? 'flat' : 'smile'
-  const armY = escaped ? 52 : 76
-  const parts = [
-    <circle key="head" cx="86" cy="44" r="11" />,
-    <path key="body" d="M86 55v34" />,
-    <path key="armL" d={`M86 64L72 ${armY}`} />,
-    <path key="armR" d={`M86 64L100 ${armY}`} />,
-    <path key="legL" d="M86 89l-12 18" />,
-    <path key="legR" d="M86 89l12 18" />,
-  ]
-  return (
-    <svg
-      className={`hm-gallows${hanged ? ' hm-gallows--hanged' : ''}${escaped ? ' hm-gallows--escaped' : ''}`}
-      viewBox="0 0 130 140"
-      role="img"
-      aria-label={escaped ? 'Escaped' : hanged ? 'Hanged' : `${wrong} of ${MAX_WRONG} wrong`}
-    >
-      <g className="hm-gallows__frame">
-        {['M14 130h70', 'M34 130V10', 'M34 10h52', 'M34 34l22-24'].map((d, i) => (
-          <path key={d} d={d} pathLength={1} style={{ '--i': i } as CSSProperties} />
-        ))}
-      </g>
-      <path className="hm-gallows__rope" d="M86 10v22" pathLength={1} />
-      <g className="hm-gallows__body">
-        {/* switching the animation name restarts it: one flinch per wrong guess */}
-        <g className={`hm-gallows__man${wrong && !outcome ? ` hm-flinch-${wrong % 2}` : ''}`}>
-          {parts.slice(0, shown)}
-          {shown > 0 && <Face mood={mood} />}
-        </g>
-      </g>
-      {escaped && (
-        <g className="hm-gallows__burst">
-          {Array.from({ length: 10 }, (_, i) => (
-            <rect key={i} x="84" y="58" width="5" height="5" style={{ '--a': `${i * 36}deg` } as CSSProperties} />
-          ))}
-        </g>
-      )}
-    </svg>
-  )
-}
-
-function Face({ mood }: { mood: Mood }) {
-  const mouth = {
-    smile: 'M82 48q4 3.5 8 0',
-    flat: 'M82 49h8',
-    worried: 'M81.5 50q2.2-2.6 4.5 0t4.5 0',
-    dead: 'M83 50.5q3-3 6 0',
-    happy: 'M80.5 47q5.5 6 11 0',
-  }[mood]
-  return (
-    <g className={`hm-face hm-face--${mood}`}>
-      {mood === 'dead' ? (
-        <path className="hm-face__x" d="M80.5 38.5l4 4M84.5 38.5l-4 4M87.5 38.5l4 4M91.5 38.5l-4 4" />
-      ) : (
-        <g className="hm-face__eyes">
-          <rect x="81" y="38.5" width="3" height="4.5" />
-          <rect x="88" y="38.5" width="3" height="4.5" />
-        </g>
-      )}
-      <path className="hm-face__mouth" d={mouth} />
-    </g>
-  )
 }
 
 /* ── The word, as tiles ───────────────────────────────────────────────── */

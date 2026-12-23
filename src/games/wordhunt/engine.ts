@@ -25,10 +25,11 @@ export function score(word: string) {
 }
 export const totalScore = (words: readonly string[]) => words.reduce((s, w) => s + score(w), 0)
 
-// Letter frequencies weighted toward common English letters (from the original game).
+// Letter frequencies weighted toward common English letters (from the original game), plus some Ks:
+// without them no grid could hold KENTE, BANKU or WAAKYE.
 const LETTER_POOL = (
   'EEEEEEEEEEEEETTTTTTTTAAAAAAAAAAOOOOOOOOIIIIIIINNNNNNN' +
-  'SSSSSSSRRRRRRRHHHHHHDDDDDDLLLLCCCUUUMMMWWWWBBFFGGYYP'
+  'SSSSSSSRRRRRRRHHHHHHDDDDDDLLLLCCCUUUMMMWWWWBBFFGGYYPKKK'
 ).split('')
 
 export const rowOf = (i: number) => Math.floor(i / SIZE)

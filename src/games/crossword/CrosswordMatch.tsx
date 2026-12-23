@@ -17,7 +17,7 @@ import { useSession } from '../../match/session'
 import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
-import { AnswerTiles, ClueLists, Grid, Keys } from './Board'
+import { AnswerTiles, Cloth, ClueLists, Grid, Keys } from './Board'
 import { RESULT_MS, answer, colours, count, freshLive, layout, makePuzzle, pass, squares, type Live, type Puzzle } from './engine'
 import { crosswordFeats } from './feats'
 import { THEME_LABEL, type Theme } from './words'
@@ -396,6 +396,7 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Crossw
         onLeave={exit.now}
         watching={session.watching}
       />
+      {!!live.order?.length && <Cloth puzzle={puzzle} live={live} names={names} />}
     </main>
   )
 }

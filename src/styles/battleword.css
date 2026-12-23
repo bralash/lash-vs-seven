@@ -163,6 +163,32 @@
   transform: rotate(-2deg);
 }
 
+/* ── Short phones: hiding a word and guessing both fit one screen ───────── */
+@media (width < 900px) and (height < 740px) {
+  .bwm:not(.bwm-results) { gap: 8px; padding-bottom: 12px; }
+  .bwm:not(.bwm-results) .mt-score { padding-block: 5px 6px; }
+  .bwm:not(.bwm-results) .mt-score__meta { display: none; } /* the round in the middle says the same */
+  .bw-status { min-height: 38px; padding-block: 4px; }
+  .bw-boards { padding-block: 8px; }
+  .bw-board { gap: 6px; }
+  .bw-grid, .bw-row { gap: 4px; }
+  .bw-keys { gap: 5px; }
+  .bw-key { min-height: 42px; }
+  .bw-set { gap: 8px; }
+  .bw-set__word { padding: 8px; }
+  .bw-set__word .bw-tile { width: 42px; font-size: 22px; }
+  .bw-set .btn { padding-block: 8px; }
+}
+/* the smallest phones: both boards side by side without touching */
+@media (width <= 340px) {
+  .bw-tile { width: 22px; font-size: 13px; }
+  .bw-grid--small .bw-tile { width: 19px; font-size: 11px; }
+}
+@media (width < 900px) and (height < 600px) {
+  .bw-key { min-height: 37px; }
+  .bwm:not(.bwm-results) { gap: 6px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bw-row--fresh .bw-tile, .bw-row--pending .bw-tile, .bw-shake-0, .bw-shake-1 { animation: none; }
 }

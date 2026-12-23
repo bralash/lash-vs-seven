@@ -151,6 +151,11 @@
   box-shadow: var(--shadow-lg);
   transform: rotate(-2deg);
 }
+/* the same height as the result, so nothing moves when it lands */
+.wh-results__title--wait { padding: .1em 0; font-size: clamp(34px, 8vw, 68px); line-height: 1.3; color: var(--dim); animation: none; }
+/* its place is kept while the words are counted: showing it early would give the winner away */
+.wh-results--counting .wh-results__mascot { visibility: hidden; }
+.wh-results--counting { cursor: pointer; }
 .wh-results__line { font-family: var(--display); font-size: clamp(24px, 5vw, 32px); font-variant-numeric: tabular-nums; }
 .wh-results__line span { color: var(--dim); }
 
@@ -175,11 +180,15 @@
 .wh-col--win { box-shadow: var(--shadow-lg); }
 .wh-col ul { list-style: none; margin: 0; padding: 6px 0; max-height: 320px; overflow-y: auto; }
 .wh-col li { display: flex; align-items: center; gap: 8px; padding: 5px 14px; font-family: var(--display); font-size: 16px; }
+.wh-col li { transition: opacity .16s var(--ease-out), transform .16s var(--ease-out); }
+.wh-col li.wh-later { opacity: 0; transform: translateX(-10px); }
 .wh-col li > span:first-child { flex: 1; }
 .wh-col li b { font-family: var(--mono); font-weight: 500; font-size: 13px; color: var(--ink-soft); }
 .wh-col li.only { background: #fff2bf; }
 .wh-col li .stamp { font-size: 10px; padding: 1px 5px; }
 .wh-col__empty { padding: 16px 14px; font-size: 13px; color: var(--dim); }
+
+.wh-key { display: none; font-size: 12px; color: var(--ink-soft); }
 
 .wh-missed ul { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; padding: 0; }
 .wh-missed li {
@@ -197,7 +206,15 @@
 
 
 @media (width <= 480px) {
-  .wh-cols { grid-template-columns: 1fr; }
+  /* side by side on phones too, so both lists fill up in view */
+  .wh-cols { gap: 12px; }
+  .wh-col header { padding: 6px 8px; }
+  .wh-col__name { font-size: 13px; }
+  .wh-col__score { font-size: 16px; }
+  .wh-col li { gap: 4px; padding: 4px 8px; font-size: 13px; }
+  .wh-col li b { font-size: 11px; }
+  .wh-col li .stamp { display: none; }
+  .wh-key { display: block; }
   .wh-type .btn .keycap { display: none; }
 }
 

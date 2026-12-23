@@ -22,7 +22,8 @@ import { useOpsLevel, useSession, useVsOps } from '../../match/session'
 import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
-import { Gallows, Keyboard, WordPicker, WordTiles, loadSecret, saveSecret, type Secret } from './Board'
+import { Gallows } from './TileMan'
+import { Keyboard, WordPicker, WordTiles, loadSecret, saveSecret, type Secret } from './Board'
 import {
   MAX_WRONG,
   ROUNDS,
@@ -37,6 +38,7 @@ import {
   newSalt,
   nextRound,
   roundWinner,
+  verdict,
   setterOf,
   verify,
   wins,
@@ -287,7 +289,7 @@ export function HangmanMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
       </p>
 
       <div className="hm-stage">
-        <Gallows key={live.round} wrong={round.wrong} outcome={round.outcome} />
+        <Gallows key={live.round} wrong={round.wrong} guessed={(round.guessed ?? '').length} outcome={round.outcome} seat={guesser} />
         <div className="hm-stage__word">
           {/* the setter sees their own word faintly; everyone sees it at the end */}
           <WordTiles masked={round.masked} word={round.word ?? (session.local ? undefined : secret?.word)} lastLetter={(round.guessed ?? '').slice(-1)} />
@@ -368,7 +370,7 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Hangma
   const session = useSession(GAME, room.code)
   const live = st.live
   const s = wins(live)
-  const winner = (s[0] === s[1] ? -1 : s[0] > s[1] ? 0 : 1) as Seat | -1
+  const { winner, tie } = verdict(live)
   // on one device (or watching) the winner is whoever won — there's no "you" to compare against
   const noYou = session.local || !!session.watching
   const iWon = noYou ? winner !== -1 : winner === me.seat
@@ -399,6 +401,9 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Hangma
   const names: [string, string] = [seats[0]?.name ?? 'Player 1', seats[1]?.name ?? 'Player 2']
   const rivalry = useRivalry(GAME, room, me, seats, winner, st.match, hangmanFeats(live))
   const scoreLine = `${s[0]} — ${s[1]}`
+  // the winner's number first
+  const [best, rest] = tie ? (winner === 0 ? tie.n : [tie.n[1], tie.n[0]]) : [0, 0]
+  const settled = !tie ? '' : tie.by === 'wrong' ? `fewer wrong letters, ${best} to ${rest}` : `more of the word found, ${best}% to ${rest}%`
   const card: CardInput = {
     game: 'Hangman',
     winner,
@@ -418,6 +423,7 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Hangma
         <h1 className={`hmm-results__title${iWon ? ' hmm-results__title--win' : ''}`}>
           {winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${names[winner]} wins`}
         </h1>
+        {settled && <p className="hmm-results__tie">One round each, settled on {settled}</p>}
       </div>
       <ol className="hm-rounds">
         {rounds.map((r, i) => {
@@ -441,7 +447,7 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Hangma
       <RivalryLine r={rivalry} />
       <ResultActions
         card={card}
-        message={shareMessage('Hangman', GAME, names, winner, scoreLine)}
+        message={shareMessage('Hangman', GAME, names, winner, settled ? `${scoreLine} (${settled})` : scoreLine)}
         oppName={opp?.name}
         imReady={imReady}
         oppReady={oppReady}

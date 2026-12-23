@@ -1,5 +1,5 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
-import { layout, squares, type Puzzle } from './engine'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { colours, layout, squares, type Dir, type Live, type Puzzle } from './engine'
 
 /**
  * The grid. `colours` says who claimed each square ('.' open, '#' blacked out); claimed squares show
@@ -51,6 +51,7 @@ export function Grid({
         const who = colours[i]
         const k = lit.indexOf(i)
         const pencil = k >= 0 && who === '.' ? draft[k]?.trim() : ''
+        const landing = fresh?.indexOf(i) ?? -1
         const shown = who !== '.' ? sq.letter : pencil || (reveal ? sq.letter : '')
         return (
           <button
@@ -63,8 +64,9 @@ export function Grid({
               k >= 0 && k === cursor ? 'cw-sq--cursor' : '',
               pencil ? 'cw-sq--pencil' : '',
               reveal && who === '.' ? 'cw-sq--missed' : '',
-              fresh?.includes(i) ? 'cw-sq--new' : '',
+              landing >= 0 ? 'cw-sq--new' : '',
             ].join(' ')}
+            style={landing >= 0 ? ({ '--i': landing } as CSSProperties) : undefined}
             onClick={() => onTap?.(i)}
             tabIndex={-1}
             aria-label={`${sq.num ? `${sq.num}, ` : ''}${shown || 'blank'}`}
@@ -75,6 +77,40 @@ export function Grid({
         )
       })}
     </div>
+  )
+}
+
+/**
+ * The finished grid as a strip of cloth, in the manner of kente: words across are woven side to side and
+ * words down top to bottom, each square in the colour of whoever claimed it. It comes off the loom a row
+ * at a time, from alternate sides, once it's been scrolled into view.
+ */
+export function Cloth({ puzzle, live, names }: { puzzle: Puzzle; live: Live; names: [string, string] }) {
+  const ref = useRef<HTMLElement>(null)
+  const [seen, setSeen] = useState(false)
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && (setSeen(true), io.disconnect()), { threshold: 0.25 })
+    io.observe(ref.current!)
+    return () => io.disconnect()
+  }, [])
+  const dir: Dir[] = []
+  for (const w of live.order ?? []) for (const i of squares(puzzle, w)) dir[i] ??= puzzle.words[w].dir
+  const colour = colours(puzzle, live)
+  return (
+    <figure ref={ref} className={`cw-cloth${seen ? ' cw-cloth--on' : ''}`} style={{ '--cols': puzzle.cols } as CSSProperties}>
+      <div className="cw-cloth__loom" role="img" aria-label={`The finished grid as cloth, ${names[0]} in orange and ${names[1]} in blue`}>
+        {Array.from({ length: puzzle.rows }, (_, r) => (
+          <div key={r} className="cw-cloth__row" style={{ '--r': r } as CSSProperties}>
+            {Array.from({ length: puzzle.cols }, (_, c) => {
+              const i = r * puzzle.cols + c
+              const who = colour[i]
+              return <span key={c} className={who === '0' || who === '1' ? `cw-thread cw-thread--${who} cw-thread--${dir[i]}` : who === '.' ? 'cw-thread cw-thread--open' : 'cw-thread'} />
+            })}
+          </div>
+        ))}
+      </div>
+      <figcaption>Woven from the words you two claimed</figcaption>
+    </figure>
   )
 }
 
