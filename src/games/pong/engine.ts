@@ -4,7 +4,8 @@ import type { Side } from '../pingpong/engine'
 /*
  * Ping Pong: the minimal one. Each end has two spots, left and right of the screen; a shot goes
  * from the hitter's spot to one of the other end's. You tap the side it's coming to, and when you
- * tap aims your return: early goes across, late goes down the line, right on time is a smash.
+ * tap aims your return: early goes across, late goes down the line, right on time is a smash, which
+ * goes across unless you flick the way you want it.
  * The scoring (games to 11, the house serve and calls) is Table Tennis's: see ../pingpong/engine.
  */
 
@@ -76,12 +77,13 @@ export function returnOf(d: number, lane: Lane, rand: () => number = Math.random
 
 /* ── Ops ── */
 
-const SKILL: Record<Level, { keep: number; smash: number; vsSmash: number; wrongFoot: number; tire: number; pace: number }> = {
-  easy: { keep: 0.8, smash: 0.05, vsSmash: 0.22, wrongFoot: 0, tire: 0.012, pace: 1 },
-  medium: { keep: 0.88, smash: 0.11, vsSmash: 0.22, wrongFoot: 0, tire: 0.012, pace: 1 },
+/** vsSmash: how much likelier a smash beats her, when she guessed which way it was going and when she didn't */
+const SKILL: Record<Level, { keep: number; smash: number; vsSmash: [number, number]; wrongFoot: number; tire: number; pace: number }> = {
+  easy: { keep: 0.8, smash: 0.05, vsSmash: [0.18, 0.32], wrongFoot: 0, tire: 0.012, pace: 1 },
+  medium: { keep: 0.88, smash: 0.11, vsSmash: [0.18, 0.34], wrongFoot: 0, tire: 0.012, pace: 1 },
   // hard: she hits it quicker than anyone, smashes a lot, gets nearly everything back (most of your
   // smashes too) and never tires, so beating her takes timing your own smashes
-  hard: { keep: 0.985, smash: 0.35, vsSmash: 0.1, wrongFoot: 0.85, tire: 0, pace: 0.82 },
+  hard: { keep: 0.985, smash: 0.35, vsSmash: [0.08, 0.2], wrongFoot: 0.85, tire: 0, pace: 0.82 },
 }
 
 /** how quick Ops' shots are against everyone else's (hard is quicker) */
@@ -91,19 +93,24 @@ export const opsPace = (level: Level) => SKILL[level].pace
  * Ops' answer to a ball coming at her, decided as it's hit: she gets to it and plays it at timing d,
  * swings and makes a mess of it, or doesn't reach it at all. On hard she aims for the side you're
  * not on (you're where you hit it from): across if you went down the line, down the line if you
- * went across, and when across is the way, she often smashes it.
+ * went across, and she often smashes it. `habit` is where your last few smashes went (true: straight):
+ * she leans to the way you usually go, so mixing them up beats her more often.
  */
-export function opsPlan(level: Level, f: Flight, rand: () => number = Math.random): { d: number } | { swingFault: 'net' | 'long' } | 'miss' {
+export function opsPlan(level: Level, f: Flight, habit: boolean[] = [], rand: () => number = Math.random): { d: number; straight?: boolean } | { swingFault: 'net' | 'long' } | 'miss' {
   const k = SKILL[level]
-  const keep = k.keep - (f.smash ? k.vsSmash : 0) - Math.max(0, f.hits - 8) * k.tire
+  const recent = habit.slice(-4)
+  const leansStraight = rand() < (1 + 2 * recent.filter(Boolean).length) / (2 + 2 * recent.length)
+  const guessed = leansStraight === (f.from === f.to)
+  const keep = k.keep - (f.smash ? k.vsSmash[guessed ? 0 : 1] : 0) - Math.max(0, f.hits - 8) * k.tire
   if (rand() < keep) {
     if (rand() < k.wrongFoot) {
       // her early hits go across (to the side opposite her), her late ones down the line
       const across = f.from === f.to
-      if (across) return rand() < 0.6 ? { d: 0 } : { d: -(0.25 + rand() * 0.15) }
-      return { d: 0.2 + rand() * 0.15 }
+      if (rand() < 0.3) return { d: 0, straight: !across }
+      return { d: across ? -(0.25 + rand() * 0.15) : 0.2 + rand() * 0.15 }
     }
-    if (rand() < k.smash) return { d: 0 }
+    // (on easy they always go across, while you're learning)
+    if (rand() < k.smash) return { d: 0, straight: level !== 'easy' && rand() < 0.5 }
     // early or late, never quite at the edges
     const sign = rand() < 0.5 ? -1 : 1
     return { d: sign * (0.2 + rand() * 0.2) }

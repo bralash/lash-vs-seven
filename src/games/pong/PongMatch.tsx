@@ -116,6 +116,10 @@ const STEP = { x: 10, y: 11 }
 const clamp = (v: number, by: number) => Math.max(-by, Math.min(by, v))
 /** a smash stops everything this long */
 const PUNCH_MS = 80
+/** as you smash, the ball waits on your bat this long at most for a flick to aim it (lifting your thumb lets it go) */
+const AIM_MS = 170
+/** how far a flick has to go (px) */
+const FLICK = 14
 /** the rally counter shows from this many shots; the crowd wakes up, then goes wild */
 const COUNT_FROM = 4
 const LIVELY = 6
@@ -243,6 +247,10 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     from: null as Spot | null,
     /** a smash just landed on the bat: everything holds until this (real time) */
     hold: 0,
+    /** your smash, waiting on the bat for a flick: which finger, where it came down, until when (real time) */
+    aim: null as { flight: Flight; side: Lane; pointer: number; x: number; until: number } | null,
+    /** which way your smashes have gone (true: straight), for Ops to read */
+    habit: [] as boolean[],
     /** shots in the rally that just ended */
     long: 0,
     /** a tap that hit nothing: no swinging again until this */
@@ -273,7 +281,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const [call, setCall] = useState<{ n: number; text: string; lane: Lane; bad: boolean } | null>(null)
   const [prompt, setPrompt] = useState('')
   const [banner, setBanner] = useState<{ text: string; mine: boolean; n: number } | null>(null)
-  const [pow, setPow] = useState<{ n: number; mine: boolean } | null>(null)
+  const [pow, setPow] = useState<{ n: number; mine: boolean; aimed: boolean } | null>(null)
   const [hint, setHint] = useState(true)
   const [howTo, setHowTo] = useState(() => assists && load(HOWTO_KEY) !== 'seen')
   rally.current.paused = howTo
@@ -285,6 +293,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     r.ops = null
     r.trail = []
     r.from = null
+    r.aim = null
     r.long = 0
     if (countEl.current) countEl.current.style.opacity = '0'
     if (stageEl.current) stageEl.current.dataset.mood = 'calm'
@@ -413,7 +422,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
 
   /** a shot goes off: its flight, Ops' answer if it's heading her way, the sound */
   const launch = useCallback(
-    (f: Flight) => {
+    (f: Flight, aimed = false) => {
       const r = rally.current
       r.flight = f
       r.bounced = null
@@ -431,7 +440,8 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         }
         count.style.opacity = on ? '1' : '0'
       }
-      r.ops = vsOps && f.by === 0 && !f.fault ? opsPlan(level, f) : null
+      r.ops = vsOps && f.by === 0 && !f.fault ? opsPlan(level, f, r.habit) : null
+      if (f.by === 0 && f.smash) r.habit = [...r.habit.slice(-3), f.from === f.to]
       if (f.by === 0) {
         if (online) send(f)
         // the other player heads for the ball's side as soon as it's hit (and sweats at a smash)
@@ -446,19 +456,31 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           worldEl.current?.animate([{ translate: '0 0' }, { translate: `3px ${7 * d}px` }, { translate: `-4px ${-4 * d}px` }, { translate: `2px ${2 * d}px` }, { translate: '0 0' }], { duration: 260 })
         }
         const n = Date.now()
-        setPow({ n, mine: f.by === 0 })
+        setPow({ n, mine: f.by === 0, aimed })
         setTimeout(() => setPow((p) => (p?.n === n ? null : p)), 700)
       }
     },
     [level, sound, vsOps, online, send],
   )
 
+  /** your smash goes: the way you flicked, or across */
+  const release = useCallback(
+    (to?: Lane) => {
+      const r = rally.current
+      const a = r.aim
+      if (!a) return
+      r.aim = null
+      launch(plan(0, a.side, to ?? ((-a.side) as Lane), r.clock, a.flight.hits + 1, { smash: true }), !!to)
+    },
+    [launch],
+  )
+
   /** a tap on a side of the screen: serve to it, or swing at a ball coming to it */
   const tap = useCallback(
-    (side: Lane) => {
+    (side: Lane, finger?: { id: number; x: number }, keyAim?: Lane) => {
       const r = rally.current
       const t = r.clock
-      if (r.paused) return
+      if (r.paused || r.aim) return
       if (r.phase === 'serve-me') {
         r.flight = null
         strike(0, r.lane[0], false)
@@ -480,7 +502,13 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         const when = d < 0 ? 'early' : 'late'
         setCall(ret.smash ? null : { n, lane: side, bad: !!ret.fault, text: ret.fault ? `Too ${when}!` : `${d < 0 ? 'Early' : 'Late'} · ${d < 0 ? 'across' : 'straight'}` })
         setTimeout(() => setCall((c) => (c?.n === n ? null : c)), 750)
-        launch(plan(0, side, ret.to, t, coming.hits + 1, { smash: ret.smash, fault: ret.fault }))
+        if (ret.smash) {
+          // it's on the bat: a flick picks the side (keys have already said)
+          r.aim = { flight: coming, side, pointer: finger?.id ?? -1, x: finger?.x ?? 0, until: performance.now() + AIM_MS }
+          if (!finger) release(keyAim)
+          return
+        }
+        launch(plan(0, side, ret.to, t, coming.hits + 1, { fault: ret.fault }))
         return
       }
       // before the bounce (or with nothing coming) a tap just steps you over to that side, free
@@ -490,18 +518,28 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       r.wrongAt = coming
       r.cool = t + 150
     },
-    [launch, strike],
+    [launch, strike, release],
   )
 
-  // keys on a computer: left and right arrows (or A and D)
+  // keys on a computer: left and right arrows (or A and D); holding down (or S) sends a smash straight
   useEffect(() => {
+    let down = false
+    const isDown = (e: KeyboardEvent) => e.key === 'ArrowDown' || e.key === 's'
     const onKey = (e: KeyboardEvent) => {
+      if (isDown(e)) down = true
       if (e.repeat) return
-      if (e.key === 'ArrowLeft' || e.key === 'a') tap(-1)
-      else if (e.key === 'ArrowRight' || e.key === 'd') tap(1)
+      const side = e.key === 'ArrowLeft' || e.key === 'a' ? -1 : e.key === 'ArrowRight' || e.key === 'd' ? 1 : null
+      if (side) tap(side, undefined, down ? side : undefined)
+    }
+    const onUp = (e: KeyboardEvent) => {
+      if (isDown(e)) down = false
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keyup', onUp)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keyup', onUp)
+    }
   }, [tap])
 
   // the frame loop: Ops plays, the ball flies, points are judged, everyone is drawn
@@ -511,7 +549,8 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     let last = performance.now()
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
-      const dt = now < rally.current.hold ? 0 : Math.min(50, now - last)
+      if (rally.current.aim && now >= rally.current.aim.until) release()
+      const dt = rally.current.aim || now < rally.current.hold ? 0 : Math.min(50, now - last)
       last = now
       const r = rally.current
       if (r.paused) return
@@ -552,6 +591,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           const w = windowOf(f)
           if (ops && ops !== 'miss' && 'd' in ops && t >= f.t1 + ops.d * w) {
             const ret = returnOf(ops.d, f.to, () => 1)
+            if (ret.smash && ops.straight) ret.to = f.to
             strike(1, f.to, ret.smash)
             launch(plan(1, f.to, ret.to, t, f.hits + 1, { smash: ret.smash, pace: opsPace(level) }))
           } else if (ops && ops !== 'miss' && 'swingFault' in ops && t >= f.t1) {
@@ -648,7 +688,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [showResults, launch, strike, point, sound, level, vsOps, flip, assists])
+  }, [showResults, launch, strike, release, point, sound, level, vsOps, flip, assists])
 
   /* ── screens ── */
 
@@ -710,8 +750,14 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         style={{ background: place.sky }}
         onPointerDown={(e) => {
           e.preventDefault()
-          tap(e.clientX < window.innerWidth / 2 ? -1 : 1)
+          tap(e.clientX < window.innerWidth / 2 ? -1 : 1, { id: e.pointerId, x: e.clientX })
         }}
+        onPointerMove={(e) => {
+          const a = rally.current.aim
+          if (a?.pointer === e.pointerId && Math.abs(e.clientX - a.x) >= FLICK) release(e.clientX < a.x ? -1 : 1)
+        }}
+        onPointerUp={(e) => rally.current.aim?.pointer === e.pointerId && release()}
+        onPointerCancel={(e) => rally.current.aim?.pointer === e.pointerId && release()}
       >
         <div ref={worldEl} className="pong-world" style={{ aspectRatio: `100 / ${H}` }} data-ult-board>
           <Scene place={place} />
@@ -741,14 +787,14 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         )}
         {pow && (
           <div key={pow.n} className={`pong-pow${pow.mine ? ' pong-pow--mine' : ''}`} aria-hidden="true">
-            {pow.mine ? 'Perfect smash!' : 'Smash!'}
+            {!pow.mine ? 'Smash!' : pow.aimed ? 'Aimed smash!' : 'Perfect smash!'}
           </div>
         )}
         {hint && !howTo && (
           <p className="pong-hint" aria-hidden="true">
             {assists
-              ? 'Tap the side the ball is coming to (it lights up) as the ball reaches the ring · on time smashes'
-              : 'Tap the side the ball is coming to as it reaches you · early goes across, late down the line, on time smashes'}
+              ? 'Tap the side the ball is coming to (it lights up) as the ball reaches the ring · on time smashes, and a flick aims it'
+              : 'Tap the side the ball is coming to as it reaches you · early goes across, late down the line, on time smashes (flick to aim it)'}
           </p>
         )}
       </div>
@@ -824,7 +870,7 @@ function HowTo({ onDone }: { onDone: () => void }) {
             <b>Wait for the ring.</b> It closes in where the ball will reach you.
           </li>
           <li>
-            <b>Tap that half of the screen</b> as the ball reaches the ring. Right on time is a smash.
+            <b>Tap that half of the screen</b> as the ball reaches the ring. Right on time is a smash: flick left or right as you tap to aim it.
           </li>
         </ol>
         <button type="button" className="btn btn--primary btn--block" onClick={onDone}>
