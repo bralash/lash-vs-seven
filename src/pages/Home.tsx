@@ -189,9 +189,7 @@ function GameCard({ game, index, solo }: { game: GameMeta; index: number; solo: 
       <h3 className="card__name">{game.name}</h3>
       <p className="card__blurb">{game.blurb}</p>
       <p className="card__meta">
-        {game.note && <span className="card__note">{game.note} · </span>}
-        <span className={game.note ? 'card__count' : undefined}>{game.players ? `${game.players[0]}–${game.players[1]}` : 2} players · </span>
-        {game.length}<span className="card__modes"> · {game.modes}</span>
+        {game.players ? `${game.players[0]}–${game.players[1]}` : 2} players · {game.length}<span className="card__modes"> · {game.modes}</span>
       </p>
       {game.status === 'live' && (
         <span className="card__cta" aria-hidden="true">

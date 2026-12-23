@@ -6,6 +6,8 @@ import { featById } from '../match/feats'
 import { groupLead, lastGame, listGroups, listRivals, standingLine, standings, type Group, type Rival, type Tally } from '../match/rivalry'
 
 const gameName = (slug: string) => gameBySlug(slug)?.name ?? slug
+/** a rematch in a game that's been retired is played in the one that took its place */
+const playNow = (slug: string | undefined) => (slug && gameBySlug(slug)?.replacedBy) || slug
 const playable = (slug: string | undefined) => !!slug && gameBySlug(slug)?.status === 'live'
 
 function ago(t: number) {
@@ -95,6 +97,7 @@ export function Rivals() {
           const { local, me, them } = sides(r)
           const { w, l, d } = r.total
           const last = lastGame(r)
+          const next = playNow(last)
           const streak = r.streak && r.streak.n >= 2 ? `${r.streak.who === 'me' ? me : them} won ${r.streak.n} in a row` : null
           const games = Object.entries(r.byGame).sort((x, y) => y[1].w + y[1].l + y[1].d - (x[1].w + x[1].l + x[1].d))
           const isOpen = open === r.key
@@ -128,8 +131,8 @@ export function Rivals() {
                   {local && <span>Pass & play</span>}
                 </span>
               </button>
-              {playable(last) && (
-                <button type="button" className={`btn rival__go${i === 0 ? ' btn--primary' : ''}`} onClick={() => challenge(last!, r, local)}>
+              {playable(next) && (
+                <button type="button" className={`btn rival__go${i === 0 ? ' btn--primary' : ''}`} onClick={() => challenge(next!, r, local)}>
                   {local ? 'Play' : 'Challenge'}
                 </button>
               )}
@@ -182,6 +185,7 @@ function GroupCard({ g, first, open, onToggle, onGo }: { g: Group & { key: strin
   const local = g.key.startsWith('localgroup:')
   const table = standings(g.wins, g.members, g.you)
   const last = lastGroupGame(g)
+  const next = playNow(last)
   const s = g.streak && g.streak.n >= 2 ? g.streak : null
   const streaker = s && (s.who === g.you ? 'You' : g.members[s.who])
   const others = Object.entries(g.members).filter(([k]) => k !== g.you).map(([, n]) => n)
@@ -207,8 +211,8 @@ function GroupCard({ g, first, open, onToggle, onGo }: { g: Group & { key: strin
           <span>{local ? 'Pass & play · ' : ''}{Object.keys(g.members).length} players</span>
         </span>
       </button>
-      {playable(last) && (
-        <button type="button" className={`btn rival__go${first ? ' btn--primary' : ''}`} onClick={() => onGo(last!, who)}>
+      {playable(next) && (
+        <button type="button" className={`btn rival__go${first ? ' btn--primary' : ''}`} onClick={() => onGo(next!, who)}>
           {local ? 'Play' : 'Challenge'}
         </button>
       )}

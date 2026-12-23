@@ -20,11 +20,12 @@ export interface GameMeta {
   length: string
   /** 'vs Ops': only against the computer for now (no room, no pass & play); 'online + Ops': rooms and Ops, no pass & play (a real-time game needs a screen each) */
   modes: 'online' | 'online + local' | 'local' | 'vs Ops' | 'online + Ops'
-  status: 'live' | 'soon'
+  /** 'retired': gone from the shelf and can't be played; its entry only names it in old records */
+  status: 'live' | 'soon' | 'retired'
+  /** the game that took a retired one's place (old links and rematches go there) */
+  replacedBy?: string
   /** the day it went live (YYYY-MM-DD): its homepage card says New for its first 30 days */
   added?: string
-  /** two or three words that tell it apart from a similar game; on phones they take the place of the player count */
-  note?: string
   /** kept off the homepage for now (its page still works by its link) */
   hidden?: boolean
   /** has a computer opponent (Ops) in the lobby — shown on the homepage card */
@@ -398,25 +399,17 @@ export const GAMES: GameMeta[] = [
     ],
   },
   {
+    // retired: Ping Pong took its place. Kept here so old scores, stakes and feats still have its name.
     slug: 'pingpong',
-    fullscreen: true,
+    hidden: true,
     tiles: 'PONG',
     name: 'Table Tennis',
-    note: 'Move the bat',
-    blurb: 'The full game: you move the bat yourself, against a friend on their phone or Ops. Slide it like a trackpad, meet the ball and push up to hit: the angle aims it, speed adds pace, a curve puts spin on it. Smash the high ones.',
+    blurb: 'Replaced by Ping Pong.',
     category: 'sport',
     length: '~5 min',
     modes: 'online + Ops',
-    status: 'live',
-    ops: true,
-    tagline: 'You move the bat · games to 11 · for just tapping, try Ping Pong',
-    rules: [
-      { title: 'Move', body: 'Put your thumb down anywhere low on the screen and slide: your bat moves by however far your thumb moves (a little further), like a trackpad. Lift and put it down again to reposition; the bat stays where you left it. It roams your whole half: left and right, and in toward the net or back off the table. On a computer it goes where the mouse points.' },
-      { title: 'Hit', body: 'Your bat has to meet the ball after it bounces on your side. Push up as it reaches the bat: a fast push is a drive, a slow one a block, and a still bat just blocks it back. Push up and to the left or right to aim; curve the push for spin. Catch it on the edge and it goes astray; miss it and it’s their point. A faint ring shows where each of their shots will bounce.' },
-      { title: 'Early or late', body: 'Step in toward the net and take it just after the bounce for a faster, sharper return (easier to misjudge). Hang back and take it late for more time, but a softer ball.' },
-      { title: 'Smash', body: 'When a ball sits up high off the bounce it glows yellow and you’ll see Smash it! Push up hard as it meets your bat: it goes back flat and fast, straighter than a normal drive, and it rarely comes back. Careful: a weak block of yours floats up high too, and it can be smashed back at you.' },
-      { title: 'Scoring', body: 'The way it’s played at home. Serve five points (however they go), then the other player serves five. Once you’re on 10 you’re down: “down 6” is the other player’s score, and one more point is Game. At 10–10 it’s Ace and you serve one each: win a point for down ace, win the next for the game, lose it and it’s Ace again. Win a single game, or the best of 3 or 5.' },
-    ],
+    status: 'retired',
+    replacedBy: 'pong',
   },
   {
     slug: 'ampe',
@@ -527,14 +520,13 @@ export const GAMES: GameMeta[] = [
     fullscreen: true,
     tiles: 'PING',
     name: 'Ping Pong',
-    note: 'Just tap',
-    blurb: 'The simple one: your player runs for you and you only tap, against a friend on their phone or Ops. Tap the side the ball is coming to; when you tap aims it: early goes across, late goes down the line, right on time is a smash.',
+    blurb: 'Table tennis with two taps, against a friend on their phone or Ops. Tap the side the ball is coming to; when you tap aims it: early goes across, late goes down the line, right on time is a smash.',
     category: 'sport',
     length: '~3 min',
     modes: 'online + Ops',
     status: 'live',
     ops: true,
-    tagline: 'Just tap left or right · games to 11 · to move the bat yourself, try Table Tennis',
+    tagline: 'Tap left or right · timing aims · games to 11',
     rules: [
       { title: 'Tap a side', body: 'The ball comes to your left or your right. Tap that half of the screen as it reaches you to hit it back: any time from its bounce on your side until just after it gets to you. A tap before the bounce just steps you across; the wrong side while it’s there to hit is a swing at nothing and costs a moment. On a computer, use the left and right arrows.' },
       { title: 'Learning on easy', body: 'Your first match against Ops starts with a short practice, and you can do it again before your first serve. Against Ops on easy, the side the ball is coming to lights up and a ring closes in where it will reach you: tap as it meets the ring. Medium, hard and online games have no ring and no lit side.' },
@@ -543,7 +535,7 @@ export const GAMES: GameMeta[] = [
       { title: 'It gets quicker', body: 'Every shot in a rally is a little faster than the last, so long rallies get tense. The count behind the table is the rally so far, and the crowd wakes up for a long one.' },
       { title: 'Somewhere new', body: 'Each game is played in a different place: the street, the school yard, the beach or the night market. They all play the same.' },
       { title: 'Serve', body: 'When it’s your serve, tap the side you want to serve to.' },
-      { title: 'Scoring', body: 'The way it’s played at home, as in Table Tennis: serve five points, then the other player serves five. Once you’re on 10 you’re down; at 10–10 it’s Ace and you serve one each. Win a single game, or the best of 3 or 5.' },
+      { title: 'Scoring', body: 'The way it’s played at home: serve five points, then the other player serves five. Once you’re on 10 you’re down; at 10–10 it’s Ace and you serve one each. Win a single game, or the best of 3 or 5.' },
     ],
   },
   {

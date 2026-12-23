@@ -92,7 +92,7 @@ export const POOL: Mission[] = [
   { id: 'diag', from: 2963, tier: 2, name: 'On the slant', blurb: 'Win Connect Four with a diagonal four', target: 1, take: moment('connect4', 'diagonal') },
   { id: 'chain', from: 2963, tier: 2, name: 'Chain reaction', blurb: 'Hit 5 shots in a row in Battleship', target: 1, take: moment('battleship', 'chain') },
   { id: 'eight2', from: 2963, tier: 2, name: 'Called it', blurb: 'Win 2 Pool frames by potting the 8', target: 2, take: moment('pool', 'eight') },
-  { id: 'deuce', from: 2963, tier: 2, name: 'Deuce!', blurb: 'Win a Table Tennis game that goes past 11', target: 1, take: moment('pingpong', 'deuce') },
+  { id: 'deuce', from: 2963, tier: 2, name: 'Deuce!', blurb: 'Win a Ping Pong game that goes past 11', target: 1, take: moment('pong', 'deuce') },
   // hard
   { id: 'win8', tier: 3, name: 'On fire', blurb: 'Win 8 matches with friends', target: 8, take: (e) => (friendWin(e) ? 1 : 0) },
   { id: 'wins4', tier: 3, name: 'All-rounder', blurb: 'Win at 4 different games', target: 4, take: (e) => friendWin(e)?.game ?? 0 },
@@ -102,7 +102,7 @@ export const POOL: Mission[] = [
   { id: 'kick15', from: 2963, tier: 3, name: 'Bully', blurb: 'Kick 15 tokens back to base in Ludo', target: 15, take: moment('ludo', 'kick') },
   { id: 'wildout', from: 2963, tier: 3, name: 'Wild finish', blurb: 'Win Uno going out on a Wild or a +4', target: 1, take: moment('uno', 'wildOut') },
   { id: 'quick4', from: 2963, tier: 3, name: 'Lightning', blurb: 'Win Connect Four using 7 discs or fewer in the last game', target: 1, take: moment('connect4', 'quick') },
-  { id: 'thrash', from: 2963, tier: 3, name: 'Thrashing', blurb: 'Win a Table Tennis game by 7 points or more', target: 1, take: moment('pingpong', 'thrash') },
+  { id: 'thrash', from: 2963, tier: 3, name: 'Thrashing', blurb: 'Win a Ping Pong game by 7 points or more', target: 1, take: moment('pong', 'thrash') },
 ]
 
 /* ── the week ── */

@@ -203,8 +203,6 @@
   color: var(--dim);
 }
 
-@media (width > 640px) { .card__note { display: none; } }
-
 .card__cta {
   display: flex;
   align-items: center;
@@ -546,8 +544,6 @@
   }
   .card__top { grid-area: ops; min-width: 0; }
   .card__num, .card__cat, .card__blurb, .card__modes, .card__ops > span:last-child, .card__cta .keycap { display: none; }
-  /* a game with a note (what sets it apart) shows that instead of the player count */
-  .card__count { display: none; }
   .card__ops { padding: 0; border: 0; background: none; }
   .card__name { grid-area: name; font-size: 19px; line-height: 1.05; }
   .card__meta { grid-area: meta; font-size: 11.5px; letter-spacing: 0; text-transform: none; color: var(--ink-soft); }

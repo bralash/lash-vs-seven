@@ -63,7 +63,7 @@ export function poolMoments(live: PoolLive): Moments {
   return out
 }
 
-/** Table Tennis: games won past 11–10, and games won by 7 or more. */
+/** Ping Pong: games won past 11–10, and games won by 7 or more. */
 export function pingMoments(live: PingLive): Moments {
   const out = seats(2)
   for (const [a, b] of live.history ?? []) {

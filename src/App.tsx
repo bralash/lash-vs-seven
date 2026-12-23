@@ -42,7 +42,8 @@ const routes: RouteObject[] = [
   { path: '/anagram', ...game(() => import('./games/anagram/Anagram'), 'Anagram') },
   { path: '/tictactoe', ...game(() => import('./games/tictactoe/TicTacToe'), 'TicTacToe') },
   { path: '/connect4', ...game(() => import('./games/connect4/ConnectFour'), 'ConnectFour') },
-  { path: '/pingpong', ...game(() => import('./games/pingpong/PingPong'), 'PingPong') },
+  // Table Tennis was retired: Ping Pong took its place
+  { path: '/pingpong', element: <Navigate to="/pong" replace /> },
   { path: '/pong', ...game(() => import('./games/pong/Pong'), 'Pong') },
   { path: '/ampe', ...game(() => import('./games/ampe/Ampe'), 'Ampe') },
   { path: '/shootout', ...game(() => import('./games/shootout/Shootout'), 'Shootout') },
