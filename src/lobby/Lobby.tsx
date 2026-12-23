@@ -53,6 +53,7 @@ import { VoiceNotes } from '../match/Voice'
 import { useRoom } from './useRoom'
 import '../styles/lobby.css'
 import { touchProfile } from '../lib/profile'
+import { playedGame } from '../lib/recent'
 
 export interface MatchOption {
   label: string
@@ -194,7 +195,9 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
     return saved
   })
   // which one-device setup is open: two people, or you against Ops
-  const [setup, setSetup] = useState<false | 'local' | 'bot'>(false)
+  // ("On my own" and "Play again" on the homepage open the Ops one straight away)
+  const solo = !!(useLocation().state as { solo?: boolean } | null)?.solo
+  const [setup, setSetup] = useState<false | 'local' | 'bot'>(solo && canLocal && bot ? 'bot' : false)
   const endLocal = useCallback(() => {
     // leaving a Tower floor before it's decided counts as losing it
     const t = loadLocal(game.slug)
@@ -256,6 +259,12 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
   // would leave the site before the app could ask. Push one same-URL entry when a match starts
   // so that first Back is an in-app navigation the blocker can catch.
   const inMatchCode = guard?.kind === 'match' || guard?.kind === 'local' ? guard.key : null
+  // the homepage's "Play again" row (a Tower floor isn't a game you picked)
+  const vsOps = !!local?.bot
+  const onTower = !!local?.tower
+  useEffect(() => {
+    if (inMatchCode && !onTower) playedGame(game.slug, vsOps)
+  }, [inMatchCode, onTower, vsOps, game.slug])
   useEffect(() => {
     if (!inMatchCode || bufferedFor.current === inMatchCode) return
     bufferedFor.current = inMatchCode

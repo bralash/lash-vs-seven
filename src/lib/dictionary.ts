@@ -1,6 +1,7 @@
 // The big "is this a real word?" list: ENABLE (public domain), trimmed to 3–8 letters, ~80k words.
 // Served as a static file and fetched once when a word game opens, so the homepage stays light.
 // The Ghanaian words from the crossword come in with it: KENTE and WAAKYE are real words here.
+// Read with either kind of line ending: a build made from a fresh copy on Windows can add \r to every line.
 // Until it arrives (or if it fails), games fall back to their own curated lists.
 
 const URL = '/dict/enable-3-8.txt'
@@ -15,7 +16,7 @@ export function loadDictionary(): Promise<void> {
     .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
     .then(async (text) => {
       const local = await ghana
-      words = new Set([...text.split('\n').filter(Boolean).map((w) => w.toUpperCase()), ...local])
+      words = new Set([...text.split(/\r?\n/).filter(Boolean).map((w) => w.toUpperCase()), ...local])
     })
     .catch(() => {
       loading = null // allow a retry next time a game opens

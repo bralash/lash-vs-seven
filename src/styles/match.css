@@ -12,7 +12,7 @@
   align-content: start;
   gap: 2px;
   min-width: 0;
-  padding: 8px 12px 10px;
+  padding: 5px 12px 6px;
   border: var(--edge) solid var(--ink);
   border-top-width: 8px;
   background: var(--slot);
@@ -464,6 +464,8 @@ html.scroll-locked .mt-banner.mt-banner--self {
 .mt-stakes li { padding: 3px 10px; background: var(--hit); color: var(--ink); font-family: var(--mono); font-weight: 500; font-size: 13px; letter-spacing: .04em; }
 
 /* the player's Ops, beside their score in the empty side of the card (mirrored on the right-aligned seat-2 card) */
+/* the face's meter hangs 6px below it: keep the caption clear of it */
+.mt-score__row:has(.mt-score__ops):has(+ .mt-score__meta) { margin-bottom: 7px; }
 .mt-score__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .mt-score--1 .mt-score__row { flex-direction: row-reverse; }
 .mt-score__ops { position: relative; display: flex; flex: none; margin: -2px 0; }

@@ -7,6 +7,7 @@ import { OpsFace, useCrewLook } from '../components/OpsFace'
 import { useWear } from '../components/faces/wardrobe'
 import { TopBar } from '../components/TopBar'
 import { CATEGORY_LABEL, GAMES, type Category, type GameMeta } from '../games/registry'
+import { recentGames } from '../lib/recent'
 import { useSound } from '../lib/sound'
 import { CornerTiles } from './Corner'
 import '../styles/home.css'
@@ -28,17 +29,20 @@ const TICKER = [
 
 export function Home() {
   const [filter, setFilter] = useState<Filter>('all')
+  // "On my own": only the games Ops plays, and they open on her setup. Works together with the category.
+  const [solo, setSolo] = useState(false)
   const { play } = useSound()
   const crewLook = useCrewLook()
   const wear = useWear()
 
   const counts = useMemo(() => {
-    const c: Record<Filter, number> = { all: SHOWN.length, word: 0, board: 0, card: 0, puzzle: 0, sport: 0 }
-    SHOWN.forEach((g) => c[g.category]++)
+    const pool = solo ? SHOWN.filter((g) => g.ops) : SHOWN
+    const c: Record<Filter, number> = { all: pool.length, word: 0, board: 0, card: 0, puzzle: 0, sport: 0 }
+    pool.forEach((g) => c[g.category]++)
     return c
-  }, [])
+  }, [solo])
 
-  const shown = filter === 'all' ? ORDERED : ORDERED.filter((g) => g.category === filter)
+  const shown = ORDERED.filter((g) => (filter === 'all' || g.category === filter) && (!solo || g.ops))
 
   return (
     <>
@@ -64,6 +68,7 @@ export function Home() {
           </ul>
         </section>
 
+        <PlayAgain />
         <CornerTiles />
         <GiftSheet />
 
@@ -86,13 +91,25 @@ export function Home() {
                   <span className="filters__count">{counts[f]}</span>
                 </button>
               ))}
+              <button
+                type="button"
+                className="filters__btn filters__btn--solo"
+                aria-pressed={solo}
+                onClick={() => {
+                  setSolo(!solo)
+                  play('tap')
+                }}
+              >
+                <span aria-hidden="true" className="filters__face"><OpsFace mood="idle" size={22} /></span>
+                On my own
+              </button>
             </div>
           </div>
 
           <ul className="games">
             {shown.map((g) => (
               <li key={g.slug}>
-                <GameCard game={g} index={ORDERED.indexOf(g)} />
+                <GameCard game={g} index={ORDERED.indexOf(g)} solo={solo} />
               </li>
             ))}
           </ul>
@@ -120,7 +137,35 @@ export function Home() {
   )
 }
 
-function GameCard({ game, index }: { game: GameMeta; index: number }) {
+/** The last games played on this device, one tap away (against Ops again, if that's how it was). */
+function PlayAgain() {
+  const { play } = useSound()
+  const [recent] = useState(() =>
+    recentGames().flatMap((r) => {
+      const game = SHOWN.find((g) => g.slug === r.slug)
+      return game ? [{ game, ops: !!r.ops && !!game.ops }] : []
+    }),
+  )
+  if (!recent.length) return null
+  return (
+    <nav className="again" aria-labelledby="again-title">
+      <h2 id="again-title" className="label">Play again</h2>
+      <ul className="again__list">
+        {recent.map(({ game, ops }) => (
+          <li key={game.slug}>
+            <Link to={`/${game.slug}`} state={ops ? { solo: true } : undefined} className="again__game" onClick={() => play('tap')}>
+              {game.name}
+              {ops && <span className="again__face" role="img" aria-label="vs Ops"><OpsFace mood="idle" size={18} /></span>}
+              {ops && <small className="again__ops">vs Ops</small>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
+function GameCard({ game, index, solo }: { game: GameMeta; index: number; solo: boolean }) {
   const num = String(index + 1).padStart(2, '0')
   const tiles = game.tiles.split('')
   const body = (
@@ -131,7 +176,7 @@ function GameCard({ game, index }: { game: GameMeta; index: number }) {
         {game.ops && (
           <span className="card__ops" title="Play the computer, Ops">
             <span aria-hidden="true" style={{ display: 'flex' }}><OpsFace mood="idle" size={18} /></span>
-            vs Ops
+            <span>vs Ops</span>
           </span>
         )}
         {game.status === 'live' ? (
@@ -148,7 +193,7 @@ function GameCard({ game, index }: { game: GameMeta; index: number }) {
       <h3 className="card__name">{game.name}</h3>
       <p className="card__blurb">{game.blurb}</p>
       <p className="card__meta">
-        {game.players ? `${game.players[0]}–${game.players[1]}` : 2} players · {game.length} · {game.modes}
+        {game.players ? `${game.players[0]}–${game.players[1]}` : 2} players · {game.length}<span className="card__modes"> · {game.modes}</span>
       </p>
       {game.status === 'live' && (
         <span className="card__cta" aria-hidden="true">
@@ -160,7 +205,7 @@ function GameCard({ game, index }: { game: GameMeta; index: number }) {
 
   if (game.status === 'live') {
     return (
-      <Link to={`/${game.slug}`} className="card card--live">
+      <Link to={`/${game.slug}`} state={solo ? { solo: true } : undefined} className="card card--live">
         {body}
       </Link>
     )

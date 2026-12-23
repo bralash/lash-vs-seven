@@ -502,3 +502,73 @@
   .corner__tile:not(.corner__tile--tower):nth-last-child(2):nth-child(odd):has(+ .corner__tile--tower) { grid-column: 1 / -1; }
   .corner__tile--tower .corner__line { display: flex; }
 }
+
+/* ── Play again: the last games played here ── */
+.again { margin-bottom: clamp(16px, 3vw, 28px); }
+.again__list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.again__game {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: var(--edge) solid var(--ink);
+  background: var(--hit);
+  box-shadow: var(--shadow-sm);
+  font-family: var(--display);
+  font-size: 15px;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.again__game small { font: 500 11px var(--mono); }
+.again__game:hover, .again__game:focus-visible { background: var(--hit-deep); }
+.again__game:active { translate: 2px 2px; box-shadow: none; }
+
+.filters__face { display: flex; }
+.filters__btn--solo[aria-pressed="true"] .filters__face { outline: 2px solid var(--hit); }
+@media (width <= 760px) { .filters__btn--solo { grid-column: 1 / -1; } }
+
+/* ── Phones: each game is one short row (name, players, Play), so the whole list is a few screens ── */
+@media (width <= 640px) {
+  .games { gap: 10px; }
+  .card {
+    display: grid;
+    grid-template: "name ops cta" auto "meta meta cta" auto / auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 4px;
+    padding: 9px 10px 9px 12px;
+    box-shadow: var(--shadow-sm);
+  }
+  .card__top { grid-area: ops; min-width: 0; }
+  .card__num, .card__cat, .card__blurb, .card__modes, .card__ops > span:last-child, .card__cta .keycap { display: none; }
+  .card__top .stamp--live { display: none; }
+  .card__ops { padding: 0; border: 0; background: none; }
+  .card__name { grid-area: name; font-size: 19px; line-height: 1.05; }
+  .card__meta { grid-area: meta; font-size: 11.5px; letter-spacing: 0; text-transform: none; color: var(--ink-soft); }
+  /* the word in tiles sits at the start of the second line */
+  .card__tiles { grid-area: meta; justify-self: start; gap: 2px; margin: 0; padding: 3px; }
+  .card__tiles span { flex: none; width: 13px; border-bottom-width: 2px; font-size: 9px; }
+  .card__tiles ~ .card__meta { padding-left: 86px; }
+  .card__cta { grid-area: cta; margin: 0; padding: 8px 10px; font-size: 15px; }
+}
+@media (width <= 370px) {
+  .card__tiles { display: none; }
+  .card__tiles ~ .card__meta { padding-left: 0; }
+}
+@media (width <= 350px) {
+  .card__name { font-size: 17px; }
+  .filters__btn { gap: 5px; padding: 8px 2px; font-size: 12px; }
+  .filters__count { min-width: 18px; padding: 1px 4px; font-size: 10px; }
+}
+/* Play again keeps to one line on phones: whatever doesn't fit is hidden, so the games stay near the top */
+@media (width <= 640px) {
+  .again { margin-bottom: 14px; }
+  .again__list { height: 52px; margin-top: 2px; padding: 2px 0 6px; gap: 12px 8px; overflow: hidden; }
+  .again__game { gap: 6px; padding: 6px 9px; font-size: 13px; }
+  .again__face { display: flex; }
+  .again__ops { display: none; }
+}
+@media (width > 640px) { .again__face { display: none; } }
+@media (width <= 350px) { .hero__title { font-size: 29px; } .hero__line { white-space: nowrap; } }
