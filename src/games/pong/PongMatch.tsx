@@ -144,6 +144,13 @@ const PUNCH_MS = 80
 const AIM_MS = 170
 /** how far a flick has to go (px) */
 const FLICK = 14
+/**
+ * The moment the other player hits it, the view slides this far (scene units) towards the side it's coming to, and how gently (ms).
+ * Kept small: you tap a half of the screen, so the ball has to stay well clear of the middle */
+const LEAN = 5
+const LEAN_EASE = 120
+/** what's far off behind the table moves only this much of it */
+const LEAN_FAR = 0.45
 /** the rally counter shows from this many shots; the crowd wakes up, then goes wild */
 const COUNT_FROM = 4
 const LIVELY = 6
@@ -292,6 +299,8 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     /** practice: when the next ball comes, and goes you've had at this one */
     feedAt: 0,
     tries: 0,
+    /** how far the view has slid (scene units) */
+    lean: 0,
     /** where the ball has just been, for the line behind it */
     trail: [] as { x: number; y: number }[],
   })
@@ -594,6 +603,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     if (showResults) return
     let raf = 0
     let last = performance.now()
+    const still = matchMedia('(prefers-reduced-motion: reduce)')
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
       if (rally.current.aim && now >= rally.current.aim.until) release()
@@ -733,6 +743,18 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         }
       }
       sideEls.current.forEach((el, i) => el?.classList.toggle('pong-side--on', !!coming && coming.to === (i === 0 ? -1 : 1)))
+
+      // the view leans to the side the ball's coming to, from the moment it's hit, then settles back
+      const lean = r.phase === 'rally' && f?.by === 1 && !still.matches ? -f.to * LEAN : 0
+      if (r.lean !== lean) {
+        r.lean += (lean - r.lean) * (1 - Math.exp(-dt / LEAN_EASE))
+        if (Math.abs(lean - r.lean) < 0.02) r.lean = lean
+        const world = worldEl.current
+        if (world) {
+          world.style.transform = `translateX(${r.lean}%)`
+          for (const el of world.querySelectorAll<SVGElement>('.pong-place--back, .pong-place--moving')) el.style.translate = `${-r.lean * (1 - LEAN_FAR)}% 0`
+        }
+      }
 
       // the ball, its shadow and the line it leaves
       const ball = ballEl.current
@@ -897,8 +919,8 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         {hint && lesson === null && !canPractise && (
           <p className="pong-hint" aria-hidden="true">
             {assists
-              ? 'Tap the side the ball is coming to (it lights up) as the ball reaches the ring · on time smashes: slide as you tap to aim it'
-              : 'Tap the side the ball is coming to as it reaches you · early goes across, late down the line, on time smashes (slide as you tap to aim it)'}
+              ? 'Tap the lit side as the ball reaches the ring · right on time is a smash, slide to aim it'
+              : 'Tap the side the ball comes to · early goes across, late goes straight, on time is a smash: slide to aim it'}
           </p>
         )}
       </div>
