@@ -1,5 +1,5 @@
-import keeperOrange from './sprites/keeper.png'
-import keeperBlue from './sprites/keeper-blue.png'
+import keeperOrange from './sprites/keeper.webp'
+import keeperBlue from './sprites/keeper-blue.webp'
 
 /*
  * How to play, acted out on a loop. Shooting: a thumb drags, the aim slides up to the top corner and

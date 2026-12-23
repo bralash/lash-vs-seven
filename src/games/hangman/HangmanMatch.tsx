@@ -3,6 +3,7 @@ import { useSound } from '../../lib/sound'
 import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
+import { AwayNote } from '../../match/AwayNote'
 import { Confetti } from '../../match/Confetti'
 import { shareLink, shareMessage } from '../../match/share'
 import { ResultActions } from '../../match/ResultActions'
@@ -256,7 +257,7 @@ export function HangmanMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
             <p>{watching ? `Players are getting ready… then ${name(guesser)} starts guessing.` : 'You’ll see how long it is, then start guessing.'}</p>
           </div>
         )}
-        {awaySecs !== null && opp && <p className="mt-banner" role="status">{opp.name} disconnected · ending the match in {awaySecs}s unless they’re back</p>}
+        {awaySecs !== null && opp && <AwayNote game={GAME} code={room.code} who={opp} secs={awaySecs} />}
       </main>
     )
   }
@@ -326,7 +327,7 @@ export function HangmanMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
         />
       )}
 
-      {awaySecs !== null && opp && <p className="mt-banner" role="status">{opp.name} disconnected · ending the match in {awaySecs}s unless they’re back</p>}
+      {awaySecs !== null && opp && <AwayNote game={GAME} code={room.code} who={opp} secs={awaySecs} />}
     </main>
   )
 }

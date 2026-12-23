@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { fetchEarly } from '../../lib/pictures'
 import { useServerOffset } from '../../lib/serverTime'
 import { load, save } from '../../lib/storage'
 import { useSound } from '../../lib/sound'
@@ -60,11 +61,13 @@ import {
 } from './engine'
 import { HowTo } from './HowTo'
 import { shootoutFeats } from './feats'
-import keeperOrange from './sprites/keeper.png'
-import keeperBlue from './sprites/keeper-blue.png'
-import shooterOrange from './sprites/shooter.png'
-import shooterBlue from './sprites/shooter-blue.png'
+import keeperOrange from './sprites/keeper.webp'
+import keeperBlue from './sprites/keeper-blue.webp'
+import shooterOrange from './sprites/shooter.webp'
+import shooterBlue from './sprites/shooter-blue.webp'
 import '../../styles/shootout.css'
+
+fetchEarly(keeperOrange, keeperBlue, shooterOrange, shooterBlue)
 
 const GAME = 'shootout'
 /** How to play shows before your first shootout against Ops on this device */

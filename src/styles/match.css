@@ -133,6 +133,47 @@
   text-transform: uppercase;
   text-align: center;
 }
+/* turn-based games wait longer, with a way to stop waiting: one low row, clear of the watchers button */
+.mt-away,
+html.scroll-locked .mt-banner.mt-away {
+  position: fixed;
+  left: 82px;
+  right: 16px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: 460px;
+  min-height: 56px;
+  margin-inline: auto;
+  padding: 5px 6px 5px 12px;
+  box-shadow: none;
+  font: 500 12px/1.35 var(--mono);
+  letter-spacing: .02em;
+  text-align: left;
+  text-transform: none;
+}
+.mt-away p { margin: 0; min-width: 0; }
+.mt-away b { display: flex; gap: .6ch; white-space: nowrap; }
+.mt-away b span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 350px) {
+  .mt-away,
+  html.scroll-locked .mt-banner.mt-away { left: 74px; right: 10px; gap: 8px; padding-left: 9px; font-size: 11px; letter-spacing: 0; }
+}
+.mt-away__end {
+  flex: none;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  background: var(--hit);
+  color: var(--ink);
+  font: 500 13px/1.2 var(--mono);
+  cursor: pointer;
+}
+.mt-away__end:disabled { opacity: .6; }
+
 /* this phone has dropped: pinned over the top so it can't be missed */
 .mt-banner--self,
 html.scroll-locked .mt-banner.mt-banner--self {

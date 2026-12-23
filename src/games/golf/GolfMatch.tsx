@@ -4,6 +4,7 @@ import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
+import { AwayNote } from '../../match/AwayNote'
 import { Confetti } from '../../match/Confetti'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
@@ -379,9 +380,7 @@ export function GolfMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         )}
       </div>
       {awaySecs !== null && opp && (
-        <p className="mt-banner" role="status">
-          {opp.name} disconnected · ending the match in {awaySecs}s unless they’re back
-        </p>
+        <AwayNote game={GAME} code={room.code} who={opp} secs={awaySecs} />
       )}
     </main>
   )

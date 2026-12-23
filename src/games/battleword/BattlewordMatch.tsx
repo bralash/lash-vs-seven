@@ -5,6 +5,7 @@ import { loadDictionary } from '../../lib/dictionary'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { VsBlock } from '../../components/VsBlock'
+import { AwayNote } from '../../match/AwayNote'
 import { BOT_NAME, BOT_SEAT } from '../../match/bot'
 import { Confetti } from '../../match/Confetti'
 import { MatchEnded } from '../../match/MatchEnded'
@@ -228,7 +229,7 @@ export function BattlewordMatch({ room, me, exit }: { room: Room; me: Me; exit: 
       <ScoreCard p={seats[1]} you={mine(1)} active={session.local && live.phase === 'playing' && turn === 1} turn={live.phase === 'playing' && turn === 1} score={null} value={triesOf(live, 1).length} meta={used()} />
     </div>
   )
-  const away = awaySecs !== null && opp && <p className="mt-banner" role="status">{opp.name} disconnected · ending the match in {awaySecs}s unless they’re back</p>
+  const away = awaySecs !== null && opp && <AwayNote game={GAME} code={room.code} who={opp} secs={awaySecs} />
 
   if (cover && localSetter !== null) {
     const o = other(localSetter)

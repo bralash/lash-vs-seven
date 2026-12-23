@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { fetchEarly } from '../../lib/pictures'
 import { useServerOffset } from '../../lib/serverTime'
 import { useSound } from '../../lib/sound'
 import { useBeforeUnload } from '../../lib/useBeforeUnload'
@@ -20,9 +21,11 @@ import { useOpponentAway } from '../../match/useOpponentAway'
 import { useRivalry } from '../../match/useRivalry'
 import { REVEAL_WAIT_MS, SHOW_MS, beatOf, commitOf, freshLive, honest, key, lockIn, newSalt, opsFoot, revealIn, type AmpeLive, type Foot, type Reveal, type Seat } from './engine'
 import { ampeFeats } from './feats'
-import orangeSheet from './sprites/player.png'
-import blueSheet from './sprites/player-blue.png'
+import orangeSheet from './sprites/player.webp'
+import blueSheet from './sprites/player-blue.webp'
 import '../../styles/ampe.css'
+
+fetchEarly(orangeSheet, blueSheet)
 
 const GAME = 'ampe'
 

@@ -4,6 +4,7 @@ import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { seatedPlayers, stillIn, type Room } from '../../lobby/rooms'
+import { AwayNote } from '../../match/AwayNote'
 import { Confetti } from '../../match/Confetti'
 import { shareLink, shareMessage } from '../../match/share'
 import { ResultActions } from '../../match/ResultActions'
@@ -315,9 +316,7 @@ export function LudoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       </div>
 
       {away.map((a) => (
-        <p key={a.id} className="mt-banner" role="status">
-          {a.name} disconnected · {carryOn ? 'taken off the board' : 'ending the match'} in {a.secs}s unless they’re back
-        </p>
+        <AwayNote key={a.id} game={GAME} code={room.code} who={a} secs={a.secs} carryOn={carryOn && 'taken off the board'} />
       ))}
     </main>
   )

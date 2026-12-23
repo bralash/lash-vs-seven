@@ -6,6 +6,10 @@
 const CACHE = 'lvs-__VERSION__'
 const FONTS = 'lvs-fonts'
 const FILES = __FILES__
+// Big things only one or two games need (player pictures, the word list): saved the first time a game asks
+// for them, and kept from one deploy to the next. Path → the name it's kept under, which changes with its contents.
+const BIG = 'lvs-big'
+const BIG_FILES = __BIG_FILES__
 const PAGE_WAIT_MS = 4000
 
 self.addEventListener('install', (e) => {
@@ -21,7 +25,8 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== FONTS).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== FONTS && k !== BIG).map((k) => caches.delete(k))))
+      .then(tidyBig)
       .then(() => self.clients.claim()),
   )
 })
@@ -33,6 +38,7 @@ self.addEventListener('fetch', (e) => {
 
   if (url.origin === location.origin) {
     if (req.mode === 'navigate') e.respondWith(page(req))
+    else if (BIG_FILES[url.pathname]) e.respondWith(saved(req, BIG, BIG_FILES[url.pathname]))
     else e.respondWith(saved(req, CACHE))
   } else if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     e.respondWith(saved(req, FONTS))
@@ -58,11 +64,21 @@ async function page(req) {
 }
 
 /** The saved copy if there is one, otherwise fetch it and save it for next time. */
-async function saved(req, name) {
+async function saved(req, name, key = req) {
   const cache = await caches.open(name)
-  const hit = await cache.match(req, { ignoreSearch: name === CACHE })
+  // ignoreVary: a game's code is asked for with an Origin header it was saved without; it's the same file
+  const hit = await cache.match(key, { ignoreSearch: name === CACHE, ignoreVary: true })
   if (hit) return hit
   const res = await fetch(req)
-  if (res.ok || res.type === 'opaque') cache.put(req, res.clone())
+  // a file from an older deploy: hosting answers with the home page instead, which mustn't be saved as that file
+  if (name !== FONTS && res.headers.get('content-type')?.includes('text/html')) return new Response(null, { status: 404 })
+  if (res.ok || res.type === 'opaque') cache.put(key, res.clone())
   return res
+}
+
+/** Drops big files this build no longer uses. */
+async function tidyBig() {
+  const cache = await caches.open(BIG)
+  const keep = new Set(Object.values(BIG_FILES).map((k) => new URL(k, location.origin).href))
+  await Promise.all((await cache.keys()).filter((r) => !keep.has(r.url)).map((r) => cache.delete(r)))
 }

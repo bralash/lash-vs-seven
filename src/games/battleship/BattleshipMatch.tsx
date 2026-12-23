@@ -3,6 +3,7 @@ import { useSound } from '../../lib/sound'
 import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
+import { AwayNote } from '../../match/AwayNote'
 import { Confetti } from '../../match/Confetti'
 import { shareLink, shareMessage } from '../../match/share'
 import { ResultActions } from '../../match/ResultActions'
@@ -304,7 +305,7 @@ export function BattleshipMatch({ room, me, exit }: { room: Room; me: Me; exit: 
       <ScoreCard p={seats[1]} you={mine(1)} active={local && inMatch && live.phase === 'firing' && live.turn === 1} turn={inMatch && live.phase === 'firing' && live.turn === 1} value={live.best === 3 ? live.wins[1] : afloat(live.waters[1])} meta={live.best === 3 ? meta(1) : 'ships left'} />
     </div>
   )
-  const away = awaySecs !== null && opp && <p className="mt-banner" role="status">{opp.name} disconnected · ending the match in {awaySecs}s unless they’re back</p>
+  const away = awaySecs !== null && opp && <AwayNote game={GAME} code={room.code} who={opp} secs={awaySecs} />
 
   if (cover) {
     const who = live.phase === 'placing' ? placer : live.turn

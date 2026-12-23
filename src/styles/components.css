@@ -539,3 +539,7 @@
 .watch__plus { font-weight: 700; }
 .watch__invite { display: grid; gap: 6px; margin-top: 12px; }
 .watch__invite-note { margin: 0; font: 11px/1.4 var(--mono); color: var(--ink-soft); }
+
+/* a game's code on its way: only worth saying if it takes a moment */
+.opening { animation: opening .2s .5s both; }
+@keyframes opening { from { opacity: 0; } }

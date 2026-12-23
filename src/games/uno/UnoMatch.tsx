@@ -6,6 +6,7 @@ import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { roomPath, seatedPlayers, stillIn, type Room } from '../../lobby/rooms'
+import { AwayNote } from '../../match/AwayNote'
 import { Confetti } from '../../match/Confetti'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
@@ -627,9 +628,7 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
       </div>
 
       {away.map((a) => (
-        <p key={a.id} className="mt-banner" role="status">
-          {a.name} disconnected · {carryOn ? 'dealt out' : 'ending the match'} in {a.secs}s unless they’re back
-        </p>
+        <AwayNote key={a.id} game={GAME} code={room.code} who={a} secs={a.secs} carryOn={carryOn && 'dealt out'} />
       ))}
     </main>
   )

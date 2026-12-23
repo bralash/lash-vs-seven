@@ -1057,7 +1057,7 @@ function WaitingRoom({
             {renderGame(room, { id: pid, seat: (me.seat < 2 ? me.seat : 0) as 0 | 1, seatN: me.seat, isHost }, { request: onRequestLeave, now: leave })}
           </WearsProvider>
         </LooksProvider>
-        {room.status === 'playing' && <SelfOffline />}
+        {room.status === 'playing' && <SelfOffline game={game.slug} />}
         {game.watch && (
           <Spectators
             game={game.slug}

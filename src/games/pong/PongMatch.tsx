@@ -1,5 +1,6 @@
 import { ref as dbRef, set } from 'firebase/database'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { fetchEarly } from '../../lib/pictures'
 import { db } from '../../lib/firebase'
 import { useServerOffset } from '../../lib/serverTime'
 import { useSound } from '../../lib/sound'
@@ -25,9 +26,11 @@ import { useRivalry } from '../../match/useRivalry'
 import { POINTS, RESULT_MS, awardPoint, callOf, freshLive, nextGame, pointKey, serverOf, type Live, type Side, type Why } from '../pingpong/engine'
 import { LATE, ON_TIME, mirror, opsPace, opsPlan, opsServeLane, plan, rebase, returnOf, timing, windowOf, type Flight, type Lane, type ShotMsg } from './engine'
 import { pongFeats } from './feats'
-import orangeSheet from './sprites/player.png'
-import blueSheet from './sprites/player-blue.png'
+import orangeSheet from './sprites/player.webp'
+import blueSheet from './sprites/player-blue.webp'
 import '../../styles/pong.css'
+
+fetchEarly(orangeSheet, blueSheet)
 
 const GAME = 'pong'
 /** set once you've been through the how-to on easy */

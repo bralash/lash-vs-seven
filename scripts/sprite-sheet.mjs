@@ -5,7 +5,9 @@
 //   node scripts/sprite-sheet.mjs ampe
 //   node scripts/sprite-sheet.mjs keeper     (Shootout)
 //   node scripts/sprite-sheet.mjs shooter    (Shootout)
-import { readFileSync, writeFileSync } from 'node:fs'
+// Needs ffmpeg: the atlases are saved as WebP, about a third of the size of the same PNG.
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { deflateSync, inflateSync } from 'node:zlib'
 
 /** seat 2's blue (#2d5bff), as a hue */
@@ -14,8 +16,8 @@ const BLUE_HUE = 227
 const SHEETS = {
   pong: {
     src: 'art/pingpong-chatgpt/sheet.png',
-    out: 'src/games/pong/sprites/player.png',
-    blue: 'src/games/pong/sprites/player-blue.png',
+    out: 'src/games/pong/sprites/player.webp',
+    blue: 'src/games/pong/sprites/player-blue.webp',
     cols: 6,
     // the sheet's rows aren't evenly spaced: the bands each row of poses sits in
     rows: [[0, 225], [225, 430], [430, 628], [628, 840], [840, 1024]],
@@ -27,8 +29,8 @@ const SHEETS = {
   },
   ampe: {
     src: 'art/ampe-chatgpt/sheet.png',
-    out: 'src/games/ampe/sprites/player.png',
-    blue: 'src/games/ampe/sprites/player-blue.png',
+    out: 'src/games/ampe/sprites/player.webp',
+    blue: 'src/games/ampe/sprites/player-blue.webp',
     cols: 6,
     rows: [[0, 300], [300, 528], [528, 752], [752, 1024]],
     cell: { w: 256, h: 256 },
@@ -38,8 +40,8 @@ const SHEETS = {
   // Shootout: the shadows on these sheets are solid light grey, not half see-through
   keeper: {
     src: 'art/shootout-chatgpt/keeper.png',
-    out: 'src/games/shootout/sprites/keeper.png',
-    blue: 'src/games/shootout/sprites/keeper-blue.png',
+    out: 'src/games/shootout/sprites/keeper.webp',
+    blue: 'src/games/shootout/sprites/keeper-blue.webp',
     cols: 6,
     rows: [[0, 335], [335, 655], [655, 1024]],
     cell: { w: 256, h: 256 },
@@ -50,8 +52,8 @@ const SHEETS = {
   },
   shooter: {
     src: 'art/shootout-chatgpt/shooter.png',
-    out: 'src/games/shootout/sprites/shooter.png',
-    blue: 'src/games/shootout/sprites/shooter-blue.png',
+    out: 'src/games/shootout/sprites/shooter.webp',
+    blue: 'src/games/shootout/sprites/shooter-blue.webp',
     cols: 6,
     rows: [[0, 270], [270, 512], [512, 785], [785, 1024]],
     cell: { w: 256, h: 232 },
@@ -135,6 +137,12 @@ function encode(w, h, px) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))])
 }
 
+/** saves a PNG as WebP */
+function save(file, png) {
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'png_pipe', '-i', 'pipe:0', '-c:v', 'libwebp', '-quality', '90', '-compression_level', '6', file], { input: png })
+  if (r.status !== 0) throw new Error(`ffmpeg: ${r.error?.message ?? r.stderr}`)
+}
+
 function toBlue(r, g, b) {
   const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255
   const l = (mx + mn) / 2
@@ -195,11 +203,11 @@ function cut(cfg) {
       report.push(`${row},${col}: shadow ${sx1 - sx0}×${sy1 - sy0} at ${cx},${cy}${clipped ? ` · ${clipped} px clipped` : ''}`)
     }
   })
-  writeFileSync(cfg.out, encode(W, H, out))
+  save(cfg.out, encode(W, H, out))
   // the bat or shorts are the only coloured things: turn them blue, keeping how light they are
   const blue = Buffer.from(out)
   for (let o = 0; o < blue.length; o += 4) if (blue[o + 3]) blue.set(toBlue(blue[o], blue[o + 1], blue[o + 2]), o)
-  writeFileSync(cfg.blue, encode(W, H, blue))
+  save(cfg.blue, encode(W, H, blue))
   console.log(report.join('\n'))
   console.log(`${cfg.out}: ${W}×${H}`)
 }

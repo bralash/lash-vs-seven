@@ -391,6 +391,9 @@ export async function dropPlayer(game: string, code: string, who: string, reason
   })
 }
 
+/** Whether a player is connected right now, asked fresh. */
+export const isOnline = async (game: string, code: string, who: string) => (await get(at(game, code, `players/${who}/online`))).val() === true
+
 /** Once the host is out of a match that carried on, the next player still in takes over hosting. */
 export async function takeOverHost(game: string, code: string) {
   await set(at(game, code, 'hostId'), playerId())
