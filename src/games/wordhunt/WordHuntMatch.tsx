@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../../lib/firebase'
 import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
+import { useTiles3D } from '../../lib/tiles3d/useTiles3D'
 import { useServerNow } from '../../lib/serverTime'
 import { useSound } from '../../lib/sound'
 import type { MatchExit, Me } from '../../lobby/Lobby'
@@ -106,6 +107,7 @@ export function WordHuntMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   }, [st.round, st.found, me.id])
 
   const [live, setLive] = useState<number[]>([])
+  const tiles = useTiles3D('board', grid.join(''), String(st.round), phase === 'countdown', () => live.length > 0)
   const [flash, setFlash] = useState<Flash | null>(null)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   // A new grid (next game, rematch) starts clean: the last word's flash would otherwise replay on
@@ -228,7 +230,7 @@ export function WordHuntMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
 
       {/* phones: the stage takes whatever height is left and the board stays square inside it */}
       <div className="wh-stage">
-        <Board grid={grid} hidden={phase === 'countdown'} disabled={phase !== 'play'} flash={flash} onPathChange={setLive} onTrace={(p) => submit(p.map((i) => grid[i]).join(''), p)} />
+        <Board grid={grid} hidden={phase === 'countdown'} disabled={phase !== 'play'} flash={flash} tiles={tiles} onPathChange={setLive} onTrace={(p) => submit(p.map((i) => grid[i]).join(''), p)} />
       </div>
 
       {/* desktop: one panel beside the board; phones: display: contents keeps the stacked order */}

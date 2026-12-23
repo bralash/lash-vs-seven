@@ -1109,7 +1109,7 @@ function WaitingRoom({
   }
 
   return (
-    <main className="lobby__main lobby__main--wide screen-in">
+    <main className="lobby__main lobby__main--wide lobby__room screen-in">
       <div className="lobby__hero">
         <VsBlock mood={ready ? 'idle' : 'wait'} eyes size={64} />
         <p className="label">Room code</p>

@@ -1,0 +1,115 @@
+/* 3D letter tiles (lib/tiles3d), drawn over the flat board in Word Hunt and Anagram. The flat one stays
+   underneath, unseen: it holds the layout, the buttons for keyboards and screen readers, and the fallback. */
+/* reaches 16px past the board all round, so shadows and tiles in flight aren't cut off (BLEED in scene.ts) */
+.t3d-host { position: absolute; inset: 0; pointer-events: none; }
+.t3d { position: absolute; inset: -16px; pointer-events: none; }
+.t3d__canvas { display: block; width: 100%; height: 100%; }
+/* the drawing layer waits here, unseen, until it's ready */
+.wh-board:not(.wh-board--3d) > .t3d-host, .ag-table:not(.ag-table--3d) > .t3d-host { visibility: hidden; }
+
+.wh-board--3d { background: none; box-shadow: none; }
+.wh-board--3d > .wh-row, .wh-board--3d > .wh-path { opacity: 0; }
+
+.ag-table { position: relative; display: grid; gap: 16px; align-content: center; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.ag-table > :not(.t3d-host) { width: 100%; }
+.ag-table--3d { height: clamp(150px, 66cqw, min(340px, 44svh)); cursor: pointer; }
+.ag-table--3d > .ag-slots, .ag-table--3d > .ag-pool { opacity: 0; pointer-events: none; }
+.ag-table--3d:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+/* ── Phones: the result fits one screen, so Play again never needs scrolling to ──
+   The word lists take the height that's left and scroll inside themselves. On a phone too short even for
+   that, the page can scroll and the buttons stay stuck to the bottom. */
+@media (width < 900px) {
+  .lobby:has(> .wh-results, > .ag-results) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .lobby > .wh-results, .lobby > .ag-results {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    gap: clamp(6px, 1.5svh, 14px);
+    padding-bottom: 0;
+  }
+  .lobby > .wh-results { flex: 1 1 0; min-height: 380px; }
+  .wh-results > *, .ag-results > * { flex: none; }
+  .wh-results__head, .ag-results__head { gap: clamp(2px, .8svh, 8px); }
+  .wh-results__title, .ag-results__title { font-size: clamp(30px, min(11vw, 6.4svh), 60px); }
+  .wh-results__title--wait { font-size: clamp(24px, min(8vw, 4.6svh), 44px); }
+
+  .wh-results > .wh-cols { flex: 1 1 0; min-height: 96px; grid-auto-rows: minmax(0, 1fr); }
+  .wh-col { display: flex; flex-direction: column; min-height: 0; }
+  .wh-col header { flex: none; }
+  .wh-col ul { flex: 1; min-height: 0; max-height: none; overscroll-behavior: contain; }
+  .wh-key { text-align: center; }
+  /* the words nobody found: one strip that slides sideways */
+  .wh-missed ul { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-top: 4px; }
+  .wh-missed ul::-webkit-scrollbar { display: none; }
+  .wh-missed li { flex: none; }
+
+  .ag-results { justify-content: space-evenly; }
+  .ag-rounds { gap: clamp(4px, 1svh, 10px); }
+  .ag-round { padding: clamp(3px, 1svh, 10px) 12px; }
+
+  .wh-results > .mt-result-actions, .ag-results > .mt-result-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    row-gap: 6px;
+    width: min(100%, 520px);
+    padding-top: 6px;
+    background: var(--paper);
+  }
+}
+/* one line each for the extras under a result: chips beside their total, and the feats side by side */
+@media (width < 900px) {
+  .wh-results .payout, .ag-results .payout { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 10px; margin-top: 2px; }
+  .wh-results .payout__pile, .ag-results .payout__pile { min-height: 0; }
+  .wh-results .payout__chip svg, .ag-results .payout__chip svg { width: 26px; height: 26px; }
+  .wh-results .payout__lines, .ag-results .payout__lines { width: 100%; font-size: 10px; letter-spacing: 0; }
+  .wh-results .mt-feats, .ag-results .mt-feats { flex-wrap: nowrap; margin-top: 4px; }
+  .wh-results .mt-feat, .ag-results .mt-feat { padding-block: 3px; }
+}
+@media (width < 900px) and (height < 700px) {
+  .wh-results__mascot, .ag-results__head > :first-child:not(.label), .wh-results__head > .label, .ag-results__head > .label, .wh-key { display: none; }
+  .wh-results__line, .ag-results__line { font-size: 20px; line-height: 1.2; }
+  .lobby > .topbar:has(+ .wh-results), .lobby > .topbar:has(+ .ag-results) { padding: 8px 0 6px; }
+  .wh-results .mt-result-actions .btn, .ag-results .mt-result-actions .btn { padding-block: 6px; font-size: 20px; }
+  .wh-results .mt-result-actions .share-btn, .ag-results .mt-result-actions .share-btn { padding: 0 11px; }
+  .wh-results .mt-result-actions .share-btn svg, .ag-results .mt-result-actions .share-btn svg { width: 22px; height: 22px; }
+  .wh-results .mt-result-actions__feedback, .ag-results .mt-result-actions__feedback { font-size: 11px; line-height: 1.2; }
+  .wh-missed li { padding-block: 1px; }
+  .ag-round__word { font-size: 17px; }
+  .ag-round { line-height: 1.35; }
+
+  /* the answer between rounds: a long meaning stops at three lines */
+  html.scroll-locked .ag-reveal { gap: 6px; padding: 10px 14px; }
+  html.scroll-locked .ag-reveal__title { font-size: 26px; }
+  html.scroll-locked .ag-reveal__def { display: -webkit-box; min-height: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: 13px; }
+}
+/* five-figure scores on the narrowest phones */
+@media (width <= 360px) {
+  .wh:not(.wh--many) .mt-score__n { font-size: 16px; }
+  .wh:not(.wh--many) .mt-score { padding-inline: 7px; }
+  .wh:not(.wh--many) .mt-score__ops svg { width: 20px; height: 20px; }
+  .wh:not(.wh--many) .mt-score__row { gap: 2px; }
+  .wh .mt-clock, .ag .mt-clock { min-width: 58px; }
+  .ag .mt-score__meta { font-size: 10px; letter-spacing: 0; white-space: nowrap; }
+}
+/* four score cards on a short phone: the letters keep their size, the captions go */
+@media (width < 900px) and (height < 700px) {
+  html.scroll-locked .ag--many { gap: 5px; }
+  html.scroll-locked .ag--many .ag-play { gap: 8px; }
+  html.scroll-locked .ag--many .ag-len, html.scroll-locked .ag--many .ag-hint { display: none; }
+  html.scroll-locked .ag--many .ag-pip { width: 26px; height: 26px; font-size: 12px; }
+  html.scroll-locked .ag--many .ag-controls .btn { padding-block: 7px; }
+  html.scroll-locked .ag--many .ag-table--3d { height: clamp(130px, 60cqw, 32svh); }
+}
+@media (width < 900px) and (height < 620px) {
+  html.scroll-locked .wh--many { gap: 5px; }
+  html.scroll-locked .wh--many .wh-word { height: 38px; padding-block: 4px; }
+  html.scroll-locked .wh--many .mt-score__meta { display: none; }
+  html.scroll-locked .wh--many .wh-found ul { margin-top: 2px; }
+}

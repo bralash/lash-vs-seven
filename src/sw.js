@@ -6,7 +6,7 @@
 const CACHE = 'lvs-__VERSION__'
 const FONTS = 'lvs-fonts'
 const FILES = __FILES__
-// Big things only one or two games need (player pictures, the word list): saved the first time a game asks
+// Big things only one or two games need (player pictures, the word list, the 3D code): saved the first time a game asks
 // for them, and kept from one deploy to the next. Path → the name it's kept under, which changes with its contents.
 const BIG = 'lvs-big'
 const BIG_FILES = __BIG_FILES__

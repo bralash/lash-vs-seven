@@ -226,9 +226,8 @@
 .wh-word { order: -1; }
 
 .wh-found__head { display: flex; justify-content: space-between; gap: 12px; }
-.wh-best { display: none; } /* desktop panel only */
 .wh-best {
-  display: flex;
+  display: none; /* desktop panel only */
   align-items: center;
   gap: 10px;
   padding: 8px 12px;

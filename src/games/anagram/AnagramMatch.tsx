@@ -1,7 +1,8 @@
 import { ref, runTransaction, set } from 'firebase/database'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { useLetterSlide } from './useLetterSlide'
 import { db } from '../../lib/firebase'
+import { useTiles3D } from '../../lib/tiles3d/useTiles3D'
 import { useServerNow } from '../../lib/serverTime'
 import { useSound } from '../../lib/sound'
 import { useBeforeUnload } from '../../lib/useBeforeUnload'
@@ -42,6 +43,8 @@ import '../../styles/anagram.css'
 const GAME = 'anagram'
 /** How long the "GO!" beat stays up once the first round starts. */
 const GO_MS = 650
+/** your own answer turns over on the rack before the round's result covers it (3D tiles only) */
+const FLIP_MS = 850
 
 export interface AnagramState {
   targets: string[]
@@ -111,8 +114,12 @@ export function AnagramMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
   // Tiles are positions in the scramble; `picked` lists them in the order they were tapped.
   const [order, setOrder] = useState<number[]>([])
   const [picked, setPicked] = useState<number[]>([])
+  const pickedRef = useRef(picked)
+  pickedRef.current = picked
   const [wrong, setWrong] = useState(0)
   const [claimLost, setClaimLost] = useState(false)
+  /** the round `order` and `picked` belong to */
+  const [dealt, setDealt] = useState('')
   const scrambled = st.scrambles[r] ?? ''
 
   // fresh round: reset tiles
@@ -121,6 +128,7 @@ export function AnagramMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
     setOrder([...scrambled].map((_, i) => i))
     setPicked([])
     setClaimLost(false)
+    setDealt(roundId)
   }, [roundId]) // only when a new round (or rematch) begins
 
   // look the answer up while the round is still running, so the reveal can show it straight away
@@ -131,6 +139,41 @@ export function AnagramMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
   const canPlay = phase === 'play' && !round.solve && !claimLost
   const slide = useLetterSlide(roundId, picked, order)
   const attempt = picked.map((i) => scrambled[i]).join('')
+
+  /* ── the 3D tiles, drawn over the flat ones ── */
+  const { scene, attach } = useTiles3D('rack', scrambled, roundId, phase === 'countdown')
+  const pool = useRef<HTMLDivElement>(null)
+  const was = useRef(order)
+  useLayoutEffect(() => {
+    if (!scene || dealt !== roundId || phase === 'countdown') return
+    scene.arrange(picked, order, was.current !== order && was.current.length === order.length && was.current.join() !== order.join())
+    was.current = order
+  }, [scene, dealt, roundId, phase === 'countdown', picked, order])
+  useLayoutEffect(() => {
+    if (wrong) scene?.verdict(pickedRef.current, false)
+  }, [wrong])
+  const solvedByMe = round.solve?.by === me.id
+  useLayoutEffect(() => {
+    if (solvedByMe && pickedRef.current.length === scrambled.length) scene?.verdict(pickedRef.current, true)
+  }, [solvedByMe, roundId])
+  const flipping = !!scene && phase === 'reveal' && solvedByMe && picked.length === scrambled.length && now - round.solve!.at < FLIP_MS
+  // an Ultimate marks the flat letters it hits: the 3D ones follow
+  useEffect(() => {
+    if (!scene || !pool.current) return
+    const seen = new MutationObserver((all) => {
+      for (const m of all) {
+        const el = m.target as HTMLElement
+        const i = Number(el.dataset.i)
+        if (el.dataset.i === undefined || pickedRef.current.includes(i)) continue
+        const had = m.oldValue ?? ''
+        const dusted = el.classList.contains('ult-dust')
+        if (dusted !== had.includes('ult-dust')) scene.dust(i, dusted)
+        else if (el.classList.contains('ult-jump') && !had.includes('ult-jump')) scene.jump(i)
+      }
+    })
+    seen.observe(pool.current, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true })
+    return () => seen.disconnect()
+  }, [scene, phase, flipping])
 
   // mirror my progress so the opponent sees letters filling in
   useEffect(() => {
@@ -147,6 +190,14 @@ export function AnagramMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
     [canPlay, play],
   )
   const unplace = (slot: number) => canPlay && setPicked((p) => p.filter((_, k) => k !== slot))
+  const onTable = (e: PointerEvent) => {
+    if (!scene || (e.pointerType === 'mouse' && e.button !== 0)) return
+    const i = scene.tileAt(e.clientX, e.clientY)
+    if (i < 0) return
+    const slot = picked.indexOf(i)
+    if (slot >= 0) unplace(slot)
+    else place(i)
+  }
   const backspace = useCallback(() => canPlay && setPicked((p) => p.slice(0, -1)), [canPlay])
   const clear = useCallback(() => canPlay && setPicked([]), [canPlay])
   const reshuffle = useCallback(() => {
@@ -279,13 +330,14 @@ export function AnagramMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
 
       <RoundPips rounds={rounds} current={r} seats={seats} />
 
-      {phase === 'reveal' ? (
+      {phase === 'reveal' && !flipping ? (
         <Reveal r={r} round={round} target={target} seats={seats} me={me} last={r === rounds.length - 1} now={now} />
       ) : (
         <div className="ag-play" ref={slide.stage}>
           <p className="label ag-len">
             Round {r + 1} · {scrambled.length} letters
           </p>
+          <div className={`ag-table${scene ? ' ag-table--3d' : ''}`} onPointerDown={onTable}>
           {/* answer: tap a placed letter to send it back */}
           <div
             key={wrong}
@@ -312,12 +364,13 @@ export function AnagramMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
           </div>
 
           {/* the jumbled letters */}
-          <div className="ag-pool" style={{ ['--n' as string]: scrambled.length }} data-ult-board>
+          <div ref={pool} className="ag-pool" style={{ ['--n' as string]: scrambled.length }} data-ult-board>
             {order.map((i) => {
               const used = picked.includes(i)
               return (
                 <button
                   key={i}
+                  data-i={i}
                   data-letter={used ? undefined : i}
                   type="button"
                   className={`ag-tile${used ? ' ag-tile--used' : ''}`}
@@ -329,6 +382,8 @@ export function AnagramMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
                 </button>
               )
             })}
+          </div>
+          <div className="t3d-host" ref={attach} aria-hidden="true" />
           </div>
 
           <div className="ag-controls">

@@ -21,8 +21,8 @@ const hash = (data: string | Uint8Array) => createHash('sha256').update(data).di
 
 /**
  * Writes /sw.js at build time with this build's files baked in, so the first visit saves the
- * whole app on the phone and Ops and pass & play still open with no internet. The word list and the
- * big player pictures are left for the first time a game needs them.
+ * whole app on the phone and Ops and pass & play still open with no internet. The word list, the
+ * 3D code and the big player pictures are left for the first time a game needs them.
  * The template is src/sw.js; its cache name changes with every build that changes a file.
  */
 function offline(): Plugin {
@@ -32,6 +32,8 @@ function offline(): Plugin {
     generateBundle(_, bundle) {
       const big: Record<string, string> = {}
       for (const [f, o] of Object.entries(bundle)) if (o.type === 'asset' && /\.(webp|png|jpe?g)$/.test(f) && o.source.length > BIG_PICTURE) big['/' + f] = '/' + f
+      // the 3D code: only two games use it
+      for (const [f, o] of Object.entries(bundle)) if (o.type === 'chunk' && o.moduleIds.some((m) => /node_modules.three\W/.test(m))) big['/' + f] = '/' + f
       for (const f of publicFiles('public')) if (f.startsWith('/dict/')) big[f] = `${f}?v=${hash(readFileSync('public' + f))}`
       const files = ['/', ...Object.keys(bundle).map((f) => '/' + f), ...publicFiles('public')].filter((f) => !big[f] && !NOT_SAVED.includes(f))
       const version = hash(files.join('\n') + JSON.stringify(big))

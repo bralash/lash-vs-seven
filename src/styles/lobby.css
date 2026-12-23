@@ -276,3 +276,52 @@
   .lobby .btn--lg { padding: 12px 20px; font-size: 24px; box-shadow: var(--shadow); }
   .lobby .join-row { gap: 10px; }
 }
+
+/* phones: the waiting room on one screen, so Start is always in reach. If the stakes or a game's options
+   make it longer than that, Start stays stuck to the bottom. */
+@media (max-width: 600px) {
+  .lobby:has(> .lobby__room) { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .lobby__room { gap: clamp(8px, 1.6svh, 16px); padding-bottom: 0; }
+  .lobby__room .code-tiles { gap: 8px; padding: 8px; box-shadow: var(--shadow-sm); }
+  .lobby__room .code-tiles span { width: clamp(38px, 7svh, 56px); font-size: clamp(26px, 4.8svh, 38px); }
+  .lobby__room .invite-actions .btn { padding-block: clamp(6px, 1.3svh, 12px); }
+  .lobby__room .seats { gap: 10px 12px; margin-top: 0; }
+  .lobby__room .seat { gap: 3px; padding: 0 10px 7px; align-content: start; box-shadow: var(--shadow-sm); }
+  .lobby__room .seat--empty { box-shadow: none; }
+  .lobby__room .seat__tag { margin: 0 -10px 3px; padding: 2px 10px; font-size: 12px; }
+  .lobby__room .seat__name { font-size: 20px; }
+  .lobby__room .seat__meta { gap: 4px 6px; font-size: 10px; letter-spacing: .02em; }
+  .lobby__room .lobby__stack { gap: clamp(8px, 1.5svh, 14px); }
+  /* the label beside its choices instead of above them */
+  .lobby__room .lobby-option { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+  .lobby__room .lobby-option .seg__btn { padding-block: 6px; }
+  .lobby__room .stake__toggle { padding-block: 7px; font-size: 16px; }
+  .lobby__room .lobby__stack > .btn--lg { position: sticky; bottom: 8px; z-index: 2; padding-block: 9px; }
+  .lobby__room .link-btn { margin: 0; }
+}
+@media (max-width: 600px) and (max-height: 700px) {
+  .lobby__room .lobby__hero > :first-child, .lobby__room .lobby__hero > .label { display: none; }
+  .lobby:has(> .lobby__room) > .topbar { padding: 8px 0; }
+}
+@media (max-width: 600px) {
+  .lobby__room .seats { grid-template-columns: 1fr 1fr; }
+  .lobby__room .seat__name .dots { display: none; }
+  .lobby__room .lobby__stack > .btn--lg { font-size: clamp(17px, 5.4vw, 22px); white-space: nowrap; }
+  .lobby__room .lobby-option .seg__btn { padding-inline: 6px; font-size: 13px; }
+}
+/* short phones: the front lobby too */
+@media (max-width: 600px) and (max-height: 700px) {
+  .lobby__room .seats--many .seat--empty .seat__meta, .lobby__room .lobby__stack > .btn--lg + .hint { display: none; }
+  .lobby:has(> .lobby__main) { padding-bottom: 8px; }
+  .lobby:has(> .lobby__main) > .topbar { padding: 8px 0; }
+  .lobby__main:not(.lobby__main--wide) { gap: 8px; padding-bottom: 0; }
+  .lobby__main:not(.lobby__main--wide) .lobby__title { font-size: 32px; }
+  .lobby__main:not(.lobby__main--wide) .lobby__stack { gap: 9px; }
+  .lobby .field-card { padding: 6px 14px 7px; }
+  .lobby .field-card input { font-size: 22px; }
+  .lobby__main .btn--lg { padding-block: 8px; }
+  .lobby__main .btn--block { padding-block: 8px; font-size: 18px; }
+  .lobby .code-field { padding-block: 4px; }
+  .lobby .code-field input { font-size: 22px; }
+  .lobby__error:empty { min-height: 0; margin-top: -8px; }
+}

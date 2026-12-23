@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import type { Tiles3D } from '../../lib/tiles3d/useTiles3D'
 import { SIZE, colOf, isAdjacent, rowOf } from './engine'
 
 export interface Flash {
@@ -14,6 +15,8 @@ interface Props {
   /** blank the letters (e.g. during the countdown) */
   hidden?: boolean
   flash: Flash | null
+  /** drawn over the flat tiles once they're ready */
+  tiles?: Tiles3D
   onPathChange: (path: number[]) => void
   onTrace: (path: number[]) => void
 }
@@ -30,7 +33,8 @@ const HIT = 0.42
 /** Pointer movement is sampled at this fraction of the pitch so fast flicks don't skip tiles. */
 const SAMPLE = 0.2
 
-export function Board({ grid, disabled, hidden = false, flash, onPathChange, onTrace }: Props) {
+export function Board({ grid, disabled, hidden = false, flash, tiles, onPathChange, onTrace }: Props) {
+  const scene = tiles?.scene ?? null
   const wrapRef = useRef<HTMLDivElement>(null)
   const [path, setPath] = useState<number[]>([])
   const pathRef = useRef<number[]>([])
@@ -79,6 +83,10 @@ export function Board({ grid, disabled, hidden = false, flash, onPathChange, onT
 
   /** Tile whose hit circle contains p, if any. */
   const tileAt = (p: Point) => {
+    if (scene) {
+      const box = wrapRef.current!.getBoundingClientRect()
+      return scene.squareAt(p.x + box.left, p.y + box.top)
+    }
     const r = pitch.current * HIT
     for (let i = 0; i < centers.current.length; i++) {
       const c = centers.current[i]
@@ -147,6 +155,13 @@ export function Board({ grid, disabled, hidden = false, flash, onPathChange, onT
     if (submit && traced.length) onTrace(traced)
   }
 
+  // the 3D tiles follow the same path and flashes; the word lands after its tiles are let go
+  useLayoutEffect(() => scene?.press(path), [scene, path])
+  useLayoutEffect(() => {
+    if (flash && Date.now() - flash.id < 500) scene?.result(flash.cells, flash.kind)
+  }, [scene, flash])
+  useLayoutEffect(() => scene?.lock(disabled && !hidden), [scene, disabled, hidden, gridKey])
+
   // Alternating between two identical animations re-triggers the flash without remounting the tile.
   const flashOf = (i: number) => (flash && flash.cells.includes(i) ? ` wh-tile--${flash.kind}-${flash.id % 2}` : '')
   const pts = path.map((i) => centers.current[i]).filter(Boolean)
@@ -154,7 +169,7 @@ export function Board({ grid, disabled, hidden = false, flash, onPathChange, onT
   return (
     <div
       ref={wrapRef}
-      className={`wh-board${disabled ? ' wh-board--locked' : ''}${dealing ? ' wh-board--deal' : ''}`}
+      className={`wh-board${disabled ? ' wh-board--locked' : ''}${dealing ? ' wh-board--deal' : ''}${scene ? ' wh-board--3d' : ''}`}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={(e) => finish(e, true)}
@@ -190,6 +205,12 @@ export function Board({ grid, disabled, hidden = false, flash, onPathChange, onT
           <circle key={i} cx={p.x} cy={p.y} r={i === 0 ? 10 : 6} />
         ))}
       </svg>
+      {tiles && <Layer attach={tiles.attach} />}
     </div>
   )
+}
+
+/** where the 3D tiles are drawn */
+function Layer({ attach }: { attach: Tiles3D['attach'] }) {
+  return <div className="t3d-host" ref={attach} aria-hidden="true" />
 }
