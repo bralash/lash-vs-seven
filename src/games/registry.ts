@@ -532,8 +532,9 @@ export const GAMES: GameMeta[] = [
     rules: [
       { title: 'Tap a side', body: 'The ball comes to your left or your right. Tap that half of the screen as it reaches you to hit it back: any time from its bounce on your side until just after it gets to you. A tap before the bounce just steps you across; the wrong side while it’s there to hit is a swing at nothing and costs a moment. On a computer, use the left and right arrows.' },
       { title: 'Learning on easy', body: 'Against Ops on easy, the side the ball is coming to lights up and a ring closes in where it will reach you: tap as it meets the ring. Medium, hard and online games have no ring and no lit side.' },
-      { title: 'Timing aims', body: 'Tap early and your return goes across to the other side. Tap late and it goes straight down the line. Tap right on time and it’s a smash: faster, and hard to get back. Snatch it at the very start, or scrape it at the very end, and it may hit the net or fly long.' },
-      { title: 'It gets quicker', body: 'Every shot in a rally is a little faster than the last, so long rallies get tense.' },
+      { title: 'Timing aims', body: 'Tap early and your return goes across to the other side. Tap late and it goes straight down the line. Tap right on time and it’s a smash: faster, and hard to get back. Snatch it at the very start, or scrape it at the very end, and it may hit the net or fly long. After each hit, a word at your feet says how you timed it.' },
+      { title: 'It gets quicker', body: 'Every shot in a rally is a little faster than the last, so long rallies get tense. The count behind the table is the rally so far, and the crowd wakes up for a long one.' },
+      { title: 'Somewhere new', body: 'Each game is played in a different place: the street, the school yard, the beach or the night market. They all play the same.' },
       { title: 'Serve', body: 'When it’s your serve, tap the side you want to serve to.' },
       { title: 'Scoring', body: 'The way it’s played at home, as in Table Tennis: serve five points, then the other player serves five. Once you’re on 10 you’re down; at 10–10 it’s Ace and you serve one each. Win a single game, or the best of 3 or 5.' },
     ],

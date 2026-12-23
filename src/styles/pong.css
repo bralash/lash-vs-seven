@@ -1,4 +1,4 @@
-/* ── Ping Pong: flat yellow, ink lines, two stick figures and a small table ── */
+/* ── Ping Pong: ink lines, two stick figures and a table, in one of four places (games/pong/scenes.tsx) ── */
 .pong {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -65,7 +65,9 @@ html:has(.pong-stage) .lobby > .topbar { position: relative; z-index: 2; }
 }
 .pong-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .pong-table line { stroke: var(--ink); stroke-width: .7; stroke-linecap: round; }
-.pong-table__top { fill: #fff; stroke: var(--ink); stroke-width: .7; }
+.pong-table line.pong-table__line { stroke: #fff; stroke-width: 1; stroke-linecap: butt; }
+.pong-table__edge { fill: none; stroke: #fff; stroke-width: 1; }
+.pong-table__top { fill: #3f74dc; stroke: var(--ink); stroke-width: .7; }
 .pong-table__under { fill: rgb(0 0 0 / .12); }
 .pong-table__net { fill: #fff; stroke: var(--ink); stroke-width: .7; }
 /* where the ball will reach your bat: dashed while it's on its way, solid once you can hit it, white when it's right on time */
@@ -85,29 +87,84 @@ html:has(.pong-stage) .lobby > .topbar { position: relative; z-index: 2; }
 .pong-fig--far { transform: scale(-.9, .9); transform-origin: 50% 93.75%; }
 
 .pong-ball, .pong-shadow { position: absolute; translate: -50% -50%; pointer-events: none; }
+.pong-ball, .pong-shadow, .pong-fig { will-change: transform; }
 .pong-ball {
-  width: 2.6%;
+  width: 4%;
   aspect-ratio: 1;
   border-radius: 50%;
   background: #fff;
-  border: 2px solid var(--ink);
+  border: 2.5px solid var(--ink);
   z-index: 1;
 }
 .pong-ball--hot { background: var(--lash); box-shadow: 0 0 0 3px rgb(255 90 31 / .35); }
-.pong-shadow { width: 2.6%; aspect-ratio: 2; border-radius: 50%; background: rgb(0 0 0 / .18); }
+.pong-shadow { width: 4%; aspect-ratio: 2; border-radius: 50%; background: rgb(0 0 0 / .18); }
 
 /* the faint L and R beside the table, like a hint painted on the floor */
 .pong-side {
   position: absolute;
   top: 49%;
   translate: 0 -50%;
-  font: 400 clamp(40px, 13vw, 72px)/1 var(--display);
-  color: rgb(255 255 255 / .4);
+  font: 400 min(13vw, 6.5svh)/1 var(--display);
+  color: rgb(255 255 255 / .65);
   pointer-events: none;
 }
 .pong-side--on { color: #fff; -webkit-text-stroke: 2px var(--ink); scale: 1.12; transition: scale .12s; }
-.pong-side--l { left: 9%; }
-.pong-side--r { right: 9%; }
+.pong-side--l { left: 5%; }
+.pong-side--r { right: 5%; }
+
+/* how your hit was timed, at your feet */
+.pong-call {
+  position: absolute;
+  top: 79%;
+  translate: -50% 0;
+  width: max-content;
+  padding: 4px 9px 3px;
+  border: 2px solid var(--ink);
+  background: var(--slot);
+  font: 500 14px/1.2 var(--mono);
+  pointer-events: none;
+  z-index: 2;
+  animation: stamp-in .16s var(--ease-snap) both;
+}
+.pong-call--bad { background: var(--strike); color: #fff; }
+
+/* the rally's length, painted on the floor behind the table; it grows with the rally */
+.pong-count {
+  position: absolute;
+  top: 31.5%;
+  left: 50%;
+  translate: -50% -50%;
+  font: 400 calc(clamp(26px, 8vw, 40px) * (1 + var(--k, 0) * .7))/1 var(--display);
+  color: #fff;
+  -webkit-text-stroke: 5px var(--ink);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+.pong-count--hot { color: var(--hit); }
+
+/* the place: see games/pong/scenes.tsx */
+.pong-place { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; will-change: transform; stroke: var(--ink); stroke-width: .6; stroke-linejoin: round; }
+.pong-place__sign { font: 400 4.4px/1 var(--display); stroke: none; }
+/* a phone only ever sees the edges of the next stretch along */
+@media (max-aspect-ratio: 3 / 4) { .pong-place__far { display: none; } }
+html:has(.pong-stage[data-dark]) .lobby > .topbar .topbar__title { color: var(--paper); }
+
+/* what moves is its own layer and moves whole, so nothing is redrawn while it does */
+.pong-place--moving { animation: pong-sway 2.6s ease-in-out infinite alternate; }
+.pong-place--moving.pong-place--school { animation-duration: 1.4s; }
+@keyframes pong-sway { to { transform: translateY(.6%); } }
+
+/* the crowd sways, bounces once a rally gets going, and jumps with its arms up in a long one */
+.pong-place--fans { stroke-width: .45; animation: pong-fan var(--fan-beat, 1.6s) ease-in-out infinite alternate; }
+.pong-place--fans1 { animation-delay: -.45s; }
+.pong-place--fans2 { animation-delay: -1.1s; }
+.pong-fan__arms { opacity: var(--fan-arms, 0); stroke-linecap: round; }
+.pong-stage[data-mood='lively'] { --fan-up: -1%; --fan-beat: .36s; }
+.pong-stage[data-mood='wild'] { --fan-up: -2.2%; --fan-beat: .24s; --fan-arms: 1; }
+@keyframes pong-fan { to { transform: translateY(var(--fan-up, -.3%)); } }
+@media (prefers-reduced-motion: reduce) {
+  .pong-place { animation: none !important; }
+}
 
 .pong-banner {
   position: absolute;
@@ -146,7 +203,7 @@ html:has(.pong-stage) .lobby > .topbar { position: relative; z-index: 2; }
   z-index: 2;
   animation: stamp-in .25s var(--ease-snap) both;
 }
-.pong-pow--mine { top: 64%; background: var(--lash); rotate: -4deg; }
+.pong-pow--mine { top: 84%; width: max-content; font-size: clamp(22px, 6.6vw, 34px); background: var(--lash); rotate: -4deg; }
 .pong-hint {
   position: absolute;
   bottom: max(16px, env(safe-area-inset-bottom));
@@ -195,9 +252,9 @@ html:has(.pong-stage) .lobby > .topbar { position: relative; z-index: 2; }
 .pong-howto__card .label { margin: 0; }
 .pong-howto__demo { position: relative; aspect-ratio: 100 / 56; max-height: 24svh; margin: 0 auto; width: 100%; max-width: calc(24svh * 100 / 56); background: var(--hit); border: 2px solid var(--ink); overflow: hidden; }
 .pong-howto__demo svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.pong-howto__table { fill: #fff; stroke: var(--ink); stroke-width: .8; }
+.pong-howto__table { fill: #3f74dc; stroke: var(--ink); stroke-width: .8; }
 .pong-howto__net { stroke: var(--ink); stroke-width: 2.2; }
-.pong-howto__line { stroke: var(--ink); stroke-width: .5; }
+.pong-howto__line { stroke: #fff; stroke-width: .5; }
 .pong-howto__ball { fill: #fff; stroke: var(--ink); stroke-width: .8; offset-path: path('M42 2 Q52 -8 58 28 Q64 32 72 44'); animation: pong-demo-ball 2.4s linear infinite; }
 .pong-howto__ring { fill: none; stroke: var(--ink); stroke-width: .8; transform-box: fill-box; transform-origin: center; animation: pong-demo-ring 2.4s linear infinite; }
 .pong-howto__l, .pong-howto__r { position: absolute; top: 30%; font: 400 22px/1 var(--display); color: rgb(255 255 255 / .5); }

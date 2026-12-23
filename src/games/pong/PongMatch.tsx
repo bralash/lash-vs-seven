@@ -26,6 +26,7 @@ import { useRivalry } from '../../match/useRivalry'
 import { POINTS, RESULT_MS, awardPoint, callOf, freshLive, nextGame, pointKey, serverOf, type Live, type Side, type Why } from '../pingpong/engine'
 import { LATE, ON_TIME, mirror, opsPace, opsPlan, opsServeLane, plan, rebase, returnOf, timing, windowOf, type Flight, type Lane, type ShotMsg } from './engine'
 import { pongFeats } from './feats'
+import { Scene, anyPlace, placeOf } from './scenes'
 import orangeSheet from './sprites/player.webp'
 import blueSheet from './sprites/player-blue.webp'
 import '../../styles/pong.css'
@@ -43,10 +44,12 @@ export interface PongState {
   match: number
   live: Live & { shot?: ShotMsg }
   ready?: Record<string, boolean>
+  /** the place the first game is played (see scenes.tsx); each game after moves on one */
+  place?: number
 }
 
-export function initialPongState(target = 2, match = 1): PongState {
-  return { target, match, live: freshLive((match % 2 === 1 ? 0 : 1) as Side) }
+export function initialPongState(target = 2, match = 1, place = anyPlace()): PongState {
+  return { target, match, place, live: freshLive((match % 2 === 1 ? 0 : 1) as Side) }
 }
 
 /*
@@ -55,15 +58,15 @@ export function initialPongState(target = 2, match = 1): PongState {
  * and a little in front, with its net across the middle.
  */
 const H = 178
-const TABLE = { x0: 34, x1: 66, y0: 72, y1: 106 }
+const TABLE = { x0: 27, x1: 73, y0: 70, y1: 111 }
 const NET_Y = (TABLE.y0 + TABLE.y1) / 2
 /** where each end's player stands (feet), left and right */
 const FEET_Y: Record<Side, number> = { 0: 132, 1: 60 }
 const LANE_X = 21
 const feetX = (lane: Lane) => 50 + lane * (50 - LANE_X)
 /** where the ball meets each end's bat, and where it lands on each half */
-const contactAt = (s: Side, lane: Lane) => ({ x: 50 + lane * 22, y: s === 0 ? 116 : 46 })
-const bounceAt = (s: Side, lane: Lane) => ({ x: 50 + lane * 9, y: s === 0 ? 97 : 81 })
+const contactAt = (s: Side, lane: Lane) => ({ x: 50 + lane * 19, y: s === 0 ? 116 : 45 })
+const bounceAt = (s: Side, lane: Lane) => ({ x: 50 + lane * 12, y: s === 0 ? 101 : 80 })
 
 /** the poses on the sprite sheet: [row, column] */
 type Pose = readonly [number, number]
@@ -98,6 +101,25 @@ const ROWS = 5
 const CELL_W = 43
 const CELL_H = (CELL_W * 224) / 256
 const FOOT = { x: 128 / 256, y: 210 / 224 }
+/** the far player is drawn this much smaller (and mirrored): see .pong-fig--far */
+const FAR = 0.9
+
+/** a player on a spot swings on the table's side of them; for the far one the sheet is mirrored */
+const sheetSide = (s: Side, lane: Lane) => (s === 0 ? -lane : lane) as Lane
+/** where the bat is from their feet as they hit it, measured off the sheet */
+function batFrom(s: Side, lane: Lane, smash: boolean) {
+  const [x, y] = smash ? [-0.5, -28] : sheetSide(s, lane) > 0 ? [10.1, -22.5] : [-10.6, -11.9]
+  return s === 0 ? { x, y } : { x: -x * FAR, y: y * FAR }
+}
+/** how far a player steps to meet the ball */
+const STEP = { x: 10, y: 11 }
+const clamp = (v: number, by: number) => Math.max(-by, Math.min(by, v))
+/** a smash stops everything this long */
+const PUNCH_MS = 80
+/** the rally counter shows from this many shots; the crowd wakes up, then goes wild */
+const COUNT_FROM = 4
+const LIVELY = 6
+const WILD = 12
 
 type Act =
   | { kind: 'idle' }
@@ -108,9 +130,8 @@ type Act =
   | { kind: 'point'; won: boolean; game: boolean; final: boolean }
 
 /** the pose for what a player is doing, `side` being the side of the screen it's on */
-function poseOf(act: Act, t: number, flip: boolean): Pose {
-  // the far player is drawn mirrored, so their screen-left is the sheet's right
-  const sheetSide = (side: Lane) => ((flip ? -side : side) > 0 ? P.right : P.left)
+function poseOf(act: Act, t: number, s: Side): Pose {
+  const swing = (lane: Lane) => (sheetSide(s, lane) > 0 ? P.right : P.left)
   switch (act.kind) {
     case 'idle':
       return Math.floor(t / 420) % 2 ? P.bounce : P.ready
@@ -118,13 +139,14 @@ function poseOf(act: Act, t: number, flip: boolean): Pose {
       return Math.floor(t / 520) % 2 ? P.tossUp : P.toss
     case 'swing': {
       const e = t - act.at
-      if (act.smash) return e < 140 ? P.overhead : e < 360 ? P.smash : e < 520 ? sheetSide(act.side)[3] : P.ready
-      const f = sheetSide(act.side)
-      return e < 60 ? f[0] : e < 190 ? f[1] : e < 330 ? f[2] : e < 470 ? f[3] : P.ready
+      if (act.smash) return e < 240 ? P.smash : e < 380 ? P.overhead : e < 520 ? swing(act.side)[3] : P.ready
+      // the bat's on the ball the moment it's hit, then it swings through
+      const f = swing(act.side)
+      return e < 170 ? f[2] : e < 380 ? f[3] : P.ready
     }
     case 'stretch': {
       const e = t - act.at
-      return e < 520 ? ((flip ? -act.side : act.side) > 0 ? P.rightStretch : P.leftStretch) : P.miss
+      return e < 520 ? (sheetSide(s, act.side) > 0 ? P.rightStretch : P.leftStretch) : P.miss
     }
     case 'sweat':
       return P.sweat
@@ -135,10 +157,17 @@ function poseOf(act: Act, t: number, flip: boolean): Pose {
   }
 }
 
+/** where a shot left the bat: across the floor and how high */
+interface Spot {
+  x: number
+  y: number
+  z: number
+}
+
 /** where the ball is: across the floor (x, y) and how high it is (z), in scene units */
-function ballAt(f: Flight, t: number) {
+function ballAt(f: Flight, t: number, from: Spot | null): Spot {
   const recv = (1 - f.by) as Side
-  const a = contactAt(f.by, f.from)
+  const a = from ?? { ...contactAt(f.by, f.from), z: 0 }
   const end = contactAt(recv, f.to)
   let b = bounceAt(recv, f.to)
   if (f.fault === 'net') b = { x: (a.x + b.x) / 2, y: NET_Y }
@@ -147,7 +176,7 @@ function ballAt(f: Flight, t: number) {
   const lift = f.smash ? 5 : f.serve ? 9 : 13
   if (t <= f.tb) {
     const u = Math.max(0, (t - f.t0) / (f.tb - f.t0))
-    return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: 4 * lift * u * (1 - u) + (f.fault === 'net' ? 3 * u : 0) }
+    return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z * (1 - u) + 4 * lift * u * (1 - u) + (f.fault === 'net' ? 3 * u : 0) }
   }
   if (f.fault === 'net') {
     // it drops off the net
@@ -208,6 +237,14 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     lane: [-1, 1] as [Lane, Lane],
     x: [feetX(-1), feetX(1)] as [number, number],
     act: [{ kind: 'idle' }, { kind: 'idle' }] as [Act, Act],
+    /** how far each has stepped off their spot to meet the ball (it fades away after) */
+    step: [{ x: 0, y: 0 }, { x: 0, y: 0 }],
+    /** where the ball in the air left the bat */
+    from: null as Spot | null,
+    /** a smash just landed on the bat: everything holds until this (real time) */
+    hold: 0,
+    /** shots in the rally that just ended */
+    long: 0,
     /** a tap that hit nothing: no swinging again until this */
     cool: 0,
     /** a ball you let past: you never tapped, or tapped the wrong side (for the banner) */
@@ -229,6 +266,11 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const ringEl = useRef<SVGCircleElement>(null)
   const sideEls = useRef<(HTMLSpanElement | null)[]>([null, null])
   const figEls = useRef<(HTMLDivElement | null)[]>([null, null])
+  const stageEl = useRef<HTMLDivElement>(null)
+  const worldEl = useRef<HTMLDivElement>(null)
+  const countEl = useRef<HTMLDivElement>(null)
+  /** how your last hit was timed */
+  const [call, setCall] = useState<{ n: number; text: string; lane: Lane; bad: boolean } | null>(null)
   const [prompt, setPrompt] = useState('')
   const [banner, setBanner] = useState<{ text: string; mine: boolean; n: number } | null>(null)
   const [pow, setPow] = useState<{ n: number; mine: boolean } | null>(null)
@@ -242,6 +284,10 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     r.flight = null
     r.ops = null
     r.trail = []
+    r.from = null
+    r.long = 0
+    if (countEl.current) countEl.current.style.opacity = '0'
+    if (stageEl.current) stageEl.current.dataset.mood = 'calm'
     if (l.result) {
       r.phase = 'idle'
       return
@@ -290,6 +336,9 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       { kind: 'point', won: !mine, game, final },
     ]
     sound(mine ? 'find' : 'error')
+    // a good long rally gets a cheer, whoever won it
+    if (r.long >= LIVELY) sound('roar')
+    if (stageEl.current) stageEl.current.dataset.mood = r.long >= LIVELY ? 'wild' : 'lively'
     const n = Date.now()
     const yours = why === 'miss' && r.missed ? (r.missed === 'wrong' ? 'Wrong side' : assists ? 'Too late · tap as it reaches the ring' : 'Too late') : WHY_SAID[why]
     r.missed = null
@@ -343,6 +392,25 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     [flip, me.seat, room.code],
   )
 
+  /**
+   * A player hits it: they step to where the ball is so the bat's on it, and the shot leaves from the bat.
+   * (Only how it looks: the flight and its times are the engine's.)
+   */
+  const strike = useCallback((s: Side, side: Lane, smash: boolean) => {
+    const r = rally.current
+    const t = r.clock
+    const ball = r.flight && r.flight.by !== s ? ballAt(r.flight, t, r.from) : null
+    const off = batFrom(s, side, smash)
+    const bat = { x: feetX(side) + off.x, y: FEET_Y[s] + off.y }
+    const step = ball ? { x: clamp(ball.x - bat.x, STEP.x), y: clamp(ball.y - ball.z - bat.y, STEP.y) } : { x: 0, y: 0 }
+    const y = bat.y + step.y
+    const floor = Math.max(y, ball?.y ?? contactAt(s, side).y)
+    r.lane[s] = side
+    r.step[s] = step
+    r.from = { x: bat.x + step.x, y: floor, z: floor - y }
+    r.act[s] = { kind: 'swing', side, at: t, smash }
+  }, [])
+
   /** a shot goes off: its flight, Ops' answer if it's heading her way, the sound */
   const launch = useCallback(
     (f: Flight) => {
@@ -350,6 +418,19 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       r.flight = f
       r.bounced = null
       r.phase = 'rally'
+      r.long = f.hits
+      if (stageEl.current) stageEl.current.dataset.mood = f.hits >= WILD ? 'wild' : f.hits >= LIVELY ? 'lively' : 'calm'
+      const count = countEl.current
+      if (count) {
+        const on = f.hits >= COUNT_FROM && !f.fault
+        if (on) {
+          count.textContent = String(f.hits)
+          count.style.setProperty('--k', String(Math.min(1, f.hits / 24)))
+          count.classList.toggle('pong-count--hot', f.hits >= WILD)
+          count.animate([{ scale: 1.35 }, { scale: 1 }], { duration: 180, easing: 'ease-out' })
+        }
+        count.style.opacity = on ? '1' : '0'
+      }
       r.ops = vsOps && f.by === 0 && !f.fault ? opsPlan(level, f) : null
       if (f.by === 0) {
         if (online) send(f)
@@ -359,6 +440,11 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       }
       sound(f.smash ? 'smash' : 'pong')
       if (f.smash) {
+        r.hold = performance.now() + PUNCH_MS
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const d = f.by === 0 ? -1 : 1
+          worldEl.current?.animate([{ translate: '0 0' }, { translate: `3px ${7 * d}px` }, { translate: `-4px ${-4 * d}px` }, { translate: `2px ${2 * d}px` }, { translate: '0 0' }], { duration: 260 })
+        }
         const n = Date.now()
         setPow({ n, mine: f.by === 0 })
         setTimeout(() => setPow((p) => (p?.n === n ? null : p)), 700)
@@ -374,7 +460,8 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       const t = r.clock
       if (r.paused) return
       if (r.phase === 'serve-me') {
-        r.act[0] = { kind: 'swing', side: r.lane[0], at: t, smash: false }
+        r.flight = null
+        strike(0, r.lane[0], false)
         setPrompt('')
         launch(plan(0, r.lane[0], side, t, 1, { serve: true }))
         return
@@ -386,8 +473,13 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       const d = coming ? timing(coming, t) : null
       if (coming && d !== null && side === coming.to) {
         const ret = returnOf(d, side)
-        r.act[0] = { kind: 'swing', side, at: t, smash: ret.smash }
+        strike(0, side, ret.smash)
         setHint(false)
+        // how it was timed (a smash says so itself)
+        const n = Date.now()
+        const when = d < 0 ? 'early' : 'late'
+        setCall(ret.smash ? null : { n, lane: side, bad: !!ret.fault, text: ret.fault ? `Too ${when}!` : `${d < 0 ? 'Early' : 'Late'} · ${d < 0 ? 'across' : 'straight'}` })
+        setTimeout(() => setCall((c) => (c?.n === n ? null : c)), 750)
         launch(plan(0, side, ret.to, t, coming.hits + 1, { smash: ret.smash, fault: ret.fault }))
         return
       }
@@ -398,7 +490,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       r.wrongAt = coming
       r.cool = t + 150
     },
-    [launch],
+    [launch, strike],
   )
 
   // keys on a computer: left and right arrows (or A and D)
@@ -419,7 +511,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     let last = performance.now()
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
-      const dt = Math.min(50, now - last)
+      const dt = now < rally.current.hold ? 0 : Math.min(50, now - last)
       last = now
       const r = rally.current
       if (r.paused) return
@@ -427,7 +519,8 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       const t = r.clock
 
       if (vsOps && r.phase === 'serve-them' && t >= r.serveAt) {
-        r.act[1] = { kind: 'swing', side: r.lane[1], at: t, smash: false }
+        r.flight = null
+        strike(1, r.lane[1], false)
         launch(plan(1, r.lane[1], opsServeLane(), t, 1, { serve: true, pace: opsPace(level) }))
         setPrompt('')
       }
@@ -439,8 +532,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         const mine = flip ? mirror(msg.f) : msg.f
         const late = Math.max(0, Math.min(1500, Date.now() + offsetRef.current - msg.at))
         const g = rebase(mine, t, late)
-        r.lane[1] = g.from
-        r.act[1] = { kind: 'swing', side: g.from, at: t, smash: g.smash }
+        strike(1, g.from, g.smash)
         launch(g)
         setPrompt('')
       }
@@ -460,10 +552,10 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           const w = windowOf(f)
           if (ops && ops !== 'miss' && 'd' in ops && t >= f.t1 + ops.d * w) {
             const ret = returnOf(ops.d, f.to, () => 1)
-            r.act[1] = { kind: 'swing', side: f.to, at: t, smash: ret.smash }
+            strike(1, f.to, ret.smash)
             launch(plan(1, f.to, ret.to, t, f.hits + 1, { smash: ret.smash, pace: opsPace(level) }))
           } else if (ops && ops !== 'miss' && 'swingFault' in ops && t >= f.t1) {
-            r.act[1] = { kind: 'swing', side: f.to, at: t, smash: false }
+            strike(1, f.to, false)
             launch(plan(1, f.to, (-f.to) as Lane, t, f.hits + 1, { fault: ops.swingFault }))
           } else if (ops === 'miss' && t >= f.t1 - w * 0.3 && r.act[1].kind !== 'stretch') {
             r.act[1] = { kind: 'stretch', side: f.to, at: t }
@@ -479,7 +571,18 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       for (const s of [0, 1] as Side[]) {
         const target = feetX(r.lane[s])
         const gap = target - r.x[s]
-        r.x[s] += gap * Math.min(1, dt / (s === 0 ? 55 : level === 'easy' ? 110 : 80))
+        const act = r.act[s]
+        const swinging = act.kind === 'swing'
+        // (mid-swing they get there at once: the ball's already on the bat)
+        r.x[s] += gap * Math.min(1, dt / (swinging ? 16 : s === 0 ? 55 : level === 'easy' ? 110 : 80))
+        const step = r.step[s]
+        if (act.kind !== 'swing' || t - act.at > 170) {
+          const k = Math.exp(-dt / 90)
+          step.x *= k
+          step.y *= k
+        }
+        // a ball on its way to them has bounced (or is about to): the bat goes back
+        const back = act.kind === 'idle' && r.phase === 'rally' && !!f && f.by !== s && !f.fault && f.to === r.lane[s] && t > f.tb - 160
         const el = figEls.current[s]
         if (!el) continue
         const sliding = Math.abs(gap) > 4 && (r.act[s].kind === 'idle' || r.act[s].kind === 'serve')
@@ -487,11 +590,14 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           ? gap < 0
             ? Math.floor(t / 110) % 2 ? P.shuffleL : P.shuffleL2
             : Math.floor(t / 110) % 2 ? P.shuffleR : P.shuffleR2
-          : poseOf(r.act[s], t, s === 1)
+          : back
+            ? (sheetSide(s, r.lane[s]) > 0 ? P.right : P.left)[0]
+            : poseOf(r.act[s], t, s)
         // a swing that's done settles back to ready
         if (r.act[s].kind === 'swing' && t - (r.act[s] as { at: number }).at > 520) r.act[s] = { kind: 'idle' }
         el.style.backgroundPosition = `${(pose[1] / (COLS - 1)) * 100}% ${(pose[0] / (ROWS - 1)) * 100}%`
-        el.style.left = `${r.x[s] - CELL_W * FOOT.x}%`
+        el.style.left = `${r.x[s] + step.x - CELL_W * FOOT.x}%`
+        el.style.top = `${((FEET_Y[s] + step.y - CELL_H * FOOT.y) / H) * 100}%`
       }
 
       // the ring where a ball coming at you will reach your bat: it closes in as the ball comes,
@@ -524,10 +630,12 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           shadow.style.opacity = '0'
           r.trail = []
         } else {
-          const p = ballAt(show, Math.min(t, show.t1 + 600))
+          const p = ballAt(show, Math.min(t, show.t1 + 600), r.from)
           ball.style.opacity = '1'
           ball.style.left = `${p.x}%`
           ball.style.top = `${((p.y - p.z) / H) * 100}%`
+          // nearer is bigger
+          ball.style.scale = String(0.8 + 0.3 * Math.max(0, Math.min(1, (p.y - 45) / 71)))
           ball.classList.toggle('pong-ball--hot', show.smash)
           shadow.style.opacity = '1'
           shadow.style.left = `${p.x}%`
@@ -540,7 +648,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [showResults, launch, point, sound, level, vsOps, flip, assists])
+  }, [showResults, launch, strike, point, sound, level, vsOps, flip, assists])
 
   /* ── screens ── */
 
@@ -579,6 +687,8 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     />
   )
 
+  const place = placeOf(st.place, live.game)
+
   return (
     <main className="pong">
       <div className="mt-hud">
@@ -594,13 +704,18 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       </p>
 
       <div
+        ref={stageEl}
         className="pong-stage"
+        data-dark={place.dark || undefined}
+        style={{ background: place.sky }}
         onPointerDown={(e) => {
           e.preventDefault()
           tap(e.clientX < window.innerWidth / 2 ? -1 : 1)
         }}
       >
-        <div className="pong-world" style={{ aspectRatio: `100 / ${H}` }} data-ult-board>
+        <div ref={worldEl} className="pong-world" style={{ aspectRatio: `100 / ${H}` }} data-ult-board>
+          <Scene place={place} />
+          <div ref={countEl} className="pong-count" style={{ opacity: 0 }} aria-hidden="true" />
           <span ref={(el) => void (sideEls.current[0] = el)} className="pong-side pong-side--l" aria-hidden="true">L</span>
           <span ref={(el) => void (sideEls.current[1] = el)} className="pong-side pong-side--r" aria-hidden="true">R</span>
           {figure(1)}
@@ -612,6 +727,11 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           <div ref={shadowEl} className="pong-shadow" style={{ opacity: 0 }} />
           {figure(0)}
           <div ref={ballEl} className="pong-ball" style={{ opacity: 0 }} />
+          {call && (
+            <div key={call.n} className={`pong-call${call.bad ? ' pong-call--bad' : ''}`} style={{ left: `${50 + call.lane * 25}%` }} aria-hidden="true">
+              {call.text}
+            </div>
+          )}
         </div>
 
         {banner && (
@@ -621,7 +741,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         )}
         {pow && (
           <div key={pow.n} className={`pong-pow${pow.mine ? ' pong-pow--mine' : ''}`} aria-hidden="true">
-            Smash!
+            {pow.mine ? 'Perfect smash!' : 'Smash!'}
           </div>
         )}
         {hint && !howTo && (
@@ -659,7 +779,8 @@ function Table() {
       <line x1={x1 - 2} y1={y1 + 3} x2={x1 - 2} y2={y1 + 12} />
       <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} className="pong-table__top" />
       <rect x={x0} y={y1} width={x1 - x0} height={2.4} className="pong-table__top" />
-      <line x1={50} y1={y0} x2={50} y2={y1} />
+      <rect x={x0 + 1.2} y={y0 + 1.2} width={x1 - x0 - 2.4} height={y1 - y0 - 2.4} className="pong-table__edge" />
+      <line x1={50} y1={y0 + 1} x2={50} y2={y1 - 1} className="pong-table__line" />
       <rect x={x0 - 3} y={NET_Y - 2.4} width={x1 - x0 + 6} height={4.2} className="pong-table__net" />
       <line x1={x0 - 3} y1={NET_Y - 0.2} x2={x1 + 3} y2={NET_Y - 0.2} />
     </g>
@@ -739,7 +860,7 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: PongSt
   useEffect(() => {
     if (!me.isHost || dealt.current || !imReady || !oppReady) return
     dealt.current = true
-    session.start({ ...initialPongState(st.target, st.match + 1) })
+    session.start({ ...initialPongState(st.target, st.match + 1, ((st.place ?? 0) + (st.live.history?.length ?? 1)) % 4) })
   }, [session, me.isHost, imReady, oppReady, st.target, st.match])
 
   const names: [string, string] = [seats[0]?.name ?? 'You', seats[1]?.name ?? 'Ops']
