@@ -894,7 +894,8 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           <div ref={shadowEl} className="pong-shadow" style={{ opacity: 0 }} />
           {figure(0)}
           <div ref={ballEl} className="pong-ball" style={{ opacity: 0 }} />
-          {call && (
+          {/* (in practice the instructions sit over where these words go, and say it themselves) */}
+          {call && lesson === null && (
             <div key={call.n} className={`pong-call${call.bad ? ' pong-call--bad' : ''}`} style={{ left: `${50 + call.lane * 25}%` }} aria-hidden="true">
               {call.text}
             </div>
@@ -911,7 +912,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
             {banner.text}
           </div>
         )}
-        {pow && (
+        {pow && lesson === null && (
           <div key={pow.n} className={`pong-pow${pow.mine ? ' pong-pow--mine' : ''}`} aria-hidden="true">
             {!pow.mine ? 'Smash!' : pow.aimed ? 'Aimed smash!' : 'Perfect smash!'}
           </div>
