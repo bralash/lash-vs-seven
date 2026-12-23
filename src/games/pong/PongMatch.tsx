@@ -897,8 +897,8 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         {hint && lesson === null && !canPractise && (
           <p className="pong-hint" aria-hidden="true">
             {assists
-              ? 'Tap the side the ball is coming to (it lights up) as the ball reaches the ring · on time smashes, and a flick aims it'
-              : 'Tap the side the ball is coming to as it reaches you · early goes across, late down the line, on time smashes (flick to aim it)'}
+              ? 'Tap the side the ball is coming to (it lights up) as the ball reaches the ring · on time smashes: slide as you tap to aim it'
+              : 'Tap the side the ball is coming to as it reaches you · early goes across, late down the line, on time smashes (slide as you tap to aim it)'}
           </p>
         )}
       </div>

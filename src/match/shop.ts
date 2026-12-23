@@ -54,7 +54,7 @@ export interface Shelf {
 }
 
 export const SHELVES: Shelf[] = [
-  { id: 'characters', name: 'Characters', blurb: 'The face you wear on your score card, with their own throw, taunt and ultimate. The four robots are free.' },
+  { id: 'characters', name: 'Characters', blurb: 'The face you wear on your score card, with their own throw, taunt and ultimate. The three robots are free.' },
   { id: 'wardrobe', name: 'Wardrobe', blurb: 'Hats, something round the neck, and paint for your character. One of each at a time; everyone gets the party hat.' },
   { id: 'throws', name: 'Throwables', blurb: 'New things to throw at faces, each with its own splat. Characters throw their own until you pick one here.' },
   { id: 'stickers', name: 'Stickers', blurb: 'Six extra reactions in the tray, a pack at a time. Everyone sees them, whether they own the pack or not.' },

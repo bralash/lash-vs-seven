@@ -36,6 +36,9 @@
   opacity: .75;
 }
 
+/* no Enter key on a touch screen, so no key cap either */
+@media (pointer: coarse) { .keycap { display: none; } }
+
 /* square icon buttons in the top bar */
 .icon-btn {
   display: inline-grid;

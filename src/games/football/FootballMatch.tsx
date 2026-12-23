@@ -234,11 +234,11 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
         : 'Back onto the disc to cancel'
       : myTurn
       ? session.local
-        ? `${name(live.turn)}’s flick · ${COLOUR[live.turn].toLowerCase()}`
-        : 'Your flick · pull a disc back, let go'
+        ? `${name(live.turn)}’s turn · ${COLOUR[live.turn].toLowerCase()}`
+        : 'Your turn · pull a disc back, let go'
       : watching
-        ? `${name(live.turn)}’s flick`
-        : `${name(live.turn)} ${vsOps ? 'is lining one up' : 'is lining up a flick'}`
+        ? `${name(live.turn)}’s shot`
+        : `${name(live.turn)} ${vsOps ? 'is lining one up' : 'is lining up a shot'}`
 
   return (
     <main className="fbm screen-in">

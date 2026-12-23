@@ -21,6 +21,10 @@ export interface GameMeta {
   /** 'vs Ops': only against the computer for now (no room, no pass & play); 'online + Ops': rooms and Ops, no pass & play (a real-time game needs a screen each) */
   modes: 'online' | 'online + local' | 'local' | 'vs Ops' | 'online + Ops'
   status: 'live' | 'soon'
+  /** the day it went live (YYYY-MM-DD): its homepage card says New for its first 30 days */
+  added?: string
+  /** two or three words that tell it apart from a similar game; on phones they take the place of the player count */
+  note?: string
   /** kept off the homepage for now (its page still works by its link) */
   hidden?: boolean
   /** has a computer opponent (Ops) in the lobby — shown on the homepage card */
@@ -398,13 +402,14 @@ export const GAMES: GameMeta[] = [
     fullscreen: true,
     tiles: 'PONG',
     name: 'Table Tennis',
-    blurb: 'A real-time rally against a friend on their phone, or Ops. Move your bat like a trackpad, meet the ball and push up to hit: the angle aims it, speed adds pace, a curve puts spin on it. Smash the high ones.',
+    note: 'Move the bat',
+    blurb: 'The full game: you move the bat yourself, against a friend on their phone or Ops. Slide it like a trackpad, meet the ball and push up to hit: the angle aims it, speed adds pace, a curve puts spin on it. Smash the high ones.',
     category: 'sport',
     length: '~5 min',
     modes: 'online + Ops',
     status: 'live',
     ops: true,
-    tagline: 'Move like a trackpad · meet the ball · games to 11',
+    tagline: 'You move the bat · games to 11 · for just tapping, try Ping Pong',
     rules: [
       { title: 'Move', body: 'Put your thumb down anywhere low on the screen and slide: your bat moves by however far your thumb moves (a little further), like a trackpad. Lift and put it down again to reposition; the bat stays where you left it. It roams your whole half: left and right, and in toward the net or back off the table. On a computer it goes where the mouse points.' },
       { title: 'Hit', body: 'Your bat has to meet the ball after it bounces on your side. Push up as it reaches the bat: a fast push is a drive, a slow one a block, and a still bat just blocks it back. Push up and to the left or right to aim; curve the push for spin. Catch it on the edge and it goes astray; miss it and it’s their point. A faint ring shows where each of their shots will bounce.' },
@@ -522,18 +527,19 @@ export const GAMES: GameMeta[] = [
     fullscreen: true,
     tiles: 'PING',
     name: 'Ping Pong',
-    blurb: 'Table tennis with two taps, against a friend on their phone or Ops. Tap the side the ball is coming to; when you tap aims it: early goes across, late goes down the line, right on time is a smash.',
+    note: 'Just tap',
+    blurb: 'The simple one: your player runs for you and you only tap, against a friend on their phone or Ops. Tap the side the ball is coming to; when you tap aims it: early goes across, late goes down the line, right on time is a smash.',
     category: 'sport',
     length: '~3 min',
     modes: 'online + Ops',
     status: 'live',
     ops: true,
-    tagline: 'Tap left or right · timing aims · games to 11',
+    tagline: 'Just tap left or right · games to 11 · to move the bat yourself, try Table Tennis',
     rules: [
       { title: 'Tap a side', body: 'The ball comes to your left or your right. Tap that half of the screen as it reaches you to hit it back: any time from its bounce on your side until just after it gets to you. A tap before the bounce just steps you across; the wrong side while it’s there to hit is a swing at nothing and costs a moment. On a computer, use the left and right arrows.' },
       { title: 'Learning on easy', body: 'Your first match against Ops starts with a short practice, and you can do it again before your first serve. Against Ops on easy, the side the ball is coming to lights up and a ring closes in where it will reach you: tap as it meets the ring. Medium, hard and online games have no ring and no lit side.' },
       { title: 'Timing aims', body: 'Tap early and your return goes across to the other side. Tap late and it goes straight down the line. Tap right on time and it’s a smash: faster, and hard to get back. Snatch it at the very start, or scrape it at the very end, and it may hit the net or fly long. After each hit, a word at your feet says how you timed it.' },
-      { title: 'Aim your smash', body: 'A smash goes across on its own. Flick left or right as you tap, all in one move, and it goes that way. Mix them up: Ops learns the way you usually go. On a computer, hold the down arrow to smash straight, or flick with the mouse.' },
+      { title: 'Aim your smash', body: 'A smash goes across on its own. Slide left or right as you tap, all in one move, and it goes that way. Mix them up: Ops learns the way you usually go. On a computer, hold the down arrow to smash straight, or slide the mouse as you click.' },
       { title: 'It gets quicker', body: 'Every shot in a rally is a little faster than the last, so long rallies get tense. The count behind the table is the rally so far, and the crowd wakes up for a long one.' },
       { title: 'Somewhere new', body: 'Each game is played in a different place: the street, the school yard, the beach or the night market. They all play the same.' },
       { title: 'Serve', body: 'When it’s your serve, tap the side you want to serve to.' },
@@ -568,7 +574,7 @@ export const GAMES: GameMeta[] = [
     fullscreen: true,
     tiles: 'GOAL',
     name: 'Football',
-    blurb: 'Flick football from above. Five discs a side and a ball: pull back on one of your discs and let go to knock the ball into their goal. One flick a turn.',
+    blurb: 'Football with discs, seen from above. Five a side and a ball: pull back on one of your discs and let go to knock the ball into their goal. One shot a turn.',
     category: 'sport',
     length: '~5 min',
     modes: 'online + local',
@@ -576,8 +582,8 @@ export const GAMES: GameMeta[] = [
     ops: true,
     tagline: 'Pull back a disc · let go · first to 3',
     rules: [
-      { title: 'Flick', body: 'Put your finger on one of your discs, pull back away from where you want it to go, and let go. The further you pull, the harder it goes (the ring round it turns red at full power). Changed your mind? Slide back onto the disc and let go, then pick another.' },
-      { title: 'Turns', body: 'One flick each, turn about. Everything slides, knocks into everything else and off the sides, and stops; then it’s the other player’s flick. You can use your discs to block as well as to shoot.' },
+      { title: 'Shoot', body: 'Put your finger on one of your discs, pull back away from where you want it to go, and let go. The further you pull, the harder it goes (the ring round it turns red at full power). Changed your mind? Slide back onto the disc and let go, then pick another.' },
+      { title: 'Turns', body: 'One shot each, turn about. Everything slides, knocks into everything else and off the sides, and stops; then it’s the other player’s turn. You can use your discs to block as well as to shoot.' },
       { title: 'Goals', body: 'Knock the ball over their goal line, between the posts, to score. The discs can’t go in the goal, only the ball. Put it in your own goal and it counts for them. After a goal everyone lines up again and the side that let it in kicks off.' },
       { title: 'Winning', body: 'First to 3 goals wins the match. Online, you always attack up the screen.' },
     ],
@@ -585,6 +591,7 @@ export const GAMES: GameMeta[] = [
   {
     watch: true,
     slug: 'golf',
+    added: '2026-10-21',
     fullscreen: true,
     tiles: 'PUTT',
     name: 'Mini Golf',
@@ -603,6 +610,15 @@ export const GAMES: GameMeta[] = [
     ],
   },
 ]
+
+const NEW_DAYS = 30
+
+/** is this game still new (in its first 30 days) */
+export function isNewGame(g: GameMeta, now = Date.now()) {
+  if (!g.added) return false
+  const from = new Date(`${g.added}T00:00:00`).getTime()
+  return now >= from && now < from + NEW_DAYS * 86_400_000
+}
 
 export const CATEGORY_LABEL: Record<Category, string> = {
   word: 'Word',

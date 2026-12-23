@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { gameBySlug } from '../games/registry'
 import { useSound } from '../lib/sound'
 import { featById } from '../match/feats'
@@ -72,7 +72,12 @@ export function Rivals() {
   const navigate = useNavigate()
   const { play } = useSound()
 
-  if (!entries.length) return <p className="hint rivals__empty">Finish a match against someone and they show up here, with a one-tap rematch.</p>
+  if (!entries.length) return (
+      <div className="rivals__empty">
+        <p className="hint">Finish a match against someone and they show up here, with a one-tap rematch.</p>
+        <Link to="/" className="btn btn--primary" onClick={() => play('tap')}>Pick a game</Link>
+      </div>
+    )
 
   // online: the lobby opens a room straight away and names who it's for; pass & play: just the game
   const go = (slug: string, who: string | null) => {

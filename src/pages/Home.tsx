@@ -6,7 +6,7 @@ import { Logo } from '../components/Logo'
 import { OpsFace, useCrewLook } from '../components/OpsFace'
 import { useWear } from '../components/faces/wardrobe'
 import { TopBar } from '../components/TopBar'
-import { CATEGORY_LABEL, GAMES, type Category, type GameMeta } from '../games/registry'
+import { CATEGORY_LABEL, GAMES, isNewGame, type Category, type GameMeta } from '../games/registry'
 import { recentGames } from '../lib/recent'
 import { useSound } from '../lib/sound'
 import { CornerTiles } from './Corner'
@@ -179,11 +179,7 @@ function GameCard({ game, index, solo }: { game: GameMeta; index: number; solo: 
             <span>vs Ops</span>
           </span>
         )}
-        {game.status === 'live' ? (
-          <span className="stamp stamp--live">Live</span>
-        ) : (
-          <span className="stamp">Soon</span>
-        )}
+        {game.status !== 'live' ? <span className="stamp">Soon</span> : isNewGame(game) && <span className="stamp stamp--live">New</span>}
       </div>
       <div className="card__tiles" aria-hidden="true">
         {tiles.map((t, i) => (
@@ -193,7 +189,9 @@ function GameCard({ game, index, solo }: { game: GameMeta; index: number; solo: 
       <h3 className="card__name">{game.name}</h3>
       <p className="card__blurb">{game.blurb}</p>
       <p className="card__meta">
-        {game.players ? `${game.players[0]}–${game.players[1]}` : 2} players · {game.length}<span className="card__modes"> · {game.modes}</span>
+        {game.note && <span className="card__note">{game.note} · </span>}
+        <span className={game.note ? 'card__count' : undefined}>{game.players ? `${game.players[0]}–${game.players[1]}` : 2} players · </span>
+        {game.length}<span className="card__modes"> · {game.modes}</span>
       </p>
       {game.status === 'live' && (
         <span className="card__cta" aria-hidden="true">

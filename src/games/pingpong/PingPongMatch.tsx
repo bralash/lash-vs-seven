@@ -267,7 +267,7 @@ export function PingPongMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
     r.hits = 0
     if (seatOf(serverOf(l)) === 0) {
       r.phase = 'serve-me'
-      setPrompt('Your serve · flick up')
+      setPrompt('Your serve · push up')
     } else {
       // Ops serves after a moment; a friend's serve arrives as a message
       r.phase = 'serve-them'
@@ -758,7 +758,7 @@ export function PingPongMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
         {hint && (
           <div className="ppm-hint" aria-hidden="true">
             <span className="ppm-hint__arrow" />
-            <span>Thumb down low, slide to move your bat like a trackpad · meet the ball · push up to hit: faster is harder, angle aims, curve spins</span>
+            <span>Slide to move your bat · push up to serve and hit · faster is harder, the angle aims, a curve spins</span>
           </div>
         )}
       </div>
