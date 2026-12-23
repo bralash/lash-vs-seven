@@ -852,14 +852,32 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
 
   return (
     <main className="pong">
-      <div className="mt-hud">
-        {card(0)}
-        <div className="pong-game">
-          <span className="label">Game {live.game}</span>
-          <span className="pong-to">{live.result ? 'Game' : (callOf(live.points) ?? `to ${POINTS}`)}</span>
+      {/* nothing is scored in practice, so its instructions take the scores' place, clear of the court */}
+      {lesson !== null && lesson < LESSONS.length ? (
+        <div className="pong-lesson">
+          <div className="pong-lesson__top">
+            <b>
+              Practice {lesson + 1} of {LESSONS.length} · {LESSONS[lesson].title}
+            </b>
+            <button type="button" onClick={endPractice}>
+              Skip
+            </button>
+          </div>
+          <p role="status" className={note ? 'pong-lesson__note' : undefined}>
+            {note || LESSONS[lesson].say}
+          </p>
+          {LESSONS[lesson].slide && <p className="pong-lesson__keys">On a keyboard: {LESSONS[lesson].slide === LESSONS[lesson].to ? 'hold ↓ and press →' : 'just press →'}</p>}
         </div>
-        {card(1)}
-      </div>
+      ) : (
+        <div className="mt-hud">
+          {card(0)}
+          <div className="pong-game">
+            <span className="label">Game {live.game}</span>
+            <span className="pong-to">{live.result ? 'Game' : (callOf(live.points) ?? `to ${POINTS}`)}</span>
+          </div>
+          {card(1)}
+        </div>
+      )}
       <p className={`pong-status${prompt.startsWith('Your') ? ' pong-status--you' : ''}${prompt ? '' : ' pong-status--quiet'}`} role="status">
         {prompt || ' '}
       </p>
@@ -894,7 +912,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           <div ref={shadowEl} className="pong-shadow" style={{ opacity: 0 }} />
           {figure(0)}
           <div ref={ballEl} className="pong-ball" style={{ opacity: 0 }} />
-          {/* (in practice the instructions sit over where these words go, and say it themselves) */}
+          {/* (in practice the instructions say it themselves) */}
           {call && lesson === null && (
             <div key={call.n} className={`pong-call${call.bad ? ' pong-call--bad' : ''}`} style={{ left: `${50 + call.lane * 25}%` }} aria-hidden="true">
               {call.text}
@@ -925,22 +943,6 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           </p>
         )}
       </div>
-      {lesson !== null && lesson < LESSONS.length && (
-        <div className="pong-lesson">
-          <div className="pong-lesson__top">
-            <b>
-              Practice {lesson + 1} of {LESSONS.length} · {LESSONS[lesson].title}
-            </b>
-            <button type="button" onClick={endPractice}>
-              Skip
-            </button>
-          </div>
-          <p role="status" className={note ? 'pong-lesson__note' : undefined}>
-            {note || LESSONS[lesson].say}
-          </p>
-          {LESSONS[lesson].slide && <p className="pong-lesson__keys">On a keyboard: {LESSONS[lesson].slide === LESSONS[lesson].to ? 'hold ↓ and press →' : 'just press →'}</p>}
-        </div>
-      )}
       {lesson !== null && lesson >= LESSONS.length && (
         <div className="pong-howto" role="dialog" aria-label="Practice done">
           <div className="pong-howto__card">
