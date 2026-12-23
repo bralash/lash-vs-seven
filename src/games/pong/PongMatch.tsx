@@ -34,8 +34,32 @@ import '../../styles/pong.css'
 fetchEarly(orangeSheet, blueSheet)
 
 const GAME = 'pong'
-/** set once you've been through the how-to on easy */
-const HOWTO_KEY = 'lvs_pong_howto'
+/** set once you've been through the practice (or skipped it) */
+const PRACTICE_KEY = 'lvs_pong_practice'
+
+/*
+ * The practice, before your first match against Ops: she feeds you balls and nothing counts.
+ * In the first three the ball waits on the ring until you do it; the last one is at real speed.
+ */
+interface Lesson {
+  title: string
+  say: string
+  /** the side the ball comes to */
+  to: Lane
+  /** the ball waits for you, and a thumb shows how */
+  waits: boolean
+  /** slide this way */
+  slide?: Lane
+}
+const LESSONS: Lesson[] = [
+  { title: 'Tap', say: 'The letter that lights up is the side to tap. Wait for the ring to turn white, then tap there.', to: 1, waits: true },
+  { title: 'Slide left', say: 'Now aim it. Tap, slide your thumb left, then lift.', to: 1, waits: true, slide: -1 },
+  { title: 'Slide right', say: 'Same again, but slide right.', to: 1, waits: true, slide: 1 },
+  { title: 'Real speed', say: 'This one won’t wait. Tap as the ring turns white, and slide if you like.', to: -1, waits: false },
+]
+/** goes at the last one before it lets you through anyway */
+const TRIES = 3
+const sideName = (l: Lane) => (l < 0 ? 'left' : 'right')
 export const seriesLabel = (target: number) => (target === 1 ? 'Single game' : `Best of ${target * 2 - 1}`)
 
 export interface PongState {
@@ -263,8 +287,11 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     bounced: null as Flight | null,
     /** online: the other phone's latest shot, waiting to be played here */
     inbox: null as ShotMsg | null,
-    /** the how-to is up: the rally waits */
-    paused: false,
+    /** which practice ball you're on; null in a match */
+    lesson: null as number | null,
+    /** practice: when the next ball comes, and goes you've had at this one */
+    feedAt: 0,
+    tries: 0,
     /** where the ball has just been, for the line behind it */
     trail: [] as { x: number; y: number }[],
   })
@@ -283,12 +310,19 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const [banner, setBanner] = useState<{ text: string; mine: boolean; n: number } | null>(null)
   const [pow, setPow] = useState<{ n: number; mine: boolean; aimed: boolean } | null>(null)
   const [hint, setHint] = useState(true)
-  const [howTo, setHowTo] = useState(() => assists && load(HOWTO_KEY) !== 'seen')
-  rally.current.paused = howTo
+  /** the practice ball you're on; LESSONS.length once it's done; null in a match */
+  const [lesson, setLesson] = useState<number | null>(() => (vsOps && load(PRACTICE_KEY) !== 'seen' ? 0 : null))
+  /** what to put right, after a practice ball that didn't work */
+  const [note, setNote] = useState('')
+  const thumbEl = useRef<HTMLDivElement>(null)
+  rally.current.lesson = lesson
+  /** the ring and the lit side are on */
+  const guided = assists || lesson !== null
 
   const nextServe = useCallback(() => {
     const l = liveRef.current
     const r = rally.current
+    if (r.lesson !== null) return
     r.flight = null
     r.ops = null
     r.trail = []
@@ -470,6 +504,14 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       const a = r.aim
       if (!a) return
       r.aim = null
+      const want = r.lesson === null ? undefined : LESSONS[r.lesson]?.slide
+      const went = to ?? (a.pointer < 0 ? ((-a.side) as Lane) : undefined)
+      if (want && went !== want) {
+        // practice: the ball's still there, so have another go
+        setNote(went ? `Other way: slide ${sideName(want)}.` : `That was a tap. Keep your thumb down, slide ${sideName(want)}, then lift.`)
+        r.act[0] = { kind: 'idle' }
+        return
+      }
       launch(plan(0, a.side, to ?? ((-a.side) as Lane), r.clock, a.flight.hits + 1, { smash: true }), !!to)
     },
     [launch],
@@ -480,7 +522,8 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     (side: Lane, finger?: { id: number; x: number }, keyAim?: Lane) => {
       const r = rally.current
       const t = r.clock
-      if (r.paused || r.aim) return
+      if (r.aim) return
+      const drill = r.lesson === null ? null : LESSONS[r.lesson]
       if (r.phase === 'serve-me') {
         r.flight = null
         strike(0, r.lane[0], false)
@@ -493,6 +536,10 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       r.lane[0] = side
       const coming = f && f.by === 1 && !f.fault ? f : null
       const d = coming ? timing(coming, t) : null
+      if (drill?.waits && coming) {
+        if (d === null || d < -ON_TIME) return setNote('Not yet: wait for the ring to turn white.')
+        if (side !== coming.to) return setNote(`Other side: tap the ${sideName(coming.to)} half, where the letter is lit.`)
+      }
       if (coming && d !== null && side === coming.to) {
         const ret = returnOf(d, side)
         strike(0, side, ret.smash)
@@ -504,7 +551,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         setTimeout(() => setCall((c) => (c?.n === n ? null : c)), 750)
         if (ret.smash) {
           // it's on the bat: a flick picks the side (keys have already said)
-          r.aim = { flight: coming, side, pointer: finger?.id ?? -1, x: finger?.x ?? 0, until: performance.now() + AIM_MS }
+          r.aim = { flight: coming, side, pointer: finger?.id ?? -1, x: finger?.x ?? 0, until: performance.now() + (drill?.slide ? 4000 : AIM_MS) }
           if (!finger) release(keyAim)
           return
         }
@@ -553,9 +600,18 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       const dt = rally.current.aim || now < rally.current.hold ? 0 : Math.min(50, now - last)
       last = now
       const r = rally.current
-      if (r.paused) return
       r.clock += dt
+      const drill = r.lesson === null ? null : LESSONS[r.lesson]
+      // a practice ball waits on the ring for you
+      const waiting = !!drill?.waits && r.phase === 'rally' && r.flight?.by === 1 && r.clock >= r.flight.t1
+      if (waiting) r.clock = r.flight!.t1
+      if (thumbEl.current) thumbEl.current.style.visibility = waiting && !r.aim ? 'visible' : 'hidden'
       const t = r.clock
+
+      if (drill && r.phase === 'idle' && t >= r.feedAt) {
+        strike(1, r.lane[1], false)
+        launch(plan(1, r.lane[1], drill.to, t, 1))
+      }
 
       if (vsOps && r.phase === 'serve-them' && t >= r.serveAt) {
         r.flight = null
@@ -577,7 +633,25 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       }
 
       const f = r.flight
-      if (r.phase === 'rally' && f) {
+      if (drill && r.phase === 'rally' && f) {
+        // practice: nothing's scored. Your ball lands and the next one comes, or you go again
+        const missed = f.by === 1 && t >= f.t1 + windowOf(f) * LATE
+        if (missed || (f.by === 0 && t >= f.t1 + (f.fault ? 0 : 250))) {
+          r.phase = 'idle'
+          r.flight = null
+          r.feedAt = t + 700
+          r.act = [{ kind: 'idle' }, { kind: 'idle' }]
+          r.tries++
+          if (f.smash || r.tries >= TRIES) {
+            r.tries = 0
+            setNote('')
+            setLesson((l) => (l === null ? null : l + 1))
+          } else setNote(missed ? 'Missed it. Tap the lit side as the ring turns white.' : `A bit ${f.from === f.to ? 'late: tap sooner' : 'early: wait for white'}. Try again.`)
+        } else if (t >= f.tb && r.bounced !== f && !f.fault) {
+          r.bounced = f
+          sound('ping')
+        }
+      } else if (r.phase === 'rally' && f) {
         if (t >= f.tb && r.bounced !== f && !f.fault) {
           r.bounced = f
           sound('ping')
@@ -642,7 +716,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
 
       // the ring where a ball coming at you will reach your bat: it closes in as the ball comes,
       // opens (solid) once you can hit it and lights up when it's right on time; that side's letter lights too
-      const coming = assists && r.phase === 'rally' && f && f.by === 1 && !f.fault && t <= f.t1 + windowOf(f) * LATE ? f : null
+      const coming = guided && r.phase === 'rally' && f && f.by === 1 && !f.fault && t <= f.t1 + windowOf(f) * LATE ? f : null
       const ring = ringEl.current
       if (ring) {
         if (!coming) ring.style.opacity = '0'
@@ -688,7 +762,30 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [showResults, launch, strike, release, point, sound, level, vsOps, flip, assists])
+  }, [showResults, launch, strike, release, point, sound, level, vsOps, flip, guided])
+
+  /** the practice is over (or skipped): on to the match */
+  const endPractice = () => {
+    save(PRACTICE_KEY, 'seen')
+    const r = rally.current
+    r.lesson = null
+    r.habit = []
+    r.aim = null
+    r.phase = 'idle'
+    setLesson(null)
+    setNote('')
+    nextServe()
+  }
+  const startPractice = () => {
+    const r = rally.current
+    r.phase = 'idle'
+    r.flight = null
+    r.tries = 0
+    r.feedAt = r.clock + 500
+    r.act = [{ kind: 'idle' }, { kind: 'idle' }]
+    setPrompt('')
+    setLesson(0)
+  }
 
   /* ── screens ── */
 
@@ -728,6 +825,8 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   )
 
   const place = placeOf(st.place, live.game)
+  /** before your first serve against Ops, the practice is there to do again (the hint waits its turn) */
+  const canPractise = vsOps && lesson === null && live.game === 1 && !live.last && prompt.startsWith('Your serve')
 
   return (
     <main className="pong">
@@ -780,6 +879,11 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           )}
         </div>
 
+        {lesson !== null && LESSONS[lesson]?.waits && (
+          <div ref={thumbEl} className={`pong-thumb${LESSONS[lesson].slide ? ` pong-thumb--${sideName(LESSONS[lesson].slide!)}` : ''}`} style={{ left: LESSONS[lesson].to < 0 ? '25%' : '75%', visibility: 'hidden' }} aria-hidden="true">
+            <i />
+          </div>
+        )}
         {banner && (
           <div key={banner.n} className={`pong-banner${banner.mine ? ' pong-banner--mine' : ''}`} aria-hidden="true">
             {banner.text}
@@ -790,7 +894,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
             {!pow.mine ? 'Smash!' : pow.aimed ? 'Aimed smash!' : 'Perfect smash!'}
           </div>
         )}
-        {hint && !howTo && (
+        {hint && lesson === null && !canPractise && (
           <p className="pong-hint" aria-hidden="true">
             {assists
               ? 'Tap the side the ball is coming to (it lights up) as the ball reaches the ring · on time smashes, and a flick aims it'
@@ -798,13 +902,44 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           </p>
         )}
       </div>
-      {howTo && (
-        <HowTo
-          onDone={() => {
-            save(HOWTO_KEY, 'seen')
-            setHowTo(false)
-          }}
-        />
+      {lesson !== null && lesson < LESSONS.length && (
+        <div className="pong-lesson">
+          <div className="pong-lesson__top">
+            <b>
+              Practice {lesson + 1} of {LESSONS.length} · {LESSONS[lesson].title}
+            </b>
+            <button type="button" onClick={endPractice}>
+              Skip
+            </button>
+          </div>
+          <p role="status" className={note ? 'pong-lesson__note' : undefined}>
+            {note || LESSONS[lesson].say}
+          </p>
+          {LESSONS[lesson].slide && <p className="pong-lesson__keys">On a keyboard: {LESSONS[lesson].slide === LESSONS[lesson].to ? 'hold ↓ and press →' : 'just press →'}</p>}
+        </div>
+      )}
+      {lesson !== null && lesson >= LESSONS.length && (
+        <div className="pong-howto" role="dialog" aria-label="Practice done">
+          <div className="pong-howto__card">
+            <p className="label">Practice done</p>
+            <p className="pong-howto__end">
+              White ring: <b>tap for a smash</b>.<br />
+              Tap and slide: <b>it goes that way</b>.
+            </p>
+            <p className="pong-howto__end pong-howto__small">{level === 'easy' ? 'On easy the ring and the lit letter stay on to help you.' : 'In this match there’s no ring and no lit letter. Pick easy to keep them on.'}</p>
+            <button type="button" className="btn btn--primary btn--block" onClick={endPractice}>
+              Start the match
+            </button>
+            <button type="button" className="btn btn--block" onClick={startPractice}>
+              Practise again
+            </button>
+          </div>
+        </div>
+      )}
+      {canPractise && (
+        <button type="button" className="pong-practice" onClick={startPractice}>
+          Practise first
+        </button>
       )}
       {awaySecs !== null && opp && (
         <p className="mt-banner" role="status">
@@ -835,9 +970,9 @@ function Table() {
 
 /*
  * How to play, acted out: a ball comes over to the right, that side lights up, the ring closes in
- * on the bat and a thumb taps the right half just as the ball meets it. Three steps underneath.
+ * on the bat and a thumb taps the right half just as the ball meets it.
  */
-/** the scene the how-to acts out on a loop (also at the top of How to play in the lobby) */
+/** the scene on a loop at the top of How to play */
 export function PongDemo() {
   return (
     <div className="pong-howto__demo" aria-hidden="true">
@@ -852,31 +987,6 @@ export function PongDemo() {
       <span className="pong-howto__r">R</span>
       <span className="pong-howto__half" />
       <span className="pong-howto__thumb" />
-    </div>
-  )
-}
-
-function HowTo({ onDone }: { onDone: () => void }) {
-  return (
-    <div className="pong-howto" role="dialog" aria-label="How to play" onPointerDown={(e) => e.stopPropagation()}>
-      <div className="pong-howto__card">
-        <p className="label">How to play</p>
-        <PongDemo />
-        <ol className="pong-howto__steps">
-          <li>
-            <b>Watch the letters.</b> The side the ball is coming to lights up.
-          </li>
-          <li>
-            <b>Wait for the ring.</b> It closes in where the ball will reach you.
-          </li>
-          <li>
-            <b>Tap that half of the screen</b> as the ball reaches the ring. Right on time is a smash: flick left or right as you tap to aim it.
-          </li>
-        </ol>
-        <button type="button" className="btn btn--primary btn--block" onClick={onDone}>
-          Got it
-        </button>
-      </div>
     </div>
   )
 }
