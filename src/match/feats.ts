@@ -2,6 +2,7 @@ import { ANAGRAM_FEATS } from '../games/anagram/feats'
 import { BATTLESHIP_FEATS } from '../games/battleship/feats'
 import { BATTLEWORD_FEATS } from '../games/battleword/feats'
 import { CHECKERS_FEATS } from '../games/checkers/feats'
+import { CHESS_FEATS } from '../games/chess/feats'
 import { CONNECT4_FEATS } from '../games/connect4/feats'
 import { CROSSWORD_FEATS } from '../games/crossword/feats'
 import { DOTS_FEATS } from '../games/dots/feats'
@@ -47,6 +48,7 @@ const ALL: FeatDef[] = [
   ...BATTLESHIP_FEATS,
   ...BATTLEWORD_FEATS,
   ...CHECKERS_FEATS,
+  ...CHESS_FEATS,
   ...CONNECT4_FEATS,
   ...CROSSWORD_FEATS,
   ...DOTS_FEATS,

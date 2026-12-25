@@ -1,0 +1,237 @@
+.chm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 12px;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  padding-bottom: 32px;
+}
+.chm > * { width: 100%; }
+
+/* ── Whose turn (centre of the HUD) ────────────────────── */
+.ch-turn {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 84px;
+  padding: 6px 10px;
+  background: var(--board);
+  box-shadow: var(--shadow-sm);
+}
+.ch-turn .label { color: var(--paper-2); font-size: 10px; }
+.ch-turn--you { background: var(--hit); }
+.ch-turn--you .label { color: var(--ink); }
+.ch-mini { display: block; width: 38px; height: 38px; }
+.ch-mini:has(svg) { padding: 2px; background: #6fa5a4; }
+.ch-turn--you .ch-mini { animation: pulse .6s ease-in-out infinite alternate; }
+.ch-mini--draw { font-family: var(--display); font-size: 26px; line-height: 36px; text-align: center; color: var(--paper); }
+
+.ch-status {
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 6px 14px;
+  border: var(--edge) solid var(--ink);
+  background: var(--slot);
+  font-family: var(--display);
+  font-size: clamp(16px, 4.4vw, 26px);
+  line-height: 1.1;
+  text-transform: uppercase;
+  text-align: center;
+}
+.ch-status--you { background: var(--hit); }
+.ch-status--check { background: var(--strike); color: var(--slot); animation: stamp-in .3s var(--ease-snap) both; }
+.ch-status--result { background: var(--hit); color: var(--ink); animation: stamp-in .35s var(--ease-snap) both; }
+
+/* ── Pieces ────────────────────────────────────────────── */
+.ch-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.ch-art__body { stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; }
+.ch-art--w .ch-art__body { fill: #f6f0e4; }
+.ch-art--b .ch-art__body { fill: #26242c; }
+.ch-art__detail { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; }
+.ch-art__eye { fill: var(--ink); }
+.ch-art--b .ch-art__detail { stroke: #cfc8bc; }
+.ch-art--b .ch-art__eye { fill: #cfc8bc; }
+
+/* ── Board ─────────────────────────────────────────────── */
+.ch-stage {
+  /* the height everything else needs, how tall the board is for its width, and the widest it gets */
+  --ch-room: 348px;
+  --ch-tall: 1;
+  --ch-max: 540px;
+  --ch-side: min(100vw - 2 * var(--gutter), max(230px, (100svh - var(--ch-room)) / var(--ch-tall)), var(--ch-max));
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.ch-board {
+  position: relative;
+  width: var(--ch-side);
+  padding: clamp(5px, 1.6vw, 10px);
+  background: var(--board);
+  box-shadow: var(--shadow), inset 0 0 0 3px #2b2833, inset 0 0 0 4px #0b0a0e;
+}
+.ch-grid { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+
+.ch-sq {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ch-sq--light { --sq: #e7ebe4; --mark: #55706f; }
+.ch-sq--dark { --sq: #3b8284; --mark: #dfeae7; }
+.ch-sq { background: var(--sq); }
+.ch-sq:disabled { cursor: default; opacity: 1; }
+.ch-board--live .ch-sq:not(:disabled) { cursor: pointer; }
+.ch-sq--last { background: color-mix(in srgb, var(--hit) 55%, var(--sq)); }
+.ch-sq--sel { background: var(--hit); }
+.ch-sq--check { background: var(--strike); }
+.ch-sq--over { box-shadow: inset 0 0 0 4px var(--ink); }
+.ch-sq:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; z-index: 3; }
+
+.ch-coord { position: absolute; font: 500 clamp(8px, 2vw, 11px)/1 var(--mono); color: var(--mark); pointer-events: none; }
+.ch-coord--rank { top: 2px; left: 2px; }
+.ch-coord--file { right: 2px; bottom: 2px; }
+
+/* every piece fills its square, so a slide of one square is 100% */
+.ch-piece { grid-area: 1 / 1; width: 100%; height: 100%; padding: 4%; pointer-events: none; box-sizing: border-box; }
+.ch-piece--slide { position: relative; z-index: 2; animation: ch-slide .24s var(--ease-out) both; }
+@keyframes ch-slide { from { transform: translate(calc(var(--dx) * 100%), calc(var(--dy) * 100%)); } }
+.ch-piece--drag { position: relative; z-index: 5; filter: drop-shadow(3px 5px 0 rgba(18, 16, 22, .35)); }
+.ch-board--dragging .ch-sq { cursor: grabbing; }
+
+/* what the last move took fades and shrinks where it stood */
+.ch-ghost { animation: ch-gone .4s .1s ease-in both; }
+@keyframes ch-gone { to { opacity: 0; transform: scale(.4); } }
+
+/* where the picked piece can go: a dot, or a ring round something it can take */
+.ch-dot { position: absolute; inset: 0; margin: auto; width: 30%; aspect-ratio: 1; border-radius: 50%; background: var(--ink); opacity: .55; pointer-events: none; }
+.ch-dot--take { width: 92%; background: transparent; border: clamp(3px, .9vw, 5px) solid var(--strike); opacity: 1; }
+
+/* check: a line from whatever is attacking to the king */
+.ch-lines { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; }
+.ch-lines line { stroke: var(--strike); stroke-width: .1; stroke-linecap: round; stroke-dasharray: 1; animation: ch-draw .3s .2s ease-out both; }
+@keyframes ch-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* ── The 3D board (board3d/scene.ts), over the flat one ── */
+/* reaches 10px past the board all round, so shadows and tall pieces aren't cut off (BLEED in scene.ts) */
+.ch3d { position: absolute; inset: -10px; pointer-events: none; }
+.ch3d__canvas { display: block; width: 100%; height: 100%; }
+/* waits here, unseen, until it's ready */
+.ch-board:not(.ch-board--3d) > .ch3d { visibility: hidden; }
+/* seen from above but tilted, it's less tall than wide, and may use the page's side margins too */
+.ch-stage:has(.ch-board--3d) { --ch-tall: .88; --ch-max: 620px; --ch-side: min(100vw - 16px, max(230px, (100svh - var(--ch-room)) / var(--ch-tall)), var(--ch-max)); }
+html.is-fullscreen .ch-stage:has(.ch-board--3d) { --ch-max: 1080px; }
+.ch-board--3d { aspect-ratio: 1 / .88; padding: 0; }
+.ch-board--3d > .ch-grid { position: absolute; inset: 0; }
+.ch-board--3d .ch-sq { aspect-ratio: auto; }
+.ch-board--3d { background: none; box-shadow: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.ch-board--3d.ch-board--live { cursor: pointer; }
+.ch-board--3d.ch-board--dragging { cursor: grabbing; }
+.ch-board--3d > .ch-grid { opacity: 0; pointer-events: none; }
+.ch-board--3d > .ch-grid * { pointer-events: none; }
+@media (width < 600px) { .ch-cap { display: none; } }
+
+/* ── Taken pieces ──────────────────────────────────────── */
+.ch-taken { display: flex; align-items: center; width: var(--ch-side); height: 20px; }
+.ch-taken .ch-art { flex: 0 1 19px; min-width: 0; width: 19px; height: 19px; }
+.ch-taken__lead { margin-left: 6px; font: 500 13px/1 var(--mono); }
+
+/* ── Promotion ─────────────────────────────────────────── */
+.ch-promo {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 10px;
+  background: rgba(18, 16, 22, .82);
+}
+.ch-promo__title { font-family: var(--display); font-size: clamp(16px, 5vw, 24px); text-transform: uppercase; color: var(--slot); }
+.ch-promo__row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: min(100%, 400px); }
+.ch-promo__pick {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 4px;
+  border: var(--edge) solid var(--ink);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 12px/1 var(--mono);
+  cursor: pointer;
+}
+.ch-promo__pick .ch-art { width: min(100%, 60px); height: auto; aspect-ratio: 1; }
+.ch-promo__pick:focus-visible { outline: 3px solid var(--hit); outline-offset: 0; }
+@media (hover: hover) { .ch-promo__pick:hover { background: var(--hit); } }
+.ch-promo__back { color: var(--paper); }
+
+/* ── Resign / draw ─────────────────────────────────────── */
+.ch-ends { display: flex; align-items: center; justify-content: center; gap: 24px; min-height: 44px; }
+.ch-ends--ask { gap: 10px; }
+@media (width < 900px) { .ch-ends--online { padding-left: 72px; } }
+.ch-ends .btn { padding: 9px 14px; font-size: 14px; white-space: nowrap; }
+.ch-ends__q { font: 500 14px/1.2 var(--mono); }
+.ch-ends__note { font: 500 13px/1 var(--mono); color: var(--dim); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ch-piece--slide, .ch-lines line { animation: none; }
+}
+
+/* ── Results ───────────────────────────────────────────── */
+.chm-results { gap: 24px; padding-top: clamp(8px, 4vh, 40px); }
+.chm-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.chm-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
+.chm-results__title--win {
+  justify-self: center;
+  width: auto;
+  padding: 0 .15em;
+  border: var(--edge) solid var(--ink);
+  background: var(--hit);
+  box-shadow: var(--shadow-lg);
+  transform: rotate(-2deg);
+}
+.chm-results__line { font-family: var(--display); font-size: clamp(18px, 4.6vw, 28px); text-transform: uppercase; }
+.chm-results__cards { align-items: center; }
+
+/* ── Full screen (iPad / desktop): let the board fill the height ── */
+html.is-fullscreen .chm { width: min(1000px, 100%); }
+html.is-fullscreen .ch-stage { --ch-room: 370px; --ch-max: 980px; }
+
+/* ── Phones during the match: pinned to one screen ─────── */
+@media (width < 900px) {
+  html.scroll-locked .chm {
+    flex: 1;
+    min-height: 0;
+    padding-bottom: 0;
+    gap: 8px;
+    align-content: center;
+  }
+  html.scroll-locked .chm .mt-score { padding-block: 6px 8px; }
+}
+@media (height < 620px) {
+  .ch-status { min-height: 36px; padding-block: 3px; }
+  .ch-stage { --ch-room: 306px; gap: 2px; }
+  .ch-taken { height: 16px; }
+  .ch-taken .ch-art { flex-basis: 15px; width: 15px; height: 15px; }
+  .ch-ends { min-height: 36px; }
+}
+/* wider screens have taller cards: leave room for the row under the board */
+@media (width >= 900px) and (height >= 620px) {
+  html:not(.is-fullscreen) .ch-stage { --ch-room: 384px; }
+}

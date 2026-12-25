@@ -1,6 +1,8 @@
 // Draws the shareable result card (1080×1350, portrait — fits WhatsApp status / Instagram)
 // on a canvas in the player's browser. No server involved.
 
+import type { Kind } from '../games/chess/engine'
+import { KNIGHT_EYE, PIECE_ART } from '../games/chess/pieces'
 import { MARK_7, MARK_L } from '../components/Logo'
 
 export type Seat01 = 0 | 1
@@ -27,6 +29,8 @@ export type CardDetail =
   | { kind: 'c4'; board: string; line?: number[]; stats: [string, string][] }
   /** Checkers: the final board (kings crowned), the last square moved to marked, plus stats */
   | { kind: 'checkers'; board: string; last?: number; stats: [string, string][] }
+  /** Chess: the final board, the last move marked, plus stats */
+  | { kind: 'chess'; board: string; last?: [number, number]; stats: [string, string][] }
   /** Sudoku: the solved grid, clues in ink and the rest in the winner's colour, plus stats */
   | { kind: 'sudoku'; puzzle: string; solution: string; seat: Seat01; stats: [string, string][] }
   /** Othello: the final board, with the last square played marked, plus stats */
@@ -357,6 +361,10 @@ function drawDetail(ctx: Ctx, d: CardDetail, x: number, y: number, w: number, h:
   }
   if (d.kind === 'checkers') {
     drawCheckers(ctx, d, x, y, h, pad)
+    return
+  }
+  if (d.kind === 'chess') {
+    drawChess(ctx, d, x, y, h, pad)
     return
   }
   if (d.kind === 'sudoku') {
@@ -788,6 +796,44 @@ function drawCheckers(ctx: Ctx, d: Extract<CardDetail, { kind: 'checkers' }>, x:
       ctx.fillStyle = C.slot
       ctx.fill()
     }
+  }
+  statLines(ctx, d.stats, bx + side + 56, y + 86)
+}
+
+/** Chess: the final board with the in-game pieces, the last move marked. */
+function drawChess(ctx: Ctx, d: Extract<CardDetail, { kind: 'chess' }>, x: number, y: number, h: number, pad: number) {
+  const cell = 31
+  const frame = 9
+  const side = cell * 8 + frame * 2
+  const bx = x + pad
+  const by = y + (h - side) / 2
+  ctx.fillStyle = '#211e28'
+  ctx.fillRect(bx, by, side, side)
+  for (let i = 0; i < 64; i++) {
+    const cx = bx + frame + (i % 8) * cell
+    const cy = by + frame + (i >> 3) * cell
+    ctx.fillStyle = d.last?.includes(i) ? C.hit : ((i >> 3) + i) % 2 === 1 ? '#3b8284' : '#e7ebe4'
+    ctx.fillRect(cx, cy, cell, cell)
+    const v = d.board[i]
+    if (v === '.') continue
+    const kind = v.toLowerCase() as Kind
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.scale(cell / 48, cell / 48)
+    ctx.lineJoin = 'round'
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = C.ink
+    const white = v !== kind
+    ctx.fillStyle = white ? '#f6f0e4' : '#26242c'
+    ctx.lineWidth = 2.8
+    const body = new Path2D(PIECE_ART[kind].body)
+    ctx.fill(body)
+    ctx.stroke(body)
+    ctx.lineWidth = 2.2
+    if (!white) ctx.strokeStyle = '#cfc8bc'
+    ctx.stroke(new Path2D(PIECE_ART[kind].detail))
+    if (kind === 'n') disc(ctx, ...KNIGHT_EYE, white ? C.ink : '#cfc8bc')
+    ctx.restore()
   }
   statLines(ctx, d.stats, bx + side + 56, y + 86)
 }

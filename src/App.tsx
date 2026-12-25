@@ -20,6 +20,7 @@ const C4Lab = import.meta.env.DEV ? lazy(() => import('./dev/C4Lab')) : null
 const DotsLab = import.meta.env.DEV ? lazy(() => import('./dev/DotsLab')) : null
 const OthelloLab = import.meta.env.DEV ? lazy(() => import('./dev/OthelloLab')) : null
 const CheckersLab = import.meta.env.DEV ? lazy(() => import('./dev/CheckersLab')) : null
+const ChessLab = import.meta.env.DEV ? lazy(() => import('./dev/ChessLab')) : null
 const VsLab = import.meta.env.DEV ? lazy(() => import('./dev/VsLab')) : null
 const OpsLab = import.meta.env.DEV ? lazy(() => import('./dev/OpsLab')) : null
 const WardrobeLab = import.meta.env.DEV ? lazy(() => import('./dev/WardrobeLab')) : null
@@ -62,6 +63,7 @@ const routes: RouteObject[] = [
   { path: '/ludo', ...game(() => import('./games/ludo/Ludo'), 'Ludo') },
   { path: '/battleship', ...game(() => import('./games/battleship/Battleship'), 'Battleship') },
   { path: '/sudoku', ...game(() => import('./games/sudoku/Sudoku'), 'Sudoku') },
+  { path: '/chess', ...game(() => import('./games/chess/Chess'), 'Chess') },
   { path: '/checkers', ...game(() => import('./games/checkers/Checkers'), 'Checkers') },
   { path: '/crossword', ...game(() => import('./games/crossword/Crossword'), 'Crossword') },
   { path: '/quoridor', ...game(() => import('./games/quoridor/Quoridor'), 'Quoridor') },
@@ -74,6 +76,7 @@ const routes: RouteObject[] = [
   ...(DotsLab ? [{ path: '/dev/dots', element: <Suspense><DotsLab /></Suspense> }] : []),
   ...(OthelloLab ? [{ path: '/dev/othello', element: <Suspense><OthelloLab /></Suspense> }] : []),
   ...(CheckersLab ? [{ path: '/dev/checkers', element: <Suspense><CheckersLab /></Suspense> }] : []),
+  ...(ChessLab ? [{ path: '/dev/chess', element: <Suspense><ChessLab /></Suspense> }] : []),
   ...(VsLab ? [{ path: '/dev/vs', element: <Suspense><VsLab /></Suspense> }] : []),
   ...(OpsLab ? [{ path: '/dev/ops', element: <Suspense><OpsLab /></Suspense> }] : []),
   ...(SharePic ? [{ path: '/dev/sharepic', element: <Suspense><SharePic /></Suspense> }] : []),

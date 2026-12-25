@@ -32,7 +32,7 @@ function offline(): Plugin {
     generateBundle(_, bundle) {
       const big: Record<string, string> = {}
       for (const [f, o] of Object.entries(bundle)) if (o.type === 'asset' && /\.(webp|png|jpe?g)$/.test(f) && o.source.length > BIG_PICTURE) big['/' + f] = '/' + f
-      // the 3D code: only two games use it
+      // the 3D code: only a few games use it (chess, the letter tiles)
       for (const [f, o] of Object.entries(bundle)) if (o.type === 'chunk' && o.moduleIds.some((m) => /node_modules.three\W/.test(m))) big['/' + f] = '/' + f
       for (const f of publicFiles('public')) if (f.startsWith('/dict/')) big[f] = `${f}?v=${hash(readFileSync('public' + f))}`
       const files = ['/', ...Object.keys(bundle).map((f) => '/' + f), ...publicFiles('public')].filter((f) => !big[f] && !NOT_SAVED.includes(f))

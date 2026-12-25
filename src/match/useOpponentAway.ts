@@ -10,7 +10,7 @@ export const RECONNECT_MS = 20_000
  * an iPhone to drop the connection. After the first RECONNECT_MS whoever's waiting can end it (AwayNote).
  */
 const TURNS_RECONNECT_MS = 180_000
-const TURN_GAMES = new Set(['tictactoe', 'connect4', 'dots', 'othello', 'oware', 'checkers', 'quoridor', 'battleship', 'hangman', 'battleword', 'memory', 'pool', 'football', 'golf', 'ludo', 'spar', 'uno'])
+const TURN_GAMES = new Set(['tictactoe', 'connect4', 'dots', 'othello', 'oware', 'checkers', 'chess', 'quoridor', 'battleship', 'hangman', 'battleword', 'memory', 'pool', 'football', 'golf', 'ludo', 'spar', 'uno'])
 
 /** How long a player of this game has to come back after dropping offline. */
 export const reconnectMs = (game: string) => (TURN_GAMES.has(game) ? TURNS_RECONNECT_MS : RECONNECT_MS)
