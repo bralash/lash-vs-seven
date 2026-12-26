@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSound } from '../../lib/sound'
 import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
@@ -17,41 +17,33 @@ import { useSession } from '../../match/session'
 import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
 import { useAwayPlayers } from '../../match/useOpponentAway'
-import { COLOR_HEX, COLOR_NAME, Die3D, LudoBoard, spot, type Dest, type TokenView } from './Board'
+import { COLOR_HEX, COLOR_NAME, spot } from './Board'
+import { LudoTable } from './Table'
+import { turnFor } from './ways'
 import { ludoFeats } from './feats'
 import {
   COLORS,
   HOME,
   YARD,
   allColors,
-  backKick,
   colorsOf,
   drop,
-  exitBlocked,
   freshLive,
   homeCount,
-  move,
-  movable,
   orderOf,
   progress,
-  roll,
   tokenTotal,
   type Color,
   type Live,
   type Seat,
 } from './engine'
-import '../../styles/spar.css'
 import '../../styles/ludo.css'
 
 const GAME = 'ludo'
 /** The winning move stays up this long before the results. */
 const RESULT_MS = 2200
-/** the die tumbles this long before it shows the number */
-const SHAKE_MS = 650
-/** a token takes this long per square */
-const STEP_MS = 110
-/** when there's only one move, it's made on its own after this long */
-const AUTO_MS = 550
+/** a winning move that never reports arriving (the page was asleep) stops being waited for */
+const LAND_MS = 6000
 
 export interface LudoState {
   mode: 'quick' | 'full'
@@ -71,7 +63,6 @@ const colorList = (cs: Color[]) => cs.map((c) => COLOR_NAME[c]).join(' + ')
 export function LudoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchExit }) {
   const st = room.state as unknown as LudoState
   const live = st.live
-  const { play: sound } = useSound()
   const session = useSession(GAME, room.code)
   const local = session.local
   // a watcher has no side and no turn: the wording follows pass & play, but nothing is theirs to tap
@@ -79,11 +70,18 @@ export function LudoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const noYou = local || watching
   const seats = seatedPlayers(room)
   const many = seats.filter(Boolean).length > 2
-  const name = (s: Seat) => seats[s]?.name ?? `Player ${s + 1}`
   const mine = (s: Seat) => !noYou && s === me.seatN
 
   const over = live.winner !== undefined
-  const showResults = useHold(over, RESULT_MS)
+  // the last token is still on its way when the result is already known: nobody's told until it gets there
+  const [landed, setLanded] = useState(over ? st.match : 0)
+  const home = over && landed === st.match
+  useEffect(() => {
+    if (!over || home) return
+    const t = setTimeout(() => setLanded(st.match), LAND_MS)
+    return () => clearTimeout(t)
+  }, [over, home, st.match])
+  const showResults = useHold(home, RESULT_MS)
   const abandoned = room.status === 'abandoned'
   const inMatch = !abandoned && !over
   useBeforeUnload(inMatch)
@@ -103,121 +101,6 @@ export function LudoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [outKey])
-
-  /* ── the die: everyone sees it shake, then land ── */
-  const dieN = live.die?.n ?? 0
-  const [shaking, setShaking] = useState(false)
-  const face = live.die?.v ?? 6
-  const seenDie = useRef(dieN)
-  useEffect(() => {
-    if (dieN === seenDie.current) return
-    seenDie.current = dieN
-    setShaking(true)
-    sound('tick')
-    const t = setTimeout(() => {
-      setShaking(false)
-      if (live.die?.none) sound('error')
-    }, SHAKE_MS)
-    return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dieN])
-
-  /* ── moves animate square by square on both screens ── */
-  const lastN = live.last?.n ?? 0
-  const seenMove = useRef(lastN)
-  const [step, setStep] = useState<number | null>(null)
-  useEffect(() => {
-    if (lastN === seenMove.current || !live.last) return
-    seenMove.current = lastN
-    const path = live.last.path
-    let k = 0
-    setStep(0)
-    const t = setInterval(() => {
-      k++
-      if (k >= path.length) {
-        clearInterval(t)
-        setStep(null)
-        if (live.last?.kicks?.length) sound('error')
-        else if (live.tokens[live.last!.c]?.[live.last!.i] === HOME) sound('find')
-        return
-      }
-      setStep(k)
-      sound('tap')
-    }, STEP_MS)
-    sound('tap')
-    return () => clearInterval(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastN])
-  const animating = step !== null || shaking
-
-  // what's on the board right now (mid-move: the mover on its path, its victims still standing)
-  const tokens: TokenView[] = allColors(live).flatMap((c) => (live.tokens[c] ?? []).map((pos, i) => ({ c, i, pos })))
-  if (step !== null && live.last) {
-    const L = live.last
-    for (const t of tokens) {
-      if (t.c === L.c && t.i === L.i) t.pos = L.path[step]
-      const kick = L.kicks?.find((k) => k.c === t.c && k.i === t.i)
-      if (kick) t.pos = kick.from
-    }
-  }
-
-  /* ── my turn ── */
-  const myTurn = !over && !watching && (local || live.turn === me.seatN)
-  const canRoll = inMatch && myTurn && !live.rolled && !animating
-  const pickable = inMatch && myTurn && !animating ? movable(live) : []
-  const [selected, setSelected] = useState<{ c: Color; i: number } | null>(null)
-  useEffect(() => setSelected(null), [dieN, lastN])
-
-  const doRoll = () => {
-    if (!canRoll) return
-    const v = 1 + (crypto.getRandomValues(new Uint8Array(1))[0] % 6)
-    const seat = live.turn
-    session.move<Live>((cur) => roll(cur, seat, v)).catch(() => {})
-  }
-  const go = (c: Color, i: number, dir: 'forward' | 'back') => {
-    setSelected(null)
-    const seat = live.turn
-    session.move<Live>((cur) => move(cur, seat, c, i, dir)).catch(() => {})
-  }
-  const onToken = (c: Color, i: number) => {
-    const v = live.die?.v ?? 0
-    if (backKick(live, c, i, v) !== null) {
-      sound('tap')
-      setSelected((s) => (s && s.c === c && s.i === i ? null : { c, i }))
-    } else go(c, i, 'forward')
-  }
-  const dests: Dest[] = []
-  if (selected) {
-    const v = live.die?.v ?? 0
-    const pos = live.tokens[selected.c]?.[selected.i] ?? 0
-    dests.push({ pos: pos === 0 ? 1 : pos + v, dir: 'forward' })
-    const b = backKick(live, selected.c, selected.i, v)
-    if (b !== null) dests.push({ pos: b, dir: 'back' })
-  }
-
-  // only one real choice (one token, or tokens of one colour sharing a square / all in the yard) and no
-  // forward-or-back question: make it after a beat, so nobody has to hunt for a 15px token
-  const choices = new Set(pickable.map((p) => `${p.c}:${live.tokens[p.c]?.[p.i]}`))
-  const only = choices.size === 1 && backKick(live, pickable[0].c, pickable[0].i, live.die?.v ?? 0) === null ? pickable[0] : null
-  const autoKey = only ? `${dieN}:${lastN}:${only.c}:${only.i}` : ''
-  useEffect(() => {
-    if (!only) return
-    const t = setTimeout(() => go(only.c, only.i, 'forward'), AUTO_MS)
-    return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoKey])
-
-  // Enter / Space rolls
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.key === 'Enter' || e.key === ' ') && canRoll && !(e.target instanceof HTMLButtonElement)) {
-        e.preventDefault()
-        doRoll()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
 
   const playing = orderOf(live)
   /** a seat's card: its colours and how many it has home ('left' once it's gone) */
@@ -248,75 +131,25 @@ export function LudoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   if (abandoned && !over) return <MatchEnded room={room} me={me} seats={seats} exit={exit} scoreboard={scoreboard} />
   if (showResults) return <Results room={room} me={me} st={st} seats={seats} exit={exit} />
 
-  /* ── what to say ── */
-  const who = live.turn
-  const v = live.die?.v ?? 0
-  const status = (() => {
-    if (over) return `${name(live.winner!)} brings them all home!`
-    if (shaking) return live.die ? `${noYou || live.die.s !== me.seatN ? name(live.die.s) : 'You'} rolled…` : 'Rolling…'
-    if (step !== null) return live.last?.kicks?.length ? 'Kicked!' : ' '
-    if (live.die?.none && !live.rolled && live.die.s !== who) {
-      return `${noYou || live.die.s !== me.seatN ? name(live.die.s) : 'You'} rolled ${live.die.v} — no move`
-    }
-    const bonus = live.last && live.die && live.die.v === 6 && !live.rolled && live.die.s === who && !live.die.none
-    if (!live.rolled) {
-      if (noYou) return `${name(who)}${bonus ? ' — six, roll again' : '’s roll'}`
-      return who === me.seatN ? (bonus ? 'Six! Roll again' : 'Your roll') : `${name(who)} ${bonus ? 'rolls again' : 'is rolling…'}`
-    }
-    if (watching || (!local && who !== me.seatN)) return `${name(who)} rolled ${v} · moving…`
-    if (selected) return 'Forward, or back to capture?'
-    const blocked = v === 6 && exitBlocked(live, who)
-    return `${v === 6 ? 'Six! ' : ''}Pick a token${blocked ? ' · exit blocked' : ''}`
-  })()
-
-  const yardPulse =
-    myTurn && live.rolled && v === 6 && !animating
-      ? colorsOf(live, who).filter((c) => pickable.some((p) => p.c === c && live.tokens[c]?.[p.i] === 0))
-      : []
-
-  const view: Seat = noYou ? 0 : me.seatN
-  const youAct = inMatch && myTurn && !animating
-
+  const mySeat = noYou ? null : me.seatN
   return (
-    <main className="ldm screen-in">
-      {many ? scoreboard : <div className="mt-hud">{scoreboard}</div>}
-
-      <div className="ld-stage">
-        <LudoBoard
-          colors={allColors(live)}
-          bottom={colorsOf(live, view)[0]}
-          tokens={tokens}
-          pickable={pickable}
-          selected={selected}
-          dests={dests}
-          pulse={yardPulse}
-          onToken={onToken}
-          onDest={(dir) => selected && go(selected.c, selected.i, dir)}
-        />
-      </div>
-
-      {/* under the board, where the thumb already is: what's happening, and the die */}
-      <div className="ld-controls">
-        <p className={`ld-status${youAct ? ' ld-status--you' : ''}`} role="status">
-          <span className="ld-status__dot" style={{ background: COLOR_HEX[colorsOf(live, who)[0]] }} aria-hidden="true" />
-          {status}
-        </p>
-        <button
-          type="button"
-          className={`ld-die${shaking ? ' ld-die--shake' : ''}${canRoll ? ' ld-die--go' : ''}`}
-          style={{ '--die-tint': COLOR_HEX[colorsOf(live, who)[0]] } as CSSProperties}
-          onClick={doRoll}
-          disabled={!canRoll}
-          aria-label={canRoll ? 'Roll the die' : shaking ? 'Rolling' : `Die showing ${face}`}
-        >
-          <Die3D v={live.die ? face : 6} n={dieN} />
-        </button>
-      </div>
-
+    <>
+      <LudoTable
+        // another colour at the bottom is another way round for the board
+        key={turnFor(colorsOf(live, mySeat ?? 0)[0] ?? 'yellow')}
+        live={live}
+        match={st.match}
+        seats={seats}
+        me={mySeat}
+        hands={!watching}
+        on={!abandoned}
+        change={(f) => void session.move<Live>(f).catch(() => {})}
+        onEnd={() => setLanded(st.match)}
+      />
       {away.map((a) => (
         <AwayNote key={a.id} game={GAME} code={room.code} who={a} secs={a.secs} carryOn={carryOn && 'taken off the board'} />
       ))}
-    </main>
+    </>
   )
 }
 

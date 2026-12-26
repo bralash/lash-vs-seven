@@ -1,17 +1,78 @@
-.ldm {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 12px;
-  width: min(640px, 100%);
-  margin: 0 auto;
-  padding-bottom: 32px;
-}
-.ldm > * { width: 100%; }
+/* ── The table: a plate beside each yard in that yard's colour, and one bar under the board that says what's
+   happening and is the roll button. The scene fills the screen behind (.chm--room, .chm--day). ── */
+.ldt { --place: #7a4128; --ch-room: 236px; --ch-tall: .98; }
+html:has(.ldt) { --place: #7a4128; }
+.chm--room.ldt { display: grid; grid-template: "tl tr" auto "stage stage" auto "bl br" auto "foot foot" auto / minmax(0, 1fr) minmax(0, 1fr); align-content: center; gap: 6px 8px; }
+.ldt .ch3d::after { background: radial-gradient(ellipse 85% 75% at 50% 52%, transparent 62%, rgb(50 24 8 / .32) 100%); }
+.ldt .ch-stage { grid-area: stage; }
+.ldt .ch-board { touch-action: none; }
 
-/* ── Under the board: status + die, in thumb reach ─────── */
-.ld-controls { display: flex; align-items: stretch; gap: 12px; }
-.ld-controls .ld-status { flex: 1; min-width: 0; justify-content: flex-start; text-align: left; }
+.ldt .ldt-plate { width: auto; min-width: 0; justify-self: stretch; }
+.ldt-plate--tl { grid-area: tl; }
+.ldt-plate--tr { grid-area: tr; }
+.ldt-plate--bl { grid-area: bl; }
+.ldt-plate--br { grid-area: br; }
+.play .chm.ldt .ldt-plate .mt-score { gap: 6px; min-height: 46px; padding: 2px 12px 3px 6px; border: 0; border-radius: 99px; background: linear-gradient(#fffaf0f2 0 0) padding-box, linear-gradient(100deg, var(--yard) 74%, var(--yard2) 74.2%) border-box; border: 3px solid transparent; color: #1c1512; }
+.play .chm.ldt .ldt-plate--turn .mt-score { background: linear-gradient(100deg, var(--yard) 74%, var(--yard2) 74.2%) border-box; box-shadow: 0 0 0 3px #fffaf0; color: var(--on); }
+.play .chm.ldt .mt-score__name { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.play .chm.ldt .mt-who { width: 46px; clip-path: inset(-60px 0 -3px -20px); }
+/* under the name, a peg for each token, filled once it's home; two sets for two colours */
+.play .chm.ldt .mt-plate { flex-direction: column-reverse; justify-content: center; align-items: flex-start; gap: 4px; }
+.play .chm.ldt .mt-score__text { flex: none; width: 100%; }
+.ldt-home { display: flex; gap: 8px; }
+.ldt-plate--turn .ldt-home { color: var(--on); }
+.ldt-home > span { display: flex; gap: 3px; }
+.ldt-home i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; opacity: .7; }
+.ldt-home .in { background: currentColor; opacity: 1; }
+
+.ldt-foot { grid-area: foot; display: flex; justify-content: center; align-items: center; gap: 14px; }
+.ldt-bar { flex: 1; max-width: 420px; min-height: 56px; padding: 0 20px 3px; border: 0; border-radius: 99px; background: #fffaf0f2; color: #1c1512; font: 700 20px/1.1 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -.025em; overflow-wrap: anywhere; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; transition: scale .12s; }
+.ldt-bar:disabled { opacity: 1; cursor: default; }
+.ldt-bar--go { background: var(--yard); color: var(--on); cursor: pointer; }
+.ldt-bar--go:active { scale: .96; }
+.ldt-bar:focus-visible { outline: 3px solid #1c1512; outline-offset: 2px; }
+.ldt-heads { position: absolute !important; left: -9999px; top: 0; }
+.ldt .ldt-foot .ld-die { flex: none; }
+.play .ldt.ldt--flat { --ch-room: 260px; }
+
+@media (width < 350px) {
+  .play .chm.ldt .ldt-plate .mt-score { gap: 3px; padding-right: 9px; }
+  .play .chm.ldt .mt-who { width: 38px; }
+  .play .chm.ldt .mt-who__fig { left: -14px; }
+  .play .chm.ldt .mt-score__name { font-size: 13.5px; }
+  .play .chm.ldt .ldt-plate .mt-score { padding-right: 5px; }
+  .ldt-home { gap: 6px; } .ldt-home > span { gap: 2px; }
+  .ldt-home i { width: 7px; height: 7px; box-shadow: inset 0 0 0 1.5px currentColor; }
+}
+@media (width < 900px) and (height < 620px) {
+  .chm--room.ldt { --ch-room: 212px; gap: 4px 6px; }
+  .play .chm.ldt .ldt-plate .mt-score { min-height: 40px; }
+  .ldt-bar { min-height: 46px; }
+}
+@media (width < 900px) {
+  .play .chm.ldt .mt-score__name { font-size: 15px; }
+  /* someone offline: over the top plates, as the others still have to reach the bar */
+  html.scroll-locked:has(.ldt) .mt-banner.mt-away { top: calc(max(12px, env(safe-area-inset-top)) + 54px); bottom: auto; left: 12px; right: 12px; }
+  /* how many are watching: clear of the bar */
+  html:has(.ldt) .watch__chip { top: calc(max(12px, env(safe-area-inset-top)) + 118px); bottom: auto; }
+}
+/* wide: the plates stand either side of the board */
+@media (width >= 900px) {
+  html.scroll-locked:has(.ldt) .mt-banner.mt-away { top: 12px; bottom: auto; }
+  .play .chm--room.ldt { --ch-room: 160px; --ch-tall: .9; --ch-max: calc(100vw - 500px) !important; grid-template: "tl stage tr" 1fr "bl stage br" 1fr "foot foot foot" auto / minmax(0, 1fr) auto minmax(0, 1fr); align-content: start; }
+  .ldt .ldt-plate { width: min(100%, 230px); margin-block: 40px; }
+  .ldt-plate--tl, .ldt-plate--bl { justify-self: end !important; }
+  .ldt-plate--tr, .ldt-plate--br { justify-self: start !important; }
+  .ldt-plate--tl, .ldt-plate--tr { align-self: start; }
+  .ldt-plate--bl, .ldt-plate--br { align-self: end; }
+}
+/* a phone on its side: the board on the right, everything else down the left */
+@media (width < 900px) and (orientation: landscape) and (height < 500px) {
+  .play .chm--room.ldt { --ch-room: 76px; --ch-tall: .92; --ch-max: calc(100vw - 336px) !important; grid-template: "tl tr stage" auto "bl br stage" auto "foot foot stage" 1fr / 150px 150px minmax(0, 1fr); gap: 6px 10px; }
+  .ldt-foot { align-items: start; }
+  .play .chm.ldt .mt-score__name { font-size: 13.5px; }
+  .play .chm.ldt .ldt-plate .mt-score { padding-right: 5px; }
+}
 
 /* ── The die: a real cube seen from straight above — at rest it's just the top face and a hard
    shadow; the sides only show while it tumbles ── */
@@ -92,28 +153,10 @@
 .ld-swatches { display: inline-flex; gap: 4px; }
 .ld-swatches i { width: 12px; height: 12px; border: 2px solid var(--ink); }
 
-.ld-status {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 6px 14px;
-  border: var(--edge) solid var(--ink);
-  background: var(--slot);
-  font-family: var(--display);
-  font-size: clamp(16px, 4.2vw, 24px);
-  text-transform: uppercase;
-  text-align: center;
-}
-.ld-status--you { background: var(--hit); }
-.ld-status__dot { flex: none; width: 14px; height: 14px; border: 2px solid var(--ink); }
-
 /* ── The board ─────────────────────────────────────────── */
-.ld-stage { display: grid; place-items: center; }
 .ld-board {
   display: block;
-  width: min(100% - 10px, max(260px, calc(100dvh - 300px)), 600px);
+  width: 100%;
   height: auto;
   box-shadow: var(--shadow-lg);
   user-select: none;
@@ -123,7 +166,7 @@
 .ld-sq { stroke: var(--board); stroke-width: .06; }
 .ld-sq:not([fill]) { fill: #ece2cc; }
 .ld-sq--home { stroke-width: .06; }
-.ld-off .ld-yard, .ld-off .ld-yard__spot { opacity: .5; }
+.ld-off .ld-yard, .ld-off .ld-yard__spot { opacity: .7; }
 .ld-yard { stroke: var(--board); stroke-width: .08; }
 .ld-yard__in { fill: var(--board); }
 .ld-yard__spot { fill: var(--tile); stroke-width: .07; }
@@ -145,34 +188,6 @@
 .ld-dest circle { stroke-width: .1; fill-opacity: .82; animation: ld-pop .3s var(--ease-snap) both; transform-box: fill-box; transform-origin: center; }
 .ld-dest__arrow { font: 400 .55px var(--display); pointer-events: none; }
 @keyframes ld-pop { from { transform: scale(.4); opacity: 0; } }
-
-/* ── Results ───────────────────────────────────────────── */
-
-/* ── Full screen (iPad / desktop): let the board fill the height ── */
-html.is-fullscreen .ldm { width: min(1000px, 100%); }
-html.is-fullscreen .ld-board { width: min(100% - 10px, max(260px, calc(100dvh - 260px)), 980px); }
-
-/* ── Phones during the match: pinned to one screen ─────── */
-@media (width < 900px) {
-  html.scroll-locked .ldm {
-    flex: 1;
-    min-height: 0;
-    padding-bottom: 0;
-    gap: 10px;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-  }
-  /* the board takes exactly the space between the scores and the die row (as big as fits), and sits
-     right on top of the die row so tokens and die share the bottom of the screen */
-  html.scroll-locked .ld-stage {
-    container-type: size;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    min-height: 0;
-    padding-bottom: 8px;
-  }
-  html.scroll-locked .ld-board { width: min(calc(100cqw - 10px), calc(100cqh - 10px), 900px); }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .ld-die--go, .ld-die--shake .ld-die__scene, .ld-die--shake::before, .ld-yard__pulse, .ld-tok__ring, .ld-dest circle { animation: none !important; }

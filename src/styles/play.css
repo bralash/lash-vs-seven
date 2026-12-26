@@ -214,9 +214,7 @@ html:has(.lobby.play), html:has(.lobby.play) body { background: var(--ground); }
 .play .bs-tab:first-child { border-radius: 99px 0 0 99px; }
 .play .bs-tab:last-child { border-radius: 0 99px 99px 0; }
 /* ludo */
-.play .ld-status { min-height: 44px; border: 0; border-radius: 99px; background: #fffaf0; font: 700 17px/1.2 var(--display); letter-spacing: -.02em; }
-.play .ld-status--you { background: var(--ink); color: #fffaf0; }
-.play :is(.ld-status__dot, .ld-swatches i) { border: 0; border-radius: 50%; }
+.play .ld-swatches i { border: 0; border-radius: 50%; }
 .play .ld-tok__body { stroke-width: .04; }
 /* words */
 .play :is(.wh-tile, .ag-tile) { border-radius: 12px; border-bottom-color: var(--rim); box-shadow: none; font-weight: 800; }
@@ -400,7 +398,6 @@ html:has(.lobby.home) .tw-clock span { font: 600 13px var(--display); letter-spa
   .play .hm-key { min-height: 42px; }
 }
 @media (width >= 900px) and (height >= 860px) { .play .mt-who { --who: 66px; } }
-@media (width >= 900px) { html:not(.is-fullscreen) .play .ld-board { width: min(100% - 10px, max(260px, calc(100dvh - 325px)), 600px); } }
 html:has(.lobby.home) .react__pop { background: #fffaf0; }
 html:has(.lobby.home) .react__pop--theirs { rotate: -2deg; }
 @media (width >= 900px) { .play.lobby { padding-bottom: 20px; } .play > main { padding-bottom: 0; } }

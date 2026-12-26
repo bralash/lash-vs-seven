@@ -1,13 +1,16 @@
+import { useEffect } from 'react'
 import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
 import { ludoBrain, ludoSense } from './bot'
 import { COLORS, type Color } from './engine'
 import { COLOR_NAME } from './Board'
 import { LudoMatch, initialLudoState } from './LudoMatch'
+import { preloadBarber } from './Table'
 
 const game = gameBySlug('ludo')!
 
 export function Ludo() {
+  useEffect(preloadBarber, [])
   return (
     <Lobby
       game={game}
