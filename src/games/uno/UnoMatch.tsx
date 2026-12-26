@@ -39,6 +39,7 @@ import {
   fullDeck,
   isWild,
   keep,
+  kindOf,
   lockingPile,
   parseSlot,
   play,
@@ -57,6 +58,8 @@ import {
   type Live,
   type Pile,
 } from './engine'
+import type { Table } from './board3d/scene'
+import { UnoTable } from './UnoTable'
 import '../../styles/spar.css'
 import '../../styles/uno.css'
 
@@ -65,6 +68,10 @@ const GAME = 'uno'
 const RESULT_MS = 2600
 /** how long the deck is shuffled on the table before the cards come out */
 const SHUFFLE_MS = 1400
+/** how many of the pile's cards the 3D table is told about */
+const PILE_SHOWN = 14
+/** a card drawn takes this long to reach your hand */
+const LANDING_MS = 330
 
 /** Online only: each pile as the phones lock it (`d`), and each request's cards as the phones unlock them (`r`). */
 export interface Vault {
@@ -351,9 +358,14 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
     setWildFor(null)
     moveG((cur) => play(cur, view, c, { slot: open ? undefined : key, col })).catch(() => {})
   }
-  const pick = (key: string, c: number) => {
+  // where on the page the card was, so it flies to the table from there
+  const from = useRef<{ x: number; y: number; w: number } | null>(null)
+  const mineRef = useRef<HTMLDivElement>(null)
+  const pick = (key: string, c: number, el: Element) => {
     sound('tap')
     if (picked !== key) return setPicked(key)
+    const b = el.getBoundingClientRect()
+    from.current = { x: b.left + b.width / 2, y: b.top + b.height / 2, w: el.querySelector<HTMLElement>('.uno-card')?.offsetWidth ?? 70 }
     if (isWild(c)) return setWildFor({ key, c })
     doPlay(key, c)
   }
@@ -383,7 +395,7 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
     const l = g.last
     if (g.phase === 'done') sound((noYou ? g.winner !== undefined : g.winner === me.seatN) ? 'findBig' : 'end')
     else if (!l) return
-    else if (l.what === 'play') sound('snap')
+    else if (l.what === 'play') return // the table makes that noise, as the card lands
     else if (l.what === 'catch') sound('buzz')
     else if (l.what === 'uno') sound('horn')
     else if (l.what === 'owe' && (l.n ?? 0) >= 4) sound('splat')
@@ -464,7 +476,8 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
   if (abandoned && !over) return <MatchEnded room={room} me={me} seats={players} exit={exit} scoreboard={scoreboard} />
   if (showResults) return <Results room={room} me={me} st={st} players={players} exit={exit} checkLine={checkLine} />
 
-  const hud = many ? <div className="sp-hud-many">{players.map((_, s) => card(s))}</div> : <div className="mt-hud">{scoreboard}</div>
+  const plate = (s: number) => <div className={`ch-strip${inMatch && g.phase === 'play' && g.turn === s ? ' ch-strip--turn' : ''}`}>{card(s)}</div>
+  const hud = many ? <div className="sp-hud-many">{players.map((_, s) => card(s))}</div> : <div className="duo-cards">{plate(0)}{plate(1)}</div>
 
   const top = topOf(g)
   const under = (g.discard ?? []).at(-2)
@@ -510,23 +523,64 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
     }
   })()
 
+  const canKeep = g.drew === view && myTurn && drawnCard !== null && fits(g, drawnCard)
   const hint = (() => {
     if (slow && blocking !== null && blocking !== undefined && (watching || blocking !== view)) return `Waiting for ${name(blocking)}’s phone…`
     if (stuck) return 'Shuffling the discards back in… try again in a moment'
-    if (watching) return ' '
-    if (!myTurn) return pending ? 'Your new cards are on their way…' : ' '
-    if (wildFor) return ' '
+    // someone else's go: what just happened
+    if (!myTurn) return pending ? 'Your new cards are on their way…' : lastLine
+    if (wildFor) return null
     if (picked) {
       const c = cards.find((x) => x.key === picked)?.c
-      return c === undefined ? ' ' : `Tap ${cardLabel(c)} again to play it`
+      return c === undefined ? null : `Tap ${cardLabel(c)} again to play it`
     }
-    if (g.drew === view) return drawnCard !== null && fits(g, drawnCard) ? 'Tap it twice to play it, or keep it' : ' '
+    if (g.drew === view) return canKeep ? 'Tap it twice to play it' : null
     return legal.length ? 'Tap a card to lift it' : owe ? `Nothing to stack · tap the deck to draw ${owe}` : 'Nothing fits · tap the deck to draw'
   })()
 
   // round the table from me, so the next to play sits first
   const ring = [...seats.slice(seats.indexOf(view) + 1), ...seats.slice(0, Math.max(0, seats.indexOf(view)))].filter((s) => s !== view)
   const opponents = g.dir === 1 ? ring : [...ring].reverse()
+
+  /* ── the 3D table: the same cards, and what just happened to whom ── */
+  const discard = showShuffle ? [] : (g.discard ?? [])
+  const stamp = ((): Table['stamp'] => {
+    const l = g.last
+    if (!l || showShuffle || g.phase !== 'play') return null
+    const id = `${plays.length}:${JSON.stringify(l)}`
+    if (l.what === 'uno') return { id, s: l.s, says: 'Uno!' }
+    if (l.what === 'catch') return { id, s: l.s, says: 'Caught!' }
+    // with two, a Reverse is a Skip
+    const kind = l.what === 'play' && lastPlay ? kindOf(lastPlay.c) : null
+    if (kind !== 'skip' && !(kind === 'reverse' && seats.length === 2)) return null
+    return { id, s: seats[(seats.indexOf(l.s) + g.dir + seats.length) % seats.length], says: 'Skipped' }
+  })()
+  const drawing = canDraw && !cover && !showShuffle
+  const stock = stockLeft(g)
+  const near = seats.includes(view) ? view : seats[0]
+  const round = [...seats.slice(seats.indexOf(near)), ...seats.slice(0, seats.indexOf(near))]
+  const table: Table = {
+    key: roundId,
+    phase: showShuffle ? 'deal' : g.phase,
+    seats: round,
+    names: round.map(name),
+    turn: g.phase === 'play' ? g.turn : null,
+    counts: players.map((_, s) => countOf(g, s)),
+    // numbered since the start of the deal, even once older ones have gone back in the deck
+    pile: discard
+      .map((c, j) => {
+        const i = plays.length - (discard.length - 1 - j)
+        return { i, c, s: plays[i - 1]?.s ?? null }
+      })
+      .slice(-PILE_SHOWN),
+    colour: g.colour ?? null,
+    owe,
+    stock,
+    deck: drawing ? (owe ? `Draw ${owe}` : 'Draw') : `${stock} left`,
+    go: drawing,
+    dir: g.dir,
+    stamp,
+  }
   const catchBtn = catchable !== null && (
     <button type="button" className="btn uno-catch" onClick={() => (sound('tap'), moveG((cur) => catchUno(cur, view, catchable)).catch(() => {}))}>
       Catch {name(catchable)}!
@@ -534,18 +588,17 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
   )
 
   return (
-    <main className={`spm unom screen-in${many ? ' spm--many' : ''}`}>
+    <main className={`chm chm--room chm--day duo sp-night uno-beach${many ? ' sp-night--many' : ''}`}>
       {hud}
-      <p className={`sp-status${myTurn && !local ? ' sp-status--you' : ''}${g.phase === 'done' ? ' sp-status--result' : ''}`} role="status">
-        {status}
+      <p className={`ch-status duo-say${myTurn && !local ? ' ch-status--you' : ''}${g.phase === 'done' ? ' sp-say--done' : ''}`} role="status">
+        {status && <span key={status}>{status}</span>}
       </p>
 
+      <div className="ch-stage">
+      <UnoTable table={table} from={from} hand={mineRef} onDraw={drawing ? doDraw : null}>
       <section className="sp-table uno-table" aria-label="Table" data-ult-board>
         {showShuffle ? (
-          <>
-            <ShuffleDeck />
-            {g.phase === 'deal' && !open && <DealSteps g={g} piles={piles} name={name} slow={slow} blocking={blocking} />}
-          </>
+          <ShuffleDeck />
         ) : (
           <>
             <div className="uno-opps">
@@ -571,12 +624,13 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
                 {owe > 0 && <span className="uno-owe">+{owe}</span>}
               </div>
             </div>
-            {lastLine && <p className="uno-last">{lastLine}</p>}
           </>
         )}
       </section>
+      </UnoTable>
+      </div>
 
-      <div className="sp-mine uno-mine">
+      <div className="sp-mine uno-mine" ref={mineRef}>
         {g.phase === 'done' ? (
           <div className="sp-done">{checkLine && <p className={`sp-check${check && !check.ok ? ' sp-check--bad' : ''}`}>{checkLine}</p>}</div>
         ) : lost ? (
@@ -587,7 +641,7 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
             </button>
           </div>
         ) : showShuffle ? (
-          <div className="sp-hand sp-hand--waiting" aria-hidden="true" />
+          g.phase === 'deal' && !open ? <DealSteps g={g} piles={piles} name={name} slow={slow} blocking={blocking} /> : <div className="uno-hand" aria-hidden="true" />
         ) : cover ? (
           <div className="sp-pass">
             <p className="label">Pass the phone</p>
@@ -603,24 +657,24 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
           seats.includes(view) ? <Backs g={g} s={view} name={name(view)} /> : <div className="sp-hand sp-hand--waiting" aria-hidden="true" />
         ) : (
           <>
+            <div className="uno-actions">
+              {(unoNow || unoAhead) && (
+                <button type="button" className={`btn uno-call${unoNow ? ' uno-call--now' : ''}`} onClick={() => (sound('tap'), moveG((cur) => callUno(cur, view)).catch(() => {}))}>
+                  Uno!
+                </button>
+              )}
+              {catchBtn}
+              {canKeep && (
+                <button type="button" className="btn" onClick={() => (sound('tap'), moveG((cur) => keep(cur, view)).catch(() => {}))}>
+                  Keep it
+                </button>
+              )}
+              {/* a button already says what there is to do, and the row has to stay one line high */}
+              {hint && !(unoNow || unoAhead || catchBtn || canKeep) && <p className="sp-hint uno-hint">{hint}</p>}
+            </div>
+            {/* on one device it's a new hand each time the phone changes hands; otherwise the same one all deal */}
+            <UnoHand key={local ? holdKey : roundId} cards={cards} pending={pending} legal={myTurn ? legal : []} enabled={myTurn && !wildFor} selected={picked} dealt={plays.length || local ? 0 : 420} landing={open ? LANDING_MS : 0} onPick={pick} />
             {wildFor && <ColourPick onPick={(col) => (sound('tap'), doPlay(wildFor.key, wildFor.c, col))} onCancel={() => setWildFor(null)} />}
-            {(unoNow || unoAhead || catchBtn || (g.drew === view && myTurn && drawnCard !== null && fits(g, drawnCard))) && (
-              <div className="uno-actions">
-                {(unoNow || unoAhead) && (
-                  <button type="button" className={`btn uno-call${unoNow ? ' uno-call--now' : ''}`} onClick={() => (sound('tap'), moveG((cur) => callUno(cur, view)).catch(() => {}))}>
-                    Uno!
-                  </button>
-                )}
-                {catchBtn}
-                {g.drew === view && myTurn && drawnCard !== null && fits(g, drawnCard) && (
-                  <button type="button" className="btn" onClick={() => (sound('tap'), moveG((cur) => keep(cur, view)).catch(() => {}))}>
-                    Keep it
-                  </button>
-                )}
-              </div>
-            )}
-            <UnoHand cards={cards} pending={pending} legal={myTurn ? legal : []} enabled={myTurn && !wildFor} selected={picked} onPick={pick} />
-            <p className="sp-hint">{hint}</p>
           </>
         )}
       </div>

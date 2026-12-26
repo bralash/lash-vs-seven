@@ -145,6 +145,7 @@ export const GAMES: GameMeta[] = [
   {
     watch: true,
     slug: 'uno',
+    threeD: true,
     tiles: 'UNO',
     name: 'Uno',
     blurb: 'Match the colour or the number, stack the draws, and shout Uno before someone catches you on your last card.',

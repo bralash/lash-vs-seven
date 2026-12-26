@@ -1,11 +1,14 @@
+import { useEffect } from 'react'
 import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
 import { unoBrain, unoSense } from './bot'
 import { UnoMatch, initialUnoState } from './UnoMatch'
+import { preloadBeach } from './UnoTable'
 
 const game = gameBySlug('uno')!
 
 export function Uno() {
+  useEffect(preloadBeach, [])
   return (
     <Lobby
       game={game}

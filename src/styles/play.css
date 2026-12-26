@@ -264,9 +264,7 @@ html:has(.lobby.play), html:has(.lobby.play) body { background: var(--ground); }
 /* white on white: a line round the edge and shade on the card beneath */
 .play .sp-card:not(.sp-card--back) { box-shadow: inset 0 0 0 1.5px #a98d68, 0 3px 0 #1c151259, 0 0 9px #1c15128c; }
 .play :is(.sp-card--back, .uno-card--back) { background: repeating-linear-gradient(45deg, #ffffff1f 0 5px, #0000 5px 10px), color-mix(in oklab, var(--ground) 78%, #1c1512); box-shadow: inset 0 0 0 3px #fffaf0, 0 3px 0 #1c151259; }
-.play .uno-card { box-shadow: inset 0 0 0 3px #fffaf0, 0 3px 0 #1c151259; }
-.play .uno-card__face { border: 0; border-radius: 10px; font-weight: 800; }
-.play .uno-card__corner { font-weight: 800; }
+.play .uno-card { border-radius: calc(var(--w) * .1); box-shadow: inset 0 0 0 1px #a98d68, inset 0 0 0 calc(var(--w) * .055) #fffaf0, 0 3px 9px #1c151266; }
 .play .uno-deck .uno-card { box-shadow: inset 0 0 0 3px #fffaf0, 0 4px 0 var(--tile-hi), 0 8px 0 #1c151280; }
 .play .sp-slot { border-top: 0; border-radius: 16px; background: var(--tile); box-shadow: inset 0 4px 0 var(--sc, #0000); overflow: visible; }
 .play .sp-slot--0 { --sc: var(--soft0); } .play .sp-slot--1 { --sc: var(--soft1); }
@@ -281,7 +279,7 @@ html:has(.lobby.play), html:has(.lobby.play) body { background: var(--ground); }
 .play .uno-colour { border: 0; border-radius: 99px; font: 700 13.5px var(--display); }
 .play .uno-deck__label { font: 700 14px var(--display); }
 .play :is(.uno-pick, .uno-owe) { border: 0; border-radius: 22px; box-shadow: none; }
-.play .uno-pick__c { border: 0; border-radius: 16px; box-shadow: none; font: 700 16px var(--display); }
+.play .uno-pick__c { border: 0; border-radius: 16px; box-shadow: none; font: 700 16px var(--display); letter-spacing: -.02em; text-transform: none; }
 .play .dash-board { box-shadow: none; }
 /* on a phone with a finger on it: the pads under the running games */
 .play :is(.ring-pad, .dash-pad) { border-top: 0; border-radius: 28px 28px 0 0; background: #1c151212; }
@@ -378,7 +376,7 @@ html:has(.lobby.home) .tw-clock span { font: 600 13px var(--display); letter-spa
 /* four at the card table: everyone holds the same number of cards, so their backs can go */
 @media (width < 900px) and (height <= 620px) {
   .play .sp-hud-many .mt-who { --who: 26px; }
-  .play .spm:not(.unom) .sp-hud-many ~ * .sp-opps { display: none; }
+  .play .spm .sp-hud-many ~ * .sp-opps { display: none; }
 }
 /* the narrowest phones: five cards in a row, one-line tags over the pitch */
 @media (width <= 360px) {

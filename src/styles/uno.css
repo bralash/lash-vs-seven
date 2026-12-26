@@ -6,80 +6,39 @@
   --u3: #2d5bff;  /* blue */
 }
 
-.unom { gap: 12px; }
 
-/* ── Cards ─────────────────────────────────────────────── */
+/* ── Cards: coloured paper folded corner to corner in a cream frame (the 3D table paints the same ones, faces.ts) ── */
 .uno-card {
   --w: 56px;
-  --c: var(--board);
   position: relative;
   display: inline-grid;
   place-items: center;
   flex: none;
   width: var(--w);
   aspect-ratio: 5 / 7;
-  border: 2px solid var(--ink);
-  background: var(--c);
-  color: var(--paper);
-  box-shadow: 3px 3px 0 var(--ink);
-  font-family: var(--display);
+  border-radius: calc(var(--w) * .1);
+  background: linear-gradient(to bottom right, var(--c) 50%, var(--fold) 50.3%);
+  color: var(--mark);
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-weight: 800;
   line-height: 1;
   user-select: none;
 }
-.uno-card--sm { --w: 20px; box-shadow: 2px 2px 0 var(--ink); border-width: 2px; }
+.uno-card--sm { --w: 20px; }
 .uno-card--lg { --w: clamp(54px, 15vw, 78px); }
-.uno-card--c0 { --c: var(--u0); }
-.uno-card--c1 { --c: var(--u1); color: var(--ink); }
-.uno-card--c2 { --c: var(--u2); }
-.uno-card--c3 { --c: var(--u3); }
-
-/* the face: a paper panel with the mark in the card's colour */
-.uno-card__face {
-  display: grid;
-  place-items: center;
-  width: 68%;
-  aspect-ratio: 1;
-  background: var(--slot);
-  border: 2px solid var(--ink);
-  color: var(--c);
-  font-size: calc(var(--w) * .46);
-  letter-spacing: -.04em;
-  -webkit-text-stroke: 1px var(--ink);
-}
-.uno-card--c1 .uno-card__face { color: var(--hit-deep); }
-.uno-card--wide .uno-card__face { font-size: calc(var(--w) * .34); }
-.uno-card__under { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
-.uno-card__corner {
-  position: absolute;
-  top: 4%;
-  left: 7%;
-  font-size: calc(var(--w) * .2);
-  letter-spacing: -.04em;
-}
-.uno-card__corner--end { top: auto; left: auto; right: 7%; bottom: 4%; transform: rotate(180deg); }
+.uno-card svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.uno-card b { font-weight: 800; letter-spacing: -.05em; }
+.uno-card__face { position: relative; display: grid; place-items: center; width: 58%; aspect-ratio: 1; font-size: calc(var(--w) * .72); }
+.uno-card__face > * { grid-area: 1 / 1; }
+.uno-card__face b { translate: -.02em -.06em; }
+.uno-card--wide .uno-card__face { font-size: calc(var(--w) * .54); }
+.uno-card__under { text-decoration: underline; text-decoration-thickness: .07em; text-underline-offset: .09em; }
+.uno-card__corner { position: absolute; top: 6.5%; left: 9.5%; display: grid; place-items: center; width: 21%; aspect-ratio: 1; font-size: calc(var(--w) * .27); }
+.uno-card__corner--end { inset: auto 9.5% 6.5% auto; transform: rotate(180deg); }
 .uno-card--sm .uno-card__corner, .uno-card--sm .uno-card__face { display: none; }
-
-/* Wilds: ink card, the four colours in quarters behind the mark */
-.uno-card--wild .uno-card__face {
-  background: conic-gradient(var(--u0) 0 25%, var(--u3) 0 50%, var(--u2) 0 75%, var(--u1) 0);
-  color: var(--paper);
-  -webkit-text-stroke: 1.5px var(--ink);
-}
-.uno-card__named {
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 14%;
-  background: var(--named);
-  border-top: 2px solid var(--ink);
-}
-
-.uno-card--back {
-  background:
-    repeating-linear-gradient(45deg, transparent 0 5px, color-mix(in srgb, var(--hit) 55%, transparent) 5px 7px),
-    var(--tile-hi);
-  border-color: var(--paper-2);
-  box-shadow: none;
-}
+.uno-card--wild .uno-card__face { width: 82%; font-size: calc(var(--w) * .5); }
+.uno-card--wild .uno-card__face b { -webkit-text-stroke: calc(var(--w) * .1) var(--fold); paint-order: stroke fill; }
+.uno-card__named { position: absolute; inset: auto 6% 5%; height: 13%; border-radius: 4px; background: var(--named); }
 
 /* ── The table ─────────────────────────────────────────── */
 .uno-table { gap: 12px; }
@@ -171,32 +130,42 @@
 .uno-owe { padding: 2px 8px; background: var(--strike); color: var(--paper); font-family: var(--display); font-size: 18px; animation: stamp-in .3s var(--ease-snap) both; }
 .uno-last { margin: 0; text-align: center; font-size: 13px; color: var(--paper-2); }
 
-/* ── Your hand ─────────────────────────────────────────── */
-.uno-mine { gap: 8px; }
+/* ── Your hand: laid out by number (--i of --m, in row --r), so cards slide along when one comes or goes ── */
 .uno-hand {
-  --cw: clamp(54px, 15vw, 78px);
-  --room: min(100vw - 2 * var(--gutter), 640px);
-  display: flex;
-  justify-content: center;
-  padding: 22px 6px 6px;
-  min-height: calc(var(--cw) * 1.4 + 28px);
+  --cw: clamp(58px, 18.5vw, 92px);
+  --room: min(100vw - 20px, 760px);
+  position: relative;
+  width: var(--room);
+  height: calc(var(--cw) * 1.4 + 30px);
 }
+.uno-hand--two { --cw: clamp(48px, 14.6vw, 80px); height: calc(var(--cw) * 2.1 + 26px); }
+.uno-hand .uno-card--lg { --w: var(--cw); }
 .uno-hand__card {
-  flex: none;
+  --lift: 0px;
+  --a: calc(var(--i) - (var(--m) - 1) / 2);
+  --gap: min(var(--cw) * .9, (var(--room) - var(--cw) - 6px) / max(var(--m) - 1, 1));
+  position: absolute;
+  left: calc(50% + var(--a) * var(--gap) - var(--cw) / 2);
+  top: calc(18px + var(--r) * var(--cw) * .7);
+  z-index: var(--r);
   padding: 0;
   border: 0;
+  border-radius: calc(var(--cw) * .1);
   background: none;
   cursor: pointer;
-  transition: transform .14s var(--ease-out);
+  transform: translateY(var(--lift)) rotate(calc(var(--a) * 1.1deg));
+  transition: transform .22s var(--spring, ease-out), left .28s ease-out, top .28s ease-out, filter .2s;
+  animation: uno-take .26s var(--wait, 0ms) ease-out backwards;
+  -webkit-tap-highlight-color: transparent;
 }
-/* the cards overlap just enough to fit the row */
-.uno-hand__card + .uno-hand__card { margin-left: min(4px, calc((var(--room) - 12px - var(--cw)) / (var(--n) - 1) - var(--cw) - 3px)); }
 .uno-hand__card:disabled { cursor: default; }
-.uno-hand__card:not(:disabled):hover { transform: translateY(-6px); }
-.uno-hand__card--up, .uno-hand__card--up:not(:disabled):hover { transform: translateY(-18px); position: relative; z-index: 2; }
-.uno-hand__card--up .uno-card { outline: 3px solid var(--hit); outline-offset: 2px; }
-.uno-hand__card--no .uno-card { filter: saturate(.35) brightness(.85); }
-.uno-hand__card--coming { opacity: .55; }
+/* your turn: the ones you can play stand up, the rest step back but can still be read */
+.uno-hand__card--ok { --lift: -9px; }
+.uno-hand__card--no { --lift: 7px; filter: brightness(.76); }
+@media (hover: hover) { .uno-hand__card--ok:hover { --lift: -13px; } }
+.uno-hand__card--up, .uno-hand__card--up:hover { --lift: -18px; z-index: 3; }
+.uno-hand__card--up .uno-card { outline: 3px solid #fffaf0; outline-offset: 0; }
+@keyframes uno-take { from { opacity: 0; transform: translateY(-34px) scale(.86); } }
 
 .uno-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .uno-call { background: var(--hit); font-family: var(--display); font-size: 18px; text-transform: uppercase; }
@@ -216,10 +185,6 @@
   cursor: pointer;
 }
 .uno-pick__c:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-.uno-pick__c--0 { background: var(--u0); }
-.uno-pick__c--1 { background: var(--u1); color: var(--ink); }
-.uno-pick__c--2 { background: var(--u2); }
-.uno-pick__c--3 { background: var(--u3); }
 .uno-pick__cancel { border: 0; background: none; font-size: 13px; text-decoration: underline; color: var(--ink-soft); cursor: pointer; }
 
 .uno-results__check { text-align: center; }
@@ -245,12 +210,43 @@
   60%, 100% { transform: translateX(calc(var(--side) * 62%)) translateY(calc(var(--i) * -1.5px)) rotate(calc(var(--side) * 9deg)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .uno-shuffle__card { animation: none; }
+  .uno-shuffle__card, .uno-hand__card { animation: none; }
   .uno-pile__top, .uno-opp__uno--open, .uno-call--now { animation: none; }
 }
 
-/* ── Phones during a match: everything on one screen, the table filling the middle ── */
-@media (width < 900px) {
-  html.scroll-locked .spm.unom { grid-template-rows: auto auto minmax(0, 1fr) auto; }
-  html.scroll-locked .unom .uno-table { align-self: stretch; align-content: space-evenly; }
+/* ── The beach: the 3D table fills the screen, laid out like Spar's (.sp-night) with its own colours ── */
+.uno-beach.sp-night { --place: #e3bd84; }
+html:has(.uno-beach) { --place: #e3bd84; }
+.uno-beach .ch3d::after { background: radial-gradient(ellipse 90% 80% at 50% 50%, transparent 66%, rgb(80 40 10 / .26) 100%); }
+.play .uno-beach.sp-night .sp-table { --board: #0f6d78; --tile: #ffffff22; --tile-hi: #ffffff30; background: #13808c; }
+.play .uno-beach.sp-night .uno-opp__who { background: #fffaf0; color: #1c1512; }
+.play .uno-beach.sp-night .uno-opp.is-turn .uno-opp__who { background: #1c1512; color: #fffaf0; }
+.play .uno-beach.sp-night .sp-say--done > span { background: #ffd23f; color: #1c1512; }
+.play .uno-beach .sp-hud-many { --under: #1c151233; --shadow-sm: 0 4px 0 #1c151233; }
+.play .uno-beach .uno-card--back { background: radial-gradient(circle at 50% 50%, #ffb12e 0 26%, #0000 27%), linear-gradient(to bottom right, #54284f 50%, #472043 50.3%); box-shadow: inset 0 0 0 calc(var(--w) * .055) #fffaf0, 0 2px 6px #1c151266; }
+/* as tall as it ever gets, so the table never moves */
+.uno-beach.sp-night .sp-mine { min-height: calc(clamp(48px, 14.6vw, 80px) * 2.1 + 70px); gap: 0; }
+.uno-beach .uno-actions { align-items: center; gap: 8px; min-height: 44px; }
+.play .uno-beach.sp-night .uno-hint { margin: 0; padding: 5px 14px 7px; border-radius: 99px; background: #fffaf0e6; color: #1c1512; font: 600 14px/1.25 var(--display); text-shadow: none; }
+.play .uno-beach .uno-mine .btn { min-height: 42px; padding: 4px 20px 6px; border: 0; border-radius: 99px; background: #fffaf0; box-shadow: 0 3px 0 #1c151240; color: #1c1512; font: 700 17px var(--display); letter-spacing: -.02em; text-transform: none; }
+.play .uno-beach .uno-mine .uno-call { background: #ffd23f; font-weight: 800; }
+.play .uno-beach .uno-mine :is(.uno-call--now, .uno-catch, .btn--primary) { background: #1c1512; color: #ffd23f; }
+/* naming a colour covers the hand, so the table doesn't move */
+.play .uno-beach .uno-pick { position: absolute; inset: 0 max(0px, 50% - 260px); z-index: 4; align-content: center; gap: 10px; padding: 8px 12px; border-radius: 26px; background: #fffaf0; color: #1c1512; animation: duo-say .25s ease-out; }
+.play .uno-beach .uno-pick .label { margin: 0; color: #1c1512; font: 700 16px var(--display); letter-spacing: -.02em; text-transform: none; }
+.play .uno-beach .uno-pick__cancel { min-height: 32px; color: #5d5147; font: 600 14px var(--display); }
+.play .uno-beach.sp-night :is(.sp-pass .label, .sp-check:not(.sp-check--bad)) { justify-self: center; width: auto; padding: 6px 16px 8px; border-radius: 99px; background: #fffaf0e6; color: #1c1512; text-align: center; text-shadow: none; }
+.uno-beach .sp-pass { flex-direction: column; align-items: center; gap: 10px; min-height: 160px; }
+/* the flat table with three or four on a phone: name tags and counts are enough */
+@media (width < 900px) { .uno-beach.sp-night--many .ch-board:not(.ch-board--3d) .uno-opp__backs { display: none; } }
+@media (width < 900px) and (height < 620px) {
+  .uno-hand { --cw: clamp(50px, 15.5vw, 62px); }
+  .uno-hand--two { --cw: clamp(44px, 13.6vw, 54px); }
+  .uno-beach.sp-night .sp-mine { min-height: calc(clamp(44px, 13.6vw, 54px) * 2.1 + 70px); }
+  .play .uno-beach .uno-pick { gap: 5px; padding: 4px 12px; }
+}
+/* a phone on its side: the hand has the left third */
+@media (width < 900px) and (orientation: landscape) and (height < 500px) {
+  .uno-hand { --room: 322px; --cw: 60px; }
+  .uno-hand--two { --cw: 50px; }
 }
