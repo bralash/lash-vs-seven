@@ -1,13 +1,16 @@
-import { memo } from "react";
+import { memo, useImperativeHandle, useRef, type Ref } from "react";
 import {
+  BALLS,
   CORNER_MOUTH,
   HEAD_Y,
   LENGTH,
+  OFF,
   POCKETS,
   R,
   SIDE_MOUTH,
   WIDTH,
 } from "./physics";
+import { STICK_LEN, colourOf, standOff, type Sink, type Spot, type View } from "./ways";
 
 /*
  * The table, drawn to look solid: blue cloth that darkens towards the cushions, the cushions, wooden
@@ -15,28 +18,14 @@ import {
  * playing area sits inside RAIL px of cushion, wood and frame.
  */
 
-export const S = 300;
-export const RAIL = 26;
-export const VW = WIDTH * S + RAIL * 2;
-export const VH = LENGTH * S + RAIL * 2;
-export const X = (x: number) => RAIL + x * S;
-export const Y = (y: number) => RAIL + y * S;
+const S = 300;
+const RAIL = 26;
+const VW = WIDTH * S + RAIL * 2;
+const VH = LENGTH * S + RAIL * 2;
+const X = (x: number) => RAIL + x * S;
+const Y = (y: number) => RAIL + y * S;
 const CUSHION = 7;
 const FRAME = 5;
-
-/** solids are the colour all over, stripes a band of it on white; the 8 black */
-const COLOURS = [
-  "#f4f1ea",
-  "#f6c21a",
-  "#1d4fc4",
-  "#d42a2a",
-  "#5b2d91",
-  "#f07418",
-  "#13874a",
-  "#7a1c22",
-  "#141318",
-];
-const colourOf = (n: number) => COLOURS[n > 8 ? n - 8 : n];
 
 /** The defs every ball and the table share: the gloss, the shadows, the wood, the chrome. */
 function Defs() {
@@ -118,7 +107,7 @@ const poly = (pts: [number, number][]) =>
   pts.map(([x, y]) => `${X(x)},${Y(y)}`).join(" ");
 
 /** The table itself: drawn once, it never changes. */
-export const TableArt = memo(function TableArt() {
+const TableArt = memo(function TableArt() {
   const L = X(0);
   const Rt = X(1);
   const T = Y(0);
@@ -442,7 +431,7 @@ export const TableArt = memo(function TableArt() {
 });
 
 /** A ball, lit from the top left, with its number on a white disc and a shadow on the cloth. */
-export function Ball({ n }: { n: number }) {
+function Ball({ n }: { n: number }) {
   const r = R * S;
   return (
     <>
@@ -489,7 +478,7 @@ export function Ball({ n }: { n: number }) {
 }
 
 /** The cue, from just behind the ball back along `dir`: tip, ferrule, maple shaft, a red wrapped butt. */
-export function Cue({
+function Cue({
   x,
   y,
   dx,
@@ -549,5 +538,73 @@ export function Cue({
         strokeWidth="1"
       />
     </g>
+  );
+}
+
+export interface FlatHandle {
+  balls(p: ArrayLike<number>, sinks?: Sink[]): void;
+  at(x: number, y: number): Spot | null;
+}
+
+/** The table drawn flat, for a phone that can't draw the 3D one. `lying`: across the screen, the head end on the left. */
+export function FlatTable({ view, pos, lying, ref }: { view: View; pos: ArrayLike<number>; lying: boolean; ref: Ref<FlatHandle> }) {
+  const sheet = useRef<SVGGElement>(null);
+  const els = useRef<(SVGGElement | null)[]>([]);
+  useImperativeHandle(ref, () => ({
+    balls(p, sinks = []) {
+      for (let i = 0; i < BALLS; i++) {
+        const el = els.current[i];
+        if (!el) continue;
+        const sink = sinks.find((s) => s.ball === i && s.u < 1);
+        const u = sink ? sink.u * sink.u : 0;
+        el.style.display = sink || p[i * 2] !== OFF ? "" : "none";
+        el.style.opacity = sink ? String(1 - u * 0.85) : "";
+        const x = sink ? sink.from.x + (sink.to.x - sink.from.x) * u : p[i * 2];
+        const y = sink ? sink.from.y + (sink.to.y - sink.from.y) * u : p[i * 2 + 1];
+        el.setAttribute("transform", `translate(${X(x)} ${Y(y)}) scale(${1 - 0.45 * u})`);
+      }
+    },
+    at(x, y) {
+      const m = sheet.current?.getScreenCTM();
+      if (!m) return null;
+      const p = new DOMPoint(x, y).matrixTransform(m.inverse());
+      return { x: (p.x - RAIL) / S, y: (p.y - RAIL) / S };
+    },
+  }));
+  const { aim, inHand, calling, call } = view;
+  const g = aim?.guide;
+  return (
+    <svg className="poolm-flat" viewBox={lying ? `0 0 ${VH} ${VW}` : `0 0 ${VW} ${VH}`} aria-hidden="true">
+      <g ref={sheet} transform={lying ? `translate(${VH} 0) rotate(90)` : undefined}>
+        <TableArt />
+        {inHand === "kitchen" && <rect x={X(0)} y={Y(HEAD_Y)} width={S} height={Y(2) - Y(HEAD_Y)} className="poolm-kitchen" />}
+        {calling &&
+          POCKETS.map((q, k) => (
+            <circle key={k} cx={X(q.x)} cy={Y(q.y)} r={q.r * S * 0.9} className={`poolm-pocket${k === call ? " poolm-pocket--called" : ""}`} />
+          ))}
+        {g && (
+          <g className="poolm-guide">
+            <line x1={X(g.from.x)} y1={Y(g.from.y)} x2={X(g.to.x)} y2={Y(g.to.y)} />
+            <circle cx={X(g.to.x)} cy={Y(g.to.y)} r={R * S} className="poolm-ghost" />
+            {g.hit && (
+              <>
+                <line x1={X(pos[g.hit.ball * 2])} y1={Y(pos[g.hit.ball * 2 + 1])} x2={X(g.hit.object.x)} y2={Y(g.hit.object.y)} />
+                <line x1={X(g.hit.ghost.x)} y1={Y(g.hit.ghost.y)} x2={X(g.hit.cue.x)} y2={Y(g.hit.cue.y)} className="poolm-guide__cue" />
+              </>
+            )}
+            {g.bounce && <line x1={X(g.to.x)} y1={Y(g.to.y)} x2={X(g.bounce.x)} y2={Y(g.bounce.y)} className="poolm-guide__cue" />}
+          </g>
+        )}
+        {Array.from({ length: BALLS }, (_, n) => (
+          <g key={n} ref={(el) => void (els.current[n] = el)}>
+            <g transform={lying ? "rotate(-90)" : undefined}>
+              <Ball n={n} />
+            </g>
+          </g>
+        ))}
+        {inHand && aim && <circle cx={X(aim.cue.x)} cy={Y(aim.cue.y)} r={R * S * 1.9} className="poolm-inhand" />}
+        {aim && <Cue x={aim.cue.x} y={aim.cue.y} dx={Math.cos(aim.angle)} dy={Math.sin(aim.angle)} back={standOff(aim.power)} len={STICK_LEN} />}
+      </g>
+    </svg>
   );
 }

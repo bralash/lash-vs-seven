@@ -18,9 +18,11 @@ import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
 import { useRivalry } from '../../match/useRivalry'
 import { poolMoments } from '../../match/moments'
-import { BALLS, FRAME_DT, HEAD_Y, OFF, POCKETS, R, guide, simulate, type Ev } from './physics'
-import { Ball, Cue, RAIL, S, TableArt, VH, VW, X, Y } from './Table'
-import { RESULT_MS, canPlace, freshLive, groupName, left, nextFrame, onEight, playShot, type Live } from './rules'
+import { FRAME_DT, OFF, POCKETS, R, guide, simulate, type Ev } from './physics'
+import { PoolBoard, useLying, type BoardHandle } from './Board'
+import { Rack } from './Rack'
+import { STICK_LEN, standOff, type Sink, type View } from './ways'
+import { RESULT_MS, canPlace, freshLive, groupName, nextFrame, onEight, playShot, type Live } from './rules'
 import { poolFeats } from './feats'
 import '../../styles/pool.css'
 
@@ -40,8 +42,11 @@ export function initialPoolState(target = 2, match = 1): PoolState {
   return { target, match, live: freshLive((match % 2 === 1 ? 0 : 1) as Seat) }
 }
 
-/** the cue's length on the table (table widths) */
-const STICK_LEN = 0.85
+/** a ball's trip down a pocket */
+const SINK_MS = 340
+/** the cue coming through before the balls go: your own is already drawn back; someone else's you see draw back first */
+const STRIKE_MS = 90
+const WIND_MS = 430
 
 export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchExit }) {
   const st = room.state as unknown as PoolState
@@ -65,23 +70,15 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const opp = seats[me.seat === 0 ? 1 : 0]
   const awaySecs = useOpponentAway(GAME, room.code, opp, inMatch)
 
-  const ballEls = useRef<(SVGGElement | null)[]>([])
-  const place = (p: ArrayLike<number>) => {
-    for (let i = 0; i < BALLS; i++) {
-      const el = ballEls.current[i]
-      if (!el) continue
-      if (p[i * 2] === OFF) el.style.display = 'none'
-      else {
-        el.style.display = ''
-        el.style.opacity = ''
-        el.setAttribute('transform', `translate(${X(p[i * 2])} ${Y(p[i * 2 + 1])})`)
-      }
-    }
-  }
-  // at rest the balls sit where the frame says
+  const board = useRef<BoardHandle>(null)
+  /** the game as it stood before the shot now rolling: the scores and racks change when the balls have stopped */
+  const before = useRef(live)
   useEffect(() => {
-    if (!rolling) place(pos)
+    if (!rolling) before.current = live
   })
+  const shown = rolling ? before.current : live
+  /** balls that have dropped so far in this shot */
+  const [down, setDown] = useState<number[]>([])
 
   useEffect(() => {
     const shot = live.shot
@@ -89,44 +86,61 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     const out = simulate(shot.from, shot)
     const events = out.events.slice().sort((a, b) => a.t - b.t)
     let raf = 0
-    const t0 = performance.now()
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const wind = calm || mine(shot.by) || session.local ? 0 : WIND_MS
+    const lead = calm ? 0 : wind + STRIKE_MS
+    const t0 = performance.now() + lead
+    const pulled = standOff(shot.power)
+    const touching = R + 0.004
+    let struck = false
     let e = 0
     let lastSound = 0
-    /** balls on their way down a pocket: from where they dropped to the hole's middle, shrinking into the dark */
-    const sinking: { ball: number; x: number; y: number; to: { x: number; y: number }; at: number }[] = []
-    const SINK_MS = 280
-    sound('cue')
+    const sinking: (Sink & { at: number })[] = []
+    const now_ = new Float32Array(out.frames[0].length)
+    setDown([])
     const tick = (now: number) => {
-      // (a frame's time can be a hair before the strike)
-      const t = Math.max(0, (now - t0) / 1000)
-      const k = Math.min(out.frames.length - 1, Math.floor(t / FRAME_DT))
-      place(out.frames[k])
+      raf = requestAnimationFrame(tick)
+      const b = board.current
+      if (!b) return
+      b.rolling(true)
+      if (now < t0) {
+        // drawn back, then through the ball
+        const back = t0 - now > STRIKE_MS ? standOff(0) + (pulled - standOff(0)) * Math.min(1, ((lead - (t0 - now)) / wind) * 1.25) ** 0.7 : touching + (pulled - touching) * ((t0 - now) / STRIKE_MS) ** 0.6
+        b.balls(out.frames[0], [], { cue: { x: shot.from[0], y: shot.from[1] }, angle: shot.angle, back })
+        return
+      }
+      if (!struck) {
+        struck = true
+        sound('cue')
+      }
+      const t = (now - t0) / 1000
+      const at = t / FRAME_DT
+      const k = Math.min(out.frames.length - 1, Math.floor(at))
+      // between one worked-out position and the next, so it's smooth on any screen
+      const a = out.frames[k]
+      const next = out.frames[Math.min(out.frames.length - 1, k + 1)]
+      for (let n = 0; n < a.length; n++) now_[n] = a[n] === OFF || next[n] === OFF ? a[n] : a[n] + (next[n] - a[n]) * Math.min(1, at - k)
       // the knocks, the cushions and the pockets, as they happen (not too many at once)
       while (e < events.length && events[e].t <= t) {
         const ev: Ev = events[e++]
+        if (ev.k === 'ball' && ev.speed > 3) b.jolt(0.1)
         if (now - lastSound < 45 && ev.k !== 'pot') continue
         lastSound = now
-        if (ev.k === 'pot') sinking.push({ ball: ev.a, x: ev.x, y: ev.y, to: POCKETS[ev.pocket], at: now })
-        if (ev.k === 'pot') sound('pot')
-        else if (ev.k === 'ball' && ev.speed > 0.05) sound('clink')
+        if (ev.k === 'pot') {
+          sinking.push({ ball: ev.a, from: { x: ev.x, y: ev.y }, to: POCKETS[ev.pocket], u: 0, at: now })
+          if (ev.a) setDown((d) => [...d, ev.a])
+          if (ev.a === 8 && live.result) b.peer(POCKETS[ev.pocket])
+          sound('pot')
+        } else if (ev.k === 'ball' && ev.speed > 0.05) sound('clink')
         else if (ev.k === 'cushion' && ev.speed > 0.3) sound('tick')
       }
-      let sinkingNow = false
-      for (const sk of sinking) {
-        const u = (now - sk.at) / SINK_MS
-        const el = ballEls.current[sk.ball]
-        if (!el || u >= 1) continue
-        sinkingNow = true
-        const ease = u * u
-        el.style.display = ''
-        el.style.opacity = String(1 - ease * 0.85)
-        el.setAttribute('transform', `translate(${X(sk.x + (sk.to.x - sk.x) * ease)} ${Y(sk.y + (sk.to.y - sk.y) * ease)}) scale(${1 - 0.45 * ease})`)
-      }
-      if (k >= out.frames.length - 1 && !sinkingNow) {
+      for (const sk of sinking) sk.u = Math.min(1, (now - sk.at) / SINK_MS)
+      b.balls(now_, sinking)
+      if (k >= out.frames.length - 1 && sinking.every((sk) => sk.u >= 1)) {
+        cancelAnimationFrame(raf)
+        b.rolling(false)
         setSettled(shot.n)
-        return
       }
-      raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
@@ -154,7 +168,6 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const [spinOpen, setSpinOpen] = useState(false)
   /** when you tried to shoot at the 8 without calling a pocket (the hint shakes) */
   const [noCall, setNoCall] = useState(0)
-  const tableEl = useRef<SVGSVGElement>(null)
   /** ball in hand: where you've put the cue ball (until you shoot) */
   const [placed, setPlaced] = useState<{ x: number; y: number } | null>(null)
   /** on the 8: the pocket you've called (until you shoot) */
@@ -164,6 +177,7 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   useEffect(() => {
     setPlaced(null)
     setCalled(null)
+    setPower(0)
   }, [shotKey])
   const inHand = myTurn && live.inHand ? live.inHand : null
   const eightUp = myTurn && live.broken && onEight(live, live.turn)
@@ -195,13 +209,16 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     return best
   }, [eightUp, aimGuide, pos])
   const call = eightUp ? (called ?? autoCall) : null
+  const lying = useLying()
+  const view = useMemo<View>(
+    () => ({ aim: myTurn ? { cue: { x: pos[0], y: pos[1] }, angle, power, guide: aimGuide } : null, inHand, calling: eightUp, call }),
+    [myTurn, pos, angle, power, aimGuide, inHand, eightUp, call],
+  )
+  const rollingNow = useRef(rolling)
+  rollingNow.current = rolling
 
   /** a finger on the table, in table units */
-  const toTable = (e: { clientX: number; clientY: number }) => {
-    const box = tableEl.current?.getBoundingClientRect()
-    if (!box?.width) return null
-    return { x: (((e.clientX - box.left) / box.width) * VW - RAIL) / S, y: (((e.clientY - box.top) / box.height) * VH - RAIL) / S }
-  }
+  const toTable = (e: { clientX: number; clientY: number }) => board.current?.at(e.clientX, e.clientY) ?? null
   const cue = { x: pos[0], y: pos[1] }
   const angleRef = useRef(angle)
   angleRef.current = angle
@@ -284,37 +301,35 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const powerUp = () => {
     const p = pull.current
     pull.current = null
-    setPower(0)
-    if (p && p.power >= 0.03) shoot(p.power)
+    // (the cue stays drawn back until the shot comes in and it goes through)
+    if (!p || p.power < 0.03 || !shoot(p.power)) setPower(0)
   }
 
   const shoot = (strike: number) => {
-    if (!myTurn) return
+    if (!myTurn) return false
     if (eightUp && call === null) {
       sound('error')
       setNoCall(Date.now())
-      return
+      return false
     }
     const play = { cueAt: inHand && placed ? placed : null, call }
     const by = live.turn
     const a = angleRef.current
     // the status line keeps names, never 'You': online it's read on both phones
     const said = (k: Seat) => seats[k]?.name ?? (k === 0 ? 'Player 1' : 'Player 2')
-    session.move<Live>((cur) => playShot(cur, by, { angle: a, power: strike, spin: spin.y, side: spin.x }, said, play)).catch(() => {})
+    session.move<Live>((cur) => playShot(cur, by, { angle: a, power: strike, spin: spin.y, side: spin.x }, said, play)).then((ok) => ok || setPower(0), () => setPower(0))
+    return true
   }
-
-
 
   /* ── screens ── */
-  const groups = live.groups
+  const groups = shown.groups
+  const gone = (n: number) => down.includes(n) || shown.pos[n * 2] === OFF
   const meta = (s: Seat) => {
-    if (!live.broken) return live.breaker === s ? 'Breaks' : 'Table open'
-    if (!groups) return 'Table open'
-    const n = left(live.pos, groups[s])
-    return `${groupName(groups[s])} · ${n ? `${n} left` : 'on the 8'}`
+    const says = !shown.broken ? (shown.breaker === s ? 'Breaks' : 'Table open') : groups ? groupName(groups[s]) : 'Table open'
+    return <Rack group={groups?.[s] ?? null} gone={gone} says={says} />
   }
   const card = (s: Seat) => (
-    <ScoreCard p={seats[s]} you={mine(s)} active={session.local && !live.result && live.turn === s} turn={!live.result && !rolling && live.turn === s} value={live.scores[`s${s}`]} meta={meta(s)} />
+    <ScoreCard p={seats[s]} you={mine(s)} active={session.local && !shown.result && shown.turn === s} turn={!shown.result && shown.turn === s} value={shown.scores[`s${s}`]} meta={meta(s)} />
   )
 
   if (abandoned && !seriesOver) {
@@ -338,7 +353,7 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
 
   const shooter = live.turn
   const status = rolling
-    ? ' '
+    ? ''
     : live.result
       ? seriesOver
         ? `${live.result.why} · ${mine(live.result.winner) ? 'you win the match' : `${name(live.result.winner)} wins the match`}`
@@ -346,25 +361,23 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       : !live.broken
         ? `${mine(shooter) ? 'Your' : `${name(shooter)}’s`} break`
         : `${live.says ? `${live.says} · ` : ''}${mine(shooter) ? 'your' : `${name(shooter)}’s`} shot`
-  const dir = { x: Math.cos(angle), y: Math.sin(angle) }
-  const back = R + 0.012 + power * 0.22
   /** what to do now, while it matters: put the cue ball down, call the 8, or wait for the other player */
   const hint = rolling || live.result
     ? null
     : inHand === 'kitchen'
-      ? 'Drag the cue ball anywhere behind the line'
+      ? 'Drag the cue ball behind the line'
       : inHand
-        ? 'Ball in hand · drag the cue ball anywhere'
+        ? 'Ball in hand · drag it anywhere'
         : eightUp
           ? call === null
             ? 'On the 8 · tap a pocket to call it'
-            : `The 8 · called: ${POCKET_NAMES[call]} · tap another to change`
+            : `Called ${POCKET_NAMES[lying ? 1 : 0][call]} · tap to change`
           : !myTurn && !session.local && !watching
             ? `${name(live.turn)} is lining up a shot`
             : null
 
   return (
-    <main className="poolm screen-in">
+    <main className="poolm">
       <div className="mt-hud">
         {card(0)}
         <div className="poolm-frame">
@@ -375,78 +388,19 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       </div>
 
       <div className="poolm-stage">
-        {/* what just happened, over the far end of the table for a moment (the cards show whose shot it is) */}
-        {status.trim() && (
-          <p key={status} className={`poolm-status${myTurn && !session.local ? ' poolm-status--you' : ''}${live.foul && !live.result ? ' poolm-status--foul' : ''}${live.result ? ' poolm-status--stay' : ''}`} role="status">
-            {status.charAt(0).toUpperCase() + status.slice(1)}
-          </p>
-        )}
-        <svg
-          ref={tableEl}
-          className="poolm-table"
-          viewBox={`0 0 ${VW} ${VH}`}
-          data-ult-board
-          aria-label="The pool table"
-          onPointerDown={onTableDown}
-          onPointerMove={onTableMove}
-          onPointerUp={onTableUp}
-          onPointerCancel={onTableUp}
-        >
-          <TableArt />
-
-          {/* ball in hand behind the head string: the area you can put it in */}
-          {inHand === 'kitchen' && <rect x={X(0)} y={Y(HEAD_Y)} width={S} height={Y(2) - Y(HEAD_Y)} className="poolm-kitchen" pointerEvents="none" />}
-          {/* on the 8: every pocket can be called, the called one ringed */}
-          {eightUp &&
-            POCKETS.map((q, k) => (
-              <circle key={k} cx={X(q.x)} cy={Y(q.y)} r={q.r * S * 0.9} className={`poolm-pocket${k === call ? ' poolm-pocket--called' : ''}`} pointerEvents="none" />
-            ))}
-
-          {/* where the shot goes: to the first ball (and on from it), or off a cushion */}
-          {aimGuide && (
-            <g className="poolm-guide" pointerEvents="none">
-              <line x1={X(aimGuide.from.x)} y1={Y(aimGuide.from.y)} x2={X(aimGuide.to.x)} y2={Y(aimGuide.to.y)} />
-              {aimGuide.hit && (
-                <>
-                  <circle cx={X(aimGuide.hit.ghost.x)} cy={Y(aimGuide.hit.ghost.y)} r={R * S} className="poolm-ghost" />
-                  <line x1={X(live.pos[aimGuide.hit.ball * 2])} y1={Y(live.pos[aimGuide.hit.ball * 2 + 1])} x2={X(aimGuide.hit.object.x)} y2={Y(aimGuide.hit.object.y)} />
-                  <line x1={X(aimGuide.hit.ghost.x)} y1={Y(aimGuide.hit.ghost.y)} x2={X(aimGuide.hit.cue.x)} y2={Y(aimGuide.hit.cue.y)} className="poolm-guide__cue" />
-                </>
-              )}
-              {aimGuide.bounce && (
-                <>
-                  <circle cx={X(aimGuide.to.x)} cy={Y(aimGuide.to.y)} r={R * S} className="poolm-ghost" />
-                  <line x1={X(aimGuide.to.x)} y1={Y(aimGuide.to.y)} x2={X(aimGuide.bounce.x)} y2={Y(aimGuide.bounce.y)} className="poolm-guide__cue" />
-                </>
-              )}
-            </g>
+        <PoolBoard ref={board} view={view} pos={pos} rolling={rolling} lying={lying} busy={() => !!grip.current || !!pull.current || rollingNow.current} onPointerDown={onTableDown} onPointerMove={onTableMove} onPointerUp={onTableUp} onPointerCancel={onTableUp}>
+          {/* what just happened, on the far rail for a moment (the cards show whose shot it is) */}
+          {status && (
+            <p key={status} className={`poolm-status${myTurn && !session.local ? ' poolm-status--you' : ''}${live.foul && !live.result ? ' poolm-status--foul' : ''}${live.result ? ' poolm-status--stay' : ''}`} role="status">
+              {status.charAt(0).toUpperCase() + status.slice(1)}
+            </p>
           )}
-
-          {Array.from({ length: BALLS }, (_, n) => (
-            <g key={n} ref={(el) => void (ballEls.current[n] = el)}>
-              <Ball n={n} />
-            </g>
-          ))}
-
-          {inHand && <circle cx={X(cue.x)} cy={Y(cue.y)} r={R * S * 1.9} className="poolm-inhand" pointerEvents="none" />}
-
-          {/* the cue: grab it to turn it round the ball; it draws back as you pull the power cue */}
-          {myTurn && (
-            <g pointerEvents="none">
-              <Cue x={cue.x} y={cue.y} dx={dir.x} dy={dir.y} back={back} len={STICK_LEN} />
-              <line
-                x1={X(cue.x - dir.x * back)}
-                y1={Y(cue.y - dir.y * back)}
-                x2={X(cue.x - dir.x * (back + STICK_LEN))}
-                y2={Y(cue.y - dir.y * (back + STICK_LEN))}
-                stroke="transparent"
-                strokeWidth="34"
-                pointerEvents="stroke"
-                className="poolm-grab"
-              />
-            </g>
+          {hint && (
+            <p key={`${hint}:${noCall}`} className={`poolm-hint${noCall ? ' poolm-hint--nudge' : ''}`} role="status">
+              {hint}
+            </p>
           )}
-        </svg>
+        </PoolBoard>
 
         <div className={`poolm-side${myTurn ? '' : ' poolm-side--off'}`}>
           <div className="poolm-fine" onPointerDown={fineDown} onPointerMove={fineMove} onPointerUp={() => (nudge.current = null)} onPointerCancel={() => (nudge.current = null)} aria-label="Fine aim: slide up or down">
@@ -491,11 +445,6 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           </button>
         </div>
       </div>
-      {hint && (
-        <p key={`${hint}:${noCall}`} className={`poolm-hint${noCall ? ' poolm-hint--nudge' : ''}`} role="status">
-          {hint}
-        </p>
-      )}
       {awaySecs !== null && opp && (
         <AwayNote game={GAME} code={room.code} who={opp} secs={awaySecs} />
       )}
@@ -504,7 +453,11 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   )
 }
 
-const POCKET_NAMES = ['top left', 'top right', 'left side', 'right side', 'bottom left', 'bottom right']
+/** the pockets as they are on the screen: the table standing up it, and lying across it */
+const POCKET_NAMES = [
+  ['top left', 'top right', 'left side', 'right side', 'bottom left', 'bottom right'],
+  ['top right', 'bottom right', 'top middle', 'bottom middle', 'top left', 'bottom left'],
+]
 
 /** what a spin does, in a few words */
 const spinWords = ({ x, y }: { x: number; y: number }) => {

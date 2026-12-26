@@ -1,11 +1,14 @@
+import { useEffect } from 'react'
 import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
+import { preloadPool } from './Board'
 import { poolSense } from './bot'
 import { PoolMatch, initialPoolState } from './PoolMatch'
 
 const game = gameBySlug('pool')!
 
 export function Pool() {
+  useEffect(preloadPool, [])
   return (
     <Lobby
       game={game}

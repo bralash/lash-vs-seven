@@ -582,6 +582,7 @@ export const GAMES: GameMeta[] = [
     watch: true,
     slug: 'pool',
     fullscreen: true,
+    threeD: true,
     tiles: 'POOL',
     name: 'Pool',
     blurb: 'American 8-ball. Break, take solids or stripes, clear your group and sink the 8. Drag the cue round to aim with the full guide line, pull the power cue down and let go.',

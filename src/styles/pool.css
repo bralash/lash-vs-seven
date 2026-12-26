@@ -1,14 +1,37 @@
-/* ── Pool: the HUD, a status line, the table with the power strip beside it and fine aim under it ── */
+/* ── Pool: the 3D table and the spot it stands in fill the screen (board3d); the plates, the side panel and
+      what's said float over them. .poolm-table marks where the table goes: up the screen on a tall one, across a wide one ── */
 .poolm {
+  /* the height everything but the table needs, to keep the side panel by the table */
+  --around: 176px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 10px;
-  width: min(620px, 100%);
+  grid-template: "hud" auto "stage" minmax(300px, calc(100dvh - var(--around))) / minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
   margin: 0 auto;
-  padding-bottom: 24px;
+  animation: fade .4s ease both;
 }
-.poolm > * { width: 100%; }
+.poolm > .mt-hud { grid-area: hud; position: relative; z-index: 1; width: min(620px, 100%); margin-inline: auto; }
+.poolm > .poolm-stage { grid-area: stage; }
+.poolm-spot { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: #1f0b16; }
+.poolm-spot > canvas { display: block; width: 100%; height: 100%; animation: fade .5s ease both; }
+/* the corners of the spot fall away into the dark */
+.poolm-spot::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 85% 75% at 50% 52%, transparent 58%, rgb(12 3 8 / .5) 100%); }
+.poolm-table--flat > .poolm-spot { background: radial-gradient(#6e2338, #1f0b16 75%); }
+.poolm-table--flat > .poolm-spot > canvas { visibility: hidden; }
+html:has(.poolm-spot) .lobby > .topbar { position: relative; z-index: 2; }
+.page:has(.poolm-spot) { max-width: none; padding-bottom: 0; }
+.play:has(.poolm-spot) .topbar__title { padding: 6px 14px 8px; border-radius: 99px; background: #fffaf0eb; color: #1c1512; }
+html:has(.poolm-spot) .play .topbar .icon-btn { background: #fffaf0eb; }
+.play .poolm .poolm-frame { background: #fffaf0eb; }
+
+/* seven balls on each plate: the ones they've potted, lined up */
+.poolm-rack { display: grid; gap: 3px; width: 100%; }
+.poolm-rack__row { display: flex; gap: 2px; width: 100%; max-width: 89px; }
+.mt-score--1 .poolm-rack { justify-items: end; }
+.poolm-rack i { flex: 1 1 0; max-width: 11px; aspect-ratio: 1; border-radius: 50%; background: #1c151224; }
+.poolm-rack .in { background: radial-gradient(circle at 36% 28%, #ffffffb0 0 12%, #fff0 34%) , var(--b); box-shadow: inset 0 0 0 .5px #1c151266; animation: poolm-drop .45s var(--spring) both; }
+.poolm-rack .in--stripe { background: radial-gradient(circle at 36% 28%, #ffffffb0 0 12%, #fff0 34%), linear-gradient(#fffaf0 24%, var(--b) 24% 76%, #fffaf0 76%); }
+@keyframes poolm-drop { from { translate: 0 -14px; opacity: 0; } }
 
 .poolm-frame {
   display: grid;
@@ -24,60 +47,36 @@
 .poolm-frame .label { color: var(--paper-2); font-size: 10px; }
 .poolm-to { font: 500 10px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--paper); }
 
-/* what just happened: a stamp over the far end of the table that fades after a moment */
+/* what just happened: on the far rail for a moment, clear of the balls */
 .poolm-status {
   position: absolute;
-  top: 26px;
-  left: 50%;
+  top: -8px;
+  inset-inline: 0;
   z-index: 2;
-  translate: -50% 0;
-  width: max-content;
-  max-width: calc(100% - 48px);
-  margin: 0;
-  padding: 5px 12px 3px;
-  border: var(--edge) solid var(--ink);
-  background: var(--slot);
-  box-shadow: var(--shadow-sm);
-  font-family: var(--display);
-  font-size: clamp(13px, 3.6vw, 18px);
-  line-height: 1.15;
-  text-transform: uppercase;
-  text-align: center;
+  margin: 0 auto;
   pointer-events: none;
+  text-align: center;
   animation: stamp-in .25s var(--ease-snap) both, poolm-fade .4s 3.2s ease-in forwards;
 }
-.poolm-status--you { background: var(--hit); }
+.play .poolm .poolm-status { min-height: 0; padding: 5px 14px 7px; background: #fffaf0; font-size: 15px; }
+.play .poolm .poolm-status--you { background: #1c1512; }
+.play .poolm .poolm-status--foul { background: #ff6f4a; color: #1c1512; }
 /* a frame's result stays up until the next rack */
 .poolm-status--stay { animation: stamp-in .25s var(--ease-snap) both; }
 @keyframes poolm-fade { to { opacity: 0; } }
 
-/* the table as big as the screen allows, with the side panel (fine aim, the power cue, spin) beside it */
 .poolm-stage {
-  position: relative;
   display: grid;
-  grid-template-columns: auto 44px;
+  grid-template-columns: minmax(0, calc((100dvh - var(--around)) * .57)) 46px;
   justify-content: center;
-  align-items: stretch;
   gap: 6px;
+  min-height: 0;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.poolm-table {
-  position: relative;
-  z-index: 1;
-  display: block;
-  height: min(calc(100dvh - 170px), calc((100vw - 62px) * 1.866), 900px);
-  min-height: 300px;
-  width: auto;
-  max-width: 100%;
-  touch-action: none;
-  /* the cue can reach past the table */
-  overflow: visible;
-  cursor: crosshair;
-  filter: drop-shadow(0 6px 10px rgb(0 0 0 / .35));
-}
-.poolm-grab { cursor: grab; touch-action: none; }
+.poolm-table { position: relative; min-width: 0; min-height: 0; touch-action: none; cursor: crosshair; }
+.poolm-flat { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 10px rgb(0 0 0 / .35)); }
 .pool-num { font: 700 6.4px/1 var(--mono); fill: #17151c; }
 .poolm-guide line { stroke: #fff; stroke-width: 1.6; stroke-linecap: round; opacity: .9; }
 .poolm-guide .poolm-guide__cue { opacity: .75; }
@@ -85,6 +84,8 @@
 
 /* the side panel: dark, rounded like the rest of the table */
 .poolm-side {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-rows: 70px 1fr 44px;
   gap: 8px;
@@ -123,33 +124,21 @@
 .poolm-spin { padding: 0; border: 0; background: none; cursor: pointer; touch-action: none; justify-self: center; }
 .poolm-spin svg { display: block; width: 36px; height: 36px; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .5)); }
 
-/* a foul: the stamp turns red */
-.poolm-status--foul { background: var(--lash); color: #fff; }
-/* what to do now: a chip over the near end of the table, until it's done */
-.poolm { position: relative; }
+/* what to do now: on the near rail, until it's done */
 .poolm-hint {
   position: absolute;
-  bottom: 14px;
-  left: 50%;
+  bottom: -4px;
+  inset-inline: 0;
   z-index: 2;
-  translate: -50% 0;
-  width: max-content;
-  max-width: calc(100% - 70px);
-  margin: 0;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgb(10 14 24 / .82);
-  box-shadow: 0 4px 10px rgb(0 0 0 / .35);
-  color: #fff;
-  font: 500 11px/1.3 var(--mono);
-  letter-spacing: .04em;
+  width: fit-content;
+  margin: 0 auto;
   text-align: center;
-  text-transform: uppercase;
   pointer-events: none;
   animation: poolm-in .2s ease-out both;
 }
+.play .poolm .poolm-hint { padding: 4px 13px 6px; border-radius: 99px; font-size: 13.5px; line-height: 1.2; text-wrap: balance; }
 .poolm-hint--nudge { animation: poolm-in .2s ease-out both, poolm-nudge .35s ease-in-out; }
-@keyframes poolm-nudge { 20%, 60% { translate: calc(-50% - 6px) 0; } 40%, 80% { translate: calc(-50% + 6px) 0; } }
+@keyframes poolm-nudge { 20%, 60% { translate: -6px 0; } 40%, 80% { translate: 6px 0; } }
 /* ball in hand: a ring round the cue ball, and the area behind the line for the break */
 .poolm-inhand { fill: none; stroke: #fff; stroke-width: 1.6; stroke-dasharray: 4 4; opacity: .85; animation: poolm-spinring 6s linear infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes poolm-spinring { to { rotate: 360deg; } }
@@ -196,32 +185,30 @@
 .poolm-spinpick__actions .btn { color: var(--ink); }
 .poolm-spinpick__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
 
-/* results */
-
-/* wider screens have taller score cards above */
-@media (width >= 900px) {
-  .poolm-table { height: min(calc(100dvh - 210px), 900px); }
+@media (width < 360px) {
+  .play .poolm .mt-plate { gap: 6px; padding-inline: 8px; }
+  .poolm-rack__row { gap: 1px; }
+  .play .poolm .poolm-frame { min-width: 0; padding-inline: 6px; }
 }
-
-/* phones during the match: everything on one screen, the table nearly edge to edge. The stage takes
-   whatever height is left under the score cards and the table is sized from that (container units), so
-   it never runs off the bottom however tall the cards or the browser bars are */
+/* phones during the match: everything on one screen, and the table gets whatever is left */
 @media (width < 900px) {
-  html.scroll-locked .poolm {
-    flex: 1;
-    min-height: 0;
-    padding-bottom: max(6px, env(safe-area-inset-bottom));
-    gap: 8px;
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  html.scroll-locked .poolm > .poolm-stage {
-    width: calc(100% + 20px);
-    margin-inline: -10px;
-    min-height: 0;
-    container-type: size;
-    align-content: start;
-  }
-  html.scroll-locked .poolm-table,
-  html.scroll-locked .poolm-side { height: min(100cqh, (100cqw - 50px) * 1.852); min-height: 0; }
-  html.scroll-locked .poolm-side { align-self: start; }
+  html.scroll-locked .poolm { flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  html.scroll-locked .poolm > .poolm-stage { margin-inline: -10px; }
+  .poolm .mt-who { --who: 40px; }
 }
+/* the table lying across the screen */
+@media (orientation: landscape) {
+  .poolm { --around: 206px; }
+  .poolm-stage { grid-template-columns: minmax(0, calc((100dvh - var(--around)) * 1.9)) 52px; gap: 12px; }
+}
+/* a phone on its side: the players down the left */
+@media (width < 1000px) and (orientation: landscape) and (height < 500px) {
+  html .poolm.poolm { --around: 78px; grid-template: "hud stage" minmax(0, 1fr) / 132px minmax(0, 1fr); gap: 0 12px; }
+  .poolm > .mt-hud { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 6px; }
+  .play .poolm .poolm-frame { order: 3; justify-self: stretch; max-width: none; min-height: 0; padding: 3px 8px 5px; }
+  .poolm .mt-who { --who: 36px; }
+  .poolm-stage { grid-template-columns: minmax(0, 1fr) 44px; gap: 6px; }
+  html.scroll-locked .poolm > .poolm-stage { margin-inline: 0; }
+  .poolm-side { grid-template-rows: 52px 1fr 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .poolm-spot > canvas, .poolm-rack .in { animation: none; } }
