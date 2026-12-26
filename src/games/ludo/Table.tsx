@@ -150,7 +150,8 @@ export function LudoTable({ live, match, seats, me, hands, on, change, onEnd }: 
     })
   }, [using, ways]) // eslint-disable-line react-hooks/exhaustive-deps
   const total = chosen.reduce((t, k) => t + hand[k], 0)
-  const usable = useMemo(() => ways.filter((w) => w.n === total), [ways, total])
+  // a token waiting in the yard can always be tapped out while there's a six in hand, whichever dice are chosen
+  const usable = useMemo(() => ways.filter((w) => w.n === total || live.tokens[w.c]?.[w.i] === 0), [ways, total]) // eslint-disable-line react-hooks/exhaustive-deps
   const offered = useMemo(() => (lone ? [] : aim ? kicksOn(usable, aim, live) : usable), [lone, aim, usable]) // eslint-disable-line react-hooks/exhaustive-deps
   // again whenever a position has been played out: the board drops its marks for each new one, the first after a refresh too
   useLayoutEffect(() => scene?.mark({ ways: offered, roll: canRoll }), [scene, offered, canRoll, shown])
@@ -260,8 +261,12 @@ export function LudoTable({ live, match, seats, me, hands, on, change, onEnd }: 
     if (live.rolled && free && !lone) {
       if (aim) return 'Kick with which token?'
       if (!usable.length) return `No move with ${total}`
-      if (usable.some((w) => w.back || w.kick === 'line')) return `${total}: tap their token to kick`
-      if (usable.some((w) => w.kicks.length)) return `${total}: you can kick!`
+      const mine = usable.filter((w) => w.n === total)
+      const out = total !== 6 && mine.length < usable.length ? ', or bring one out' : ''
+      if (!mine.length) return `No move with ${total}${out}`
+      if (mine.some((w) => w.back || w.kick === 'line')) return `${total}: tap their token to kick${out}`
+      if (mine.some((w) => w.kicks.length)) return `${total}: you can kick${out || '!'}`
+      if (out) return `${total}: pick a token${out}`
       return `${total}: pick a token${total === 6 && exitBlocked(live, who) ? ' · way out blocked' : ''}`
     }
     return live.rolled ? `${name(who)} rolled ${d!.v}` : `${name(who)} ${who === me ? 'are' : 'is'} rolling…`

@@ -20,12 +20,17 @@ export type Seat = number
  *    arm (the parallel lane), it goes back to its yard and your token jumps to its square. A token of
  *    any colour in the home column between the two squares blocks it. (House rule, 2026-12-26.)
  *  - Back kick: when going *backwards* by the roll would capture (directly or by line kick), you may
- *    choose that instead of moving forward.
+ *    choose that instead of moving forward. But never onto a square the same token has already counted
+ *    over this turn (`went`): with a 6 and a 1, you can't go six, past a token five ahead, then one
+ *    back to kick it. Another of your tokens still may. (House rule, 2026-12-26.)
  *  - Counting on to an opponent's token always kicks it. A line kick or a back kick is a choice: the
  *    token can stay where it lands, facing theirs across the arm. (House rule, 2026-12-26.)
  *  - A 6 by itself only kicks (any of the three ways) if you have another token out on the board to use the
  *    bonus roll on. Otherwise the token just lands next to the opponent's and both stay there, so
  *    you can't kick a token just because it was in your way. (House rule, added 2026-10-08.)
+ *  - A token that has kicked is done for the turn (`done`): any dice left, and any roll still to come, are for
+ *    other tokens. So with some left, it can only kick if you have another token to use them on; if not, it
+ *    lands beside theirs, or counts on past it. (House rule, 2026-12-26.)
  *  - The home column needs an exact roll. First to bring every token home wins.
  *  - Quick: one colour each (diagonal opposites). Full: two colours each, eight tokens.
  *  - Three or four players: one colour each, round the board clockwise from player 1's, and turns go
@@ -125,6 +130,10 @@ export interface Live {
   hand?: number[]
   /** their last roll was a 6 and the roll it earned hasn't been taken: they may roll, even with dice in hand */
   again?: boolean
+  /** the track squares each token has counted forward over this turn, where it set off from included (see `mark`): it can't back kick onto them */
+  went?: string[]
+  /** the tokens that have kicked this turn (colour and number): they can't move again in it */
+  done?: string[]
   /** the die on show: value, who rolled it, a counter (so a repeat roll still animates), and whether it had no move */
   die?: { v: number; s: Seat; n: number; none?: boolean }
   last?: LastMove
@@ -219,7 +228,7 @@ function enemyBlockadeAt(live: Live, seat: Seat, abs: number) {
 /** Can this token move forward by `roll` (one die, or several added together)? */
 export function canMove(live: Live, color: Color, i: number, roll: number): boolean {
   const pos = toks(live, color)[i]
-  if (!roll || pos === undefined || pos === HOME) return false
+  if (!roll || pos === undefined || pos === HOME || live.done?.includes(color + i)) return false
   if (pos === 0) return roll === 6 && !enemyBlockadeAt(live, seatOf(live, color), OFFSET[color])
   if (pos + roll > HOME) return false
   if (pos >= COLUMN) return true
@@ -244,10 +253,20 @@ function victimsAt(live: Live, seat: Seat, abs: number): Victim[] {
   return out
 }
 
-/** A 6 by itself can only kick if another of this player's tokens is out on the board (not in the yard or home). */
+/**
+ * May this token kick with `roll`? It can't move again this turn if it does, so with dice left over or a roll
+ * still owed there must be another token to use them on: one out on the board, or one in the yard that a 6 left
+ * over brings out. A 6 by itself always needs another token out on the board.
+ */
 function mayKick(live: Live, color: Color, i: number, roll: number) {
-  if (roll !== 6) return true
-  return colorsOf(live, seatOf(live, color)).some((c) => toks(live, c).some((p, k) => (c !== color || k !== i) && p >= 1 && p < HOME))
+  const seat = seatOf(live, color)
+  const left = spend(handOf(live), roll) ?? []
+  const owed = mayRollAgain(live)
+  const rest = owed || left.length > 0
+  if (roll !== 6 && !rest) return true
+  const others = colorsOf(live, seat).flatMap((c) => toks(live, c).map((p, k) => ({ c, k, p }))).filter((t) => t.c !== color || t.k !== i)
+  if (others.some((t) => t.p >= 1 && t.p < HOME && !(rest && live.done?.includes(t.c + t.k)))) return true
+  return roll !== 6 && !owed && left.includes(6) && others.some((t) => canMove(live, t.c, t.k, 6))
 }
 
 /** Whom a token landing on a track square could kick: on the square itself, and across the arm from it. */
@@ -259,19 +278,22 @@ function targets(live: Live, color: Color, i: number, abs: number, roll: number)
   return { hit: victimsAt(live, seat, abs), line: p >= 0 && !shut ? victimsAt(live, seat, p) : [] }
 }
 
+/** one token on one track square, as `went` keeps it */
+const mark = (color: Color, i: number, abs: number) => `${color}${i}:${abs}`
+
 /**
  * Back kick: going backwards by `roll` lands where it could capture — on an opponent or across the
  * arm from one. Returns the landing position, or null. (Like the classic game, a token near its exit
  * can go back past it onto the far end of its lap, it just can't land on the one square it skips; and
  * a blockade within the same distance ahead rules it out. So whoever can back kick can also go
- * forward with one of their dice.)
+ * forward with one of their dice.) Not onto a square this token went over earlier in the turn.
  */
 export function backKick(live: Live, color: Color, i: number, roll: number): number | null {
   const pos = toks(live, color)[i]
-  if (!roll || roll >= 52 || pos === undefined || pos < 1 || pos >= COLUMN || !clearAhead(live, color, pos, roll)) return null
+  if (!roll || roll >= 52 || live.done?.includes(color + i) || pos === undefined || pos < 1 || pos >= COLUMN || !clearAhead(live, color, pos, roll)) return null
   const start = absOf(color, pos)
   const land = (start - roll + 52) % 52
-  if (relOf(color, land) === 52) return null
+  if (relOf(color, land) === 52 || live.went?.includes(mark(color, i, land))) return null
   for (let s = 1; s <= roll; s++) if (blockadeAt(live, (start - s + 52) % 52)) return null
   const { hit, line } = targets(live, color, i, land, roll)
   return hit.length || line.length ? relOf(color, land) : null
@@ -365,7 +387,7 @@ export function roll(live: Live, seat: Seat, v: number): Live | undefined {
   if (anyMove(live, seat, hand)) return { ...live, die, hand, again, rolled: true }
   // a 6 always earns its roll, even with nothing to move yet
   if (again) return { ...live, die, hand, again, rolled: false }
-  return { ...live, die: { ...die, none: true }, hand: [], again: false, rolled: false, turn: nextSeat(live, seat) }
+  return { ...live, die: { ...die, none: true }, hand: [], again: false, went: [], done: [], rolled: false, turn: nextSeat(live, seat) }
 }
 
 export function move(live: Live, seat: Seat, { c: color, i, n: r, back, kick }: Play): Live | undefined {
@@ -400,7 +422,7 @@ export function move(live: Live, seat: Seat, { c: color, i, n: r, back, kick }: 
 
   const tokens = { ...live.tokens }
   for (const c of active(live)) tokens[c] = [...toks(live, c)]
-  const next: Live = { ...live, tokens }
+  const next: Live = { ...live, tokens, done: live.done ?? [] }
   tokens[color]![i] = to
 
   // capture where it lands, then a line kick from there if they chose to
@@ -416,6 +438,8 @@ export function move(live: Live, seat: Seat, { c: color, i, n: r, back, kick }: 
     jump = relOf(color, partnerOf(absOf(color, to)))
     tokens[color]![i] = jump
   }
+
+  if (kicks.length) next.done = [...next.done!, color + i]
 
   const caps = [0, 1, 2, 3].map((k) => live.caps?.[k] ?? 0)
   caps[seat] += kicks.length
@@ -443,6 +467,7 @@ export function move(live: Live, seat: Seat, { c: color, i, n: r, back, kick }: 
   const more = !won && anyMove(next, seat, hand)
   const again = !won && mayRollAgain(live)
   const stay = more || again
+  const over = back ? [] : [from, ...path].map((p) => absOf(color, p)).filter((a) => a >= 0)
   return {
     ...next,
     caps,
@@ -451,6 +476,8 @@ export function move(live: Live, seat: Seat, { c: color, i, n: r, back, kick }: 
     rolled: more,
     hand: stay ? hand : [],
     again,
+    went: stay ? [...new Set([...(live.went ?? []), ...over.map((a) => mark(color, i, a))])] : [],
+    done: stay ? next.done : [],
     turn: won || stay ? seat : nextSeat(live, seat),
     ...(won ? { winner: seat } : {}),
   }
@@ -469,7 +496,7 @@ export function drop(live: Live, seat: Seat): Live | undefined {
   const colors = live.colors.map((cs, s) => (s === seat ? [] : (cs ?? [])))
   const left = order.filter((s) => s !== seat)
   // their dice go with them; anyone else keeps theirs
-  if (live.turn === seat) return { ...live, colors, tokens, order: left, turn: after, rolled: false, hand: [], again: false }
+  if (live.turn === seat) return { ...live, colors, tokens, order: left, turn: after, rolled: false, hand: [], again: false, went: [], done: [] }
   return { ...live, colors, tokens, order: left }
 }
 

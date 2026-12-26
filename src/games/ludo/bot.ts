@@ -50,8 +50,8 @@ function exposure(live: Live, seat: Seat): number {
   return total / 6
 }
 
-/** the same tokens in the same places with the same dice left, whichever of them got there first */
-const spotKey = (live: Live) => colorsOf(live, BOT_SEAT).concat(colorsOf(live, other(BOT_SEAT))).map((c) => [...(live.tokens[c] ?? [])].sort((a, b) => a - b).join()).join('/') + '|' + handOf(live).join() + live.turn
+/** the same tokens in the same places with the same dice left (and the same squares gone over and tokens done, which rule out moves), whichever of them got there first */
+const spotKey = (live: Live) => colorsOf(live, BOT_SEAT).concat(colorsOf(live, other(BOT_SEAT))).map((c) => [...(live.tokens[c] ?? [])].sort((a, b) => a - b).join()).join('/') + '|' + handOf(live).join() + live.turn + [...(live.went ?? []), ...(live.done ?? [])].sort().join()
 
 /**
  * The best first move with the dice in hand, playing the whole hand out: which dice go to which token,
