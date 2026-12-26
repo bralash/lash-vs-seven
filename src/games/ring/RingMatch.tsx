@@ -1,5 +1,5 @@
 import { ref as dbRef, set } from 'firebase/database'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../../lib/firebase'
 import { useServerOffset } from '../../lib/serverTime'
 import { useSound } from '../../lib/sound'
@@ -18,8 +18,10 @@ import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
 import { useRivalry } from '../../match/useRivalry'
-import { CHAIN, DASH_MS, FIRST_MS, decide, freshLive, lapItems, opsTaps, settle, simulate, tapsOf, where, type RingLive, type Run, type Seat } from './engine'
+import { FIRST_MS, decide, freshLive, opsTaps, settle, simulate, tapsOf, type RingLive, type Run, type Seat } from './engine'
 import { ringFeats } from './feats'
+import type { View } from './ways'
+import { FlatRing, Wheel } from './Wheel'
 import '../../styles/ring.css'
 
 const GAME = 'ring'
@@ -41,149 +43,10 @@ export function initialRingState(need = 2, match = 1): RingState {
   return { need, match, live: freshLive() }
 }
 
-/* ── the ring ── */
+/** once you're out and they're still going, the wheel shows their run after this long (ms) */
+const WATCH_AFTER = 1300
 
-const R = 100
-/** how far off the line the dot (and a square) sits, and how far a wall sticks out */
-const OFF = 17
-const WALL = 28
-
-const polar = (f: number, r: number) => {
-  const a = f * Math.PI * 2
-  return { x: Math.sin(a) * r, y: -Math.cos(a) * r }
-}
-
-/** how far from the middle the dot is at a moment: out, in, or on its way across */
-function radiusAt(taps: number[], t: number): number {
-  let n = 0
-  let lastTap = -Infinity
-  for (const x of taps) {
-    if (x > t) break
-    n++
-    lastTap = x
-  }
-  const side = n % 2 ? -1 : 1
-  const u = Math.min(1, (t - lastTap) / DASH_MS)
-  // easing out of the old side into the new
-  const from = -side
-  const k = u >= 1 ? side : from + (side - from) * (1 - (1 - u) ** 2)
-  return R + k * OFF
-}
-
-function RingView({ seed, taps, run, t, seat, mini, label }: { seed: number; taps: number[]; run: Run; t: number; seat: Seat; mini?: boolean; label?: string }) {
-  // a run that's hit a wall stops there
-  const at = run.crash !== null ? Math.min(t, run.crash) : t
-  const { lap, f } = where(Math.max(0, at))
-  const ahead = lapItems(seed, lap).filter((it) => it.a > f)
-  // what's behind the dot is already the next lap, fading in
-  const behind = lapItems(seed, lap + 1)
-    .filter((it) => it.a <= f)
-    .map((it) => ({ it, o: Math.min(1, (f - it.a) / 0.15) }))
-  const items = [...ahead.map((it) => ({ it, o: 1 })), ...behind]
-  const trail = [90, 60, 30].map((d) => {
-    const tt = Math.max(0, at - d)
-    const w = where(tt)
-    return polar(w.f, radiusAt(taps, tt))
-  })
-  const dot = polar(f, radiusAt(taps, Math.max(0, at)))
-  const out = run.crash !== null && t >= run.crash
-  return (
-    <svg className={`ring-svg${mini ? ' ring-svg--mini' : ''}`} viewBox="-140 -140 280 280" aria-label={label}>
-      <circle className="ring-line" r={R} />
-      {items.map(({ it, o }) =>
-        it.kind === 'wall' ? (
-          <line
-            key={it.id}
-            className={`ring-wall${run.hit === it.id ? ' ring-wall--hit' : ''}`}
-            {...(() => {
-              const a = polar(it.a, R)
-              const b = polar(it.a, R + (it.side === 'out' ? WALL : -WALL))
-              return { x1: a.x, y1: a.y, x2: b.x, y2: b.y }
-            })()}
-            opacity={o}
-          />
-        ) : run.taken.has(it.id) ? null : (
-          <rect
-            key={it.id}
-            className="ring-square"
-            x={-5}
-            y={-5}
-            width={10}
-            height={10}
-            opacity={o}
-            transform={(() => {
-              const p = polar(it.a, R + (it.side === 'out' ? OFF : -OFF))
-              return `translate(${p.x} ${p.y}) rotate(${it.a * 360})`
-            })()}
-          />
-        ),
-      )}
-      {!out && trail.map((p, i) => <circle key={i} className={`ring-trail ring-dot--s${seat}`} cx={p.x} cy={p.y} r={2 + i} opacity={0.25 + i * 0.15} />)}
-      <circle className={`ring-dot ring-dot--s${seat}${out ? ' ring-dot--out' : ''}`} cx={dot.x} cy={dot.y} r={7.5} />
-      <text className="ring-score" y={mini ? 22 : 18} textAnchor="middle">
-        {t < 0 ? Math.ceil(-t / 1000) : run.score}
-      </text>
-      {!mini && run.chain > 0 && t >= 0 && !out && (
-        <text className="ring-chain" y={48} textAnchor="middle">
-          {run.chain % CHAIN}/{CHAIN} in a row
-        </text>
-      )}
-    </svg>
-  )
-}
-
-/** redraws whatever calls it every frame (only the rings do, not the rest of the screen) */
-function useEveryFrame() {
-  const [, setFrame] = useState(0)
-  useEffect(() => {
-    let raf = 0
-    const frame = () => {
-      raf = requestAnimationFrame(frame)
-      setFrame((n) => n + 1)
-    }
-    raf = requestAnimationFrame(frame)
-    return () => cancelAnimationFrame(raf)
-  }, [])
-}
-
-type RunsAt = (t: number) => { me_: Run; shown: Run; theirTaps: number[] }
 const runTime = (live: RingLive, now: () => number) => (live.start ? Math.round(now() - live.start) : -FIRST_MS)
-
-/** your ring */
-function MyRing(p: { live: RingLive; now: () => number; runsAt: RunsAt; myTaps: { current: { taps: number[] } }; mine: Seat; children?: ReactNode }) {
-  useEveryFrame()
-  const t = runTime(p.live, p.now)
-  const { me_ } = p.runsAt(t)
-  // the background changes colour every few laps of your run (and starts again each game)
-  const at = me_.crash !== null ? Math.min(t, me_.crash) : t
-  const bg = BACKGROUNDS[Math.floor(where(Math.max(0, at)).lap / LAPS_PER_COLOUR) % BACKGROUNDS.length]
-  useEffect(() => {
-    document.documentElement.style.setProperty('--ring-bg', bg)
-  }, [bg])
-  useEffect(() => () => void document.documentElement.style.removeProperty('--ring-bg'), [])
-  return (
-    <div className="ring-board" data-ult-board>
-      <RingView seed={p.live.seed} taps={p.myTaps.current.taps} run={me_} t={t} seat={p.mine} label="Your ring" />
-      {p.children}
-    </div>
-  )
-}
-
-/** theirs, small, in the middle of the score bar */
-function TheirRing(p: { live: RingLive; now: () => number; runsAt: RunsAt; theirs: Seat; oppName: string; lag: number }) {
-  useEveryFrame()
-  const t = runTime(p.live, p.now)
-  const { shown, theirTaps } = p.runsAt(t)
-  return (
-    <div className="ring-opp" aria-label={`${p.oppName}’s ring`}>
-      <RingView seed={p.live.seed} taps={theirTaps} run={shown} t={t - p.lag} seat={p.theirs} mini />
-    </div>
-  )
-}
-
-/** the stage's colours, in turn: soft enough for the ink ring to stand out on each */
-const BACKGROUNDS = ['#f3ead8', '#d9ead0', '#d3e3f4', '#f6dac6', '#e4daf2', '#f4e7a8', '#cfe9e6', '#f2d3dc']
-const LAPS_PER_COLOUR = 3
 
 /* ── the match ── */
 
@@ -241,6 +104,23 @@ export function RingMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     },
     [vsOps, ops, theirs, online],
   )
+
+  const lag = online ? SHOWN_LAG : 0
+  /** their run, as the small ring shows it */
+  const readTheirs = useCallback((): View => {
+    const l = liveRef.current
+    const t = runTime(l, now)
+    const { shown, theirTaps } = runsAt(t)
+    return { g: l.g, seat: theirs, seed: l.seed, taps: theirTaps, run: shown, t: t < 0 ? t : Math.max(0, t - lag) }
+  }, [now, runsAt, theirs, lag])
+  /** what's on the wheel: your run, and theirs once you're out, if they got further */
+  const readWheel = useCallback((): View => {
+    const l = liveRef.current
+    const t = runTime(l, now)
+    const { me_, shown } = runsAt(t)
+    if (me_.crash !== null && t > me_.crash + WATCH_AFTER && (shown.crash === null || shown.crash > me_.crash)) return { ...readTheirs(), note: oppName }
+    return { g: l.g, seat: mine, seed: l.seed, taps: myTaps.current.taps, run: me_, t }
+  }, [now, runsAt, readTheirs, mine, oppName])
 
   /** a tap: dash across */
   const tap = useCallback(() => {
@@ -364,14 +244,14 @@ export function RingMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   else if (imOut && theyreOut) status = 'Both out'
   else if (imOut) status = `You’re out · ${oppName} needs ${me_.score + 1}`
   else if (theyreOut) status = `${oppName}’s out · get ${them.score + 1}`
-  else status = 'Dodge the walls'
+  else status = 'Dodge the barriers'
 
   return (
     <main className="ring">
       <div className="mt-hud">
         {card(0)}
         <div className="ring-to">
-          <TheirRing live={live} now={now} runsAt={runsAt} theirs={theirs} oppName={oppName} lag={online ? SHOWN_LAG : 0} />
+          <div className="ring-opp"><FlatRing read={readTheirs} p={opp} mini label={`${oppName}’s ring`} /></div>
           <span className="label">{st.need > 1 ? `Game ${live.g}` : 'One game'}</span>
         </div>
         {card(1)}
@@ -380,7 +260,8 @@ export function RingMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         {status}
       </p>
 
-      {/* the whole page is the button (the rings sit over it and let taps through); the pad at the bottom keeps thumbs off the ring */}
+      <Wheel read={readWheel} players={seats} mine={mine} />
+      {/* the whole page is the button (the wheel is behind it, the scores in front); the pad at the bottom keeps thumbs off the ring */}
       <div
         className="ring-stage"
         onPointerDown={(e) => {
@@ -390,16 +271,14 @@ export function RingMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       >
         <div className="ring-pad" aria-hidden="true">
           <span className="ring-pad__word">Tap</span>
-          {live.g === 1 && t < 6000 && !over && <p className="ring-hint">Tap here to dash in and out of the ring · white squares score</p>}
+          {live.g === 1 && t < 6000 && !over && <p className="ring-hint">Tap to dash in and out · gold stars score</p>}
         </div>
       </div>
-      <MyRing live={live} now={now} runsAt={runsAt} myTaps={myTaps} mine={mine}>
-        {banner && (
-          <div key={banner.n} className={`ring-banner${banner.mine ? ' ring-banner--mine' : ''}`} aria-hidden="true">
-            {banner.text}
-          </div>
-        )}
-      </MyRing>
+      {banner && (
+        <div key={banner.n} className={`ring-banner${banner.mine ? ' ring-banner--mine' : ''}`} aria-hidden="true">
+          {banner.text}
+        </div>
+      )}
       {awaySecs !== null && opp && (
         <p className="mt-banner" role="status">
           {opp.name} disconnected · ending the match in {awaySecs}s unless they’re back

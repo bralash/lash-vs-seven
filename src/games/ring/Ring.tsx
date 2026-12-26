@@ -1,11 +1,14 @@
+import { useEffect } from 'react'
 import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
 import { ringBrain, ringSense } from './bot'
 import { RingMatch, initialRingState } from './RingMatch'
+import { preloadFair } from './Wheel'
 
 const game = gameBySlug('ring')!
 
 export function Ring() {
+  useEffect(preloadFair, [])
   return (
     <Lobby
       game={game}

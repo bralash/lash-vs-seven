@@ -8,7 +8,7 @@ const UNBROKEN = 24
 
 export const RING_FEATS: FeatDef[] = [
   { id: 'ring:fifty', game: 'ring', name: 'Past fifty', blurb: `Scored ${FIFTY} or more in one game.` },
-  { id: 'ring:unbroken', game: 'ring', name: 'Unbroken', blurb: `Took ${UNBROKEN} squares in a row without missing one.` },
+  { id: 'ring:unbroken', game: 'ring', name: 'Unbroken', blurb: `Took ${UNBROKEN} stars in a row without missing one.` },
 ]
 
 /** The feats each seat earned in a finished match. */

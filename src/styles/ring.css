@@ -1,4 +1,4 @@
-/* ── Ring Dash: one ink ring on paper, your dot round it; theirs on a small ring in the corner ── */
+/* ── Ring Dash: a funfair wheel that fills the screen (board3d), the scores and the tap pad over it; theirs on a small ring ── */
 .ring {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -9,7 +9,7 @@
   padding-bottom: 24px;
 }
 .ring > * { width: 100%; }
-.ring > :not(.ring-stage) { position: relative; z-index: 1; }
+.ring > :not(.ring-stage, .ring-board) { position: relative; z-index: 1; }
 /* the top bar (leave, reactions, voice, sound) stays above the stage */
 html:has(.ring-stage) .lobby > .topbar { position: relative; z-index: 2; }
 
@@ -54,9 +54,7 @@ html:has(.ring-stage) .lobby > .topbar { position: relative; z-index: 2; }
   position: fixed;
   inset: 0;
   z-index: 0;
-  --pad: max(110px, 20svh);
-  background: var(--ring-bg, var(--paper));
-  transition: background-color 1.2s ease;
+  --pad: max(96px, 16svh);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -67,34 +65,38 @@ html:has(.ring-stage) .lobby > .topbar { position: relative; z-index: 2; }
 .ring .ring-board {
   position: relative;
   justify-self: center;
-  width: min(100%, 460px, calc(100svh - 300px - max(110px, 20svh)));
+  width: min(100%, 520px, calc(100svh - 248px - max(96px, 16svh)));
   min-width: 220px;
   aspect-ratio: 1;
   margin-top: 8px;
   pointer-events: none;
 }
+.ring-fair { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: #8fd0ee; }
+.ring-fair > canvas { display: block; width: 100%; height: 100%; animation: fade .5s ease both; }
+.ring-board--flat > .ring-fair { background: var(--ring-bg, #cfe8f5); transition: background-color 1.2s ease; }
+/* the wheel is there, but a run was already under way: it takes over after it */
+.ring-board--flat > .ring-fair > canvas { visibility: hidden; }
+.ring-board > .ring-svg { position: relative; z-index: 0; }
+.ring-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ring-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
-.ring-line { fill: none; stroke: var(--ink); stroke-width: 7; }
-.ring-wall { stroke: var(--ink); stroke-width: 7; stroke-linecap: square; }
-.ring-wall--hit { stroke: var(--strike, #e8291c); }
-.ring-square { fill: #fff; stroke: var(--ink); stroke-width: 2.5; }
-.ring-dot { stroke: var(--ink); stroke-width: 3; }
+.ring-line { fill: none; stroke: #33195c; stroke-width: 7; }
+.ring-wall { stroke: #ef2f45; stroke-width: 8; stroke-linecap: round; }
+.ring-wall--hit { stroke: #1c1512; }
+.ring-star { fill: #ffc21f; stroke: #8a4b00; stroke-width: 2; stroke-linejoin: round; }
+.ring-dot { stroke: #fffaf0; stroke-width: 3; }
 .ring-dot--s0 { fill: var(--lash); }
 .ring-dot--s1 { fill: var(--seven); }
-.ring-trail { stroke: none; }
-.ring-dot--out { fill: var(--slot); stroke-dasharray: 3 3; }
-.ring-score { font: 400 64px/1 var(--display); fill: var(--ink); }
-.ring-chain { font: 500 12px/1 var(--mono); fill: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+.ring-score { font: 800 68px/1 var(--display); letter-spacing: -.04em; fill: var(--ink); }
+.ring-chain { font: 600 14px/1 var(--display); fill: var(--ink); }
 
 .ring-svg--mini .ring-line, .ring-svg--mini .ring-wall { stroke-width: 9; }
 .ring-svg--mini .ring-score { font-size: 72px; }
-.ring-svg--mini .ring-dot { r: 13; }
-.ring-svg--mini .ring-square { stroke-width: 4; }
+.ring-svg--mini .ring-star { stroke: none; }
 
 .ring-banner {
-  position: absolute;
-  top: 50%;
+  position: fixed;
+  top: 50svh;
   left: 50%;
   translate: -50% -50%;
   width: max-content;
@@ -140,4 +142,20 @@ html:has(.ring-stage) .lobby > .topbar { position: relative; z-index: 2; }
   text-align: center;
 }
 
-/* results */
+/* over the fair: solid cream, so it reads by day and by night */
+.play .ring .ring-to, .play .ring .ring-status:not(.ring-status--out) { background: #fffaf0eb; }
+.play:has(.ring-fair) .topbar__title { padding: 6px 14px 8px; border-radius: 99px; background: #fffaf0eb; color: #1c1512; text-shadow: none; }
+html:has(.ring-fair) .play .topbar .icon-btn { border: 0; border-radius: 99px; background: #fffaf0eb; color: #1c1512; }
+html:has(.ring-fair) .play .topbar .icon-btn--leave { color: #c22b1e; }
+.play .ring .ring-pad { background: linear-gradient(rgb(28 12 48 / 0), rgb(28 12 48 / .5)); border-radius: 0; }
+.play .ring .ring-pad__word { color: #fffaf0; opacity: .85; }
+/* a phone on its side: the scores on the left, the wheel on the right */
+@media (orientation: landscape) and (max-height: 500px) {
+  .ring { grid-template: "hud wheel" auto "say wheel" 1fr / minmax(0, 1fr) auto; gap: 8px 16px; width: 100%; padding-bottom: 0; }
+  .ring > .mt-hud { grid-area: hud; }
+  .ring > .ring-status { grid-area: say; }
+  .ring .ring-board { grid-area: wheel; width: calc(100svh - 84px); margin-top: 0; }
+  .ring-stage { --pad: 96px; }
+  .ring-pad { right: calc(100svh - 60px); }
+}
+@media (prefers-reduced-motion: reduce) { .ring-fair > canvas { animation: none; } }
