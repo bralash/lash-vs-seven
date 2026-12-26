@@ -33,7 +33,7 @@ export default function ChessLab() {
   const btn = { fontSize: 14, padding: '8px 12px' }
   return (
     <main className="page">
-      <div className="chm" style={{ paddingTop: 24 }}>
+      <div className="chm chm--room chm--lab" style={{ paddingTop: 24 }}>
         <p className="label">
           Board lab · turn {live.turn} · {legalSteps(live).length} moves · quiet {live.quiet}
           {live.result ? ` · ${live.result.how} ${live.result.winner}` : ''}

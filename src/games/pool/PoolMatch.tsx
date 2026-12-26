@@ -6,11 +6,9 @@ import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
-import { Confetti } from '../../match/Confetti'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
@@ -653,47 +651,45 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: PoolSt
   }
 
   return (
-    <main className="poolm poolm-results screen-in">
-      {iWon && <Confetti />}
-      <div className="poolm-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">
-          Match {st.match} · {seriesLabel(st.target).toLowerCase()}
-        </p>
-        <h1 className={`poolm-results__title${iWon ? ' poolm-results__title--win' : ''}`}>{iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}</h1>
-        <p className="poolm-results__line">
-          {s[0]} <span>—</span> {s[1]}
-        </p>
-        {history.length > 0 && (
-          <ol className="poolm-results__frames">
-            {history.map((h, i) => (
-              <li key={i}>
-                Frame {i + 1}: {h.why}
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} meta="Frames" />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} meta="Frames" />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Pool', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={oppGone}
-        onReady={() => {
-          sound('tap')
-          session.ready(me.id)
-        }}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · {seriesLabel(st.target).toLowerCase()}</>}
+      title={iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} meta="Frames" />
+            <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} meta="Frames" />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Pool', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={oppGone}
+          onReady={() => {
+            sound('tap')
+            session.ready(me.id)
+          }}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    >
+      {history.length > 0 && (
+        <ol className="end-lines">
+          {history.map((h, i) => (
+            <li key={i}>
+              Frame {i + 1}: {h.why}
+            </li>
+          ))}
+        </ol>
+      )}
+    </EndScene>
   )
 }

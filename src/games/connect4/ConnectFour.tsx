@@ -1,11 +1,14 @@
+import { useEffect } from 'react'
 import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
+import { preloadFrame } from './Board'
 import { c4Brain, c4Sense } from './bot'
 import { C4Match, initialC4State } from './C4Match'
 
 const game = gameBySlug('connect4')!
 
 export function ConnectFour() {
+  useEffect(preloadFrame, [])
   return (
     <Lobby
       game={game}

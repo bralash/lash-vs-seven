@@ -25,9 +25,9 @@ export default function C4Lab() {
 
   return (
     <main className="page">
-      <div className="c4m" style={{ paddingTop: 24 }}>
+      <div className="chm chm--room chm--day duo c4-shop chm--lab" style={{ paddingTop: 24 }}>
         <p className="label">Board lab · tap columns to drop, or replay a win</p>
-        <div className="c4-stage">
+        <div className="ch-stage">
           <C4Board live={live} mySeat={live.turn} myTurn={!live.result} onDrop={(c) => setLive((l) => play(l, l.turn, c) ?? l)} />
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>

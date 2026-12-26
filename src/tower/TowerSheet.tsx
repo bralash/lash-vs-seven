@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { Chip } from '../components/Chip'
-import { OpsFace } from '../components/OpsFace'
+import { PAPER } from '../components/crew/paper'
+import { PaperHead } from '../components/crew/paper/kit'
 import { Portal } from '../components/Portal'
 import { useSound } from '../lib/sound'
 import { gameBySlug } from '../games/registry'
 import { floorOf, gameAt, HEARTS, winsNeeded } from './floors'
 import { TowerCrown } from './TowerCrown'
 import type { Outcome } from './tower'
+import '../styles/homepage.css'
+import '../styles/lobby.css'
 import '../styles/tower.css'
 
 export type SheetState =
@@ -32,7 +35,7 @@ export function Hearts({ n, size = 18 }: { n: number; size?: number }) {
 }
 
 /**
- * Over a Tower floor's result: cleared (and its chips), a heart lost, or out of hearts and back
+ * Over a hill's result: cleared (and its chips), a heart lost, or out of hearts and back
  * to the checkpoint. The board stays visible above it.
  */
 export function TowerSheet({ floor, sheet, onAgain, onTower, onRetry }: { floor: number; sheet: SheetState; onAgain: () => void; onTower: () => void; onRetry: () => void }) {
@@ -45,7 +48,7 @@ export function TowerSheet({ floor, sheet, onAgain, onTower, onRetry }: { floor:
     play(sheet.out.won ? 'findBig' : 'error')
   }, [sheet, play])
 
-  let face: 'win' | 'lose' | 'hello' = 'hello'
+  let face: 'win' | 'lose' | 'idle' = 'idle'
   let title = ''
   let line = ''
   let body = null
@@ -56,7 +59,7 @@ export function TowerSheet({ floor, sheet, onAgain, onTower, onRetry }: { floor:
     const next = gameAt(f, sheet.wins)
     line = f.games ? `Win ${winsNeeded(f)} of ${f.games.length} against ${f.guardianName}. Next up: ${gameBySlug(next)?.name ?? next}.` : `First to ${winsNeeded(f)} against ${f.guardianName}. Next game!`
     actions = (
-      <button type="button" className="btn btn--primary btn--block" onClick={onAgain}>
+      <button type="button" className="soft-go" onClick={onAgain}>
         {f.games ? `On to ${gameBySlug(next)?.name ?? next}` : 'Next game'}
       </button>
     )
@@ -64,18 +67,18 @@ export function TowerSheet({ floor, sheet, onAgain, onTower, onRetry }: { floor:
     title = 'A draw'
     line = 'Nobody falls on a draw. Go again.'
     actions = (
-      <button type="button" className="btn btn--primary btn--block" onClick={onAgain}>
+      <button type="button" className="soft-go" onClick={onAgain}>
         Go again
       </button>
     )
   } else if (sheet.kind === 'saving') {
-    title = sheet.won ? `Floor ${floor} cleared!` : `${f.guardianName} holds the floor`
+    title = sheet.won ? `Hill ${floor} is yours!` : `${f.guardianName} holds the hill`
     line = 'Saving your climb…'
   } else if (sheet.kind === 'error') {
     title = 'Couldn’t save that'
     line = 'Check your connection and try again.'
     actions = (
-      <button type="button" className="btn btn--primary btn--block" onClick={onRetry}>
+      <button type="button" className="soft-go" onClick={onRetry}>
         Try again
       </button>
     )
@@ -83,14 +86,14 @@ export function TowerSheet({ floor, sheet, onAgain, onTower, onRetry }: { floor:
     const { out } = sheet
     if (out.won) {
       face = 'lose'
-      title = floor === 10 ? 'Tower champion!' : `Floor ${floor} cleared!`
+      title = floor === 10 ? 'Top of the hills!' : `Hill ${floor} is yours!`
       line =
         floor === 10
           ? out.crown
-            ? 'Ops is beaten. The Tower crown is yours: find it in the Locker.'
+            ? 'Ops is beaten. The Paper crown is yours: find it in the Locker.'
             : 'Ops is beaten again. Champion for another season.'
-          : (out.paid ? `${f.guardianName} steps aside.` : `${f.guardianName} steps aside. (Chips for this floor were paid earlier this season.)`) +
-            (out.refilled ? ` Checkpoint reached: your hearts are full again.` : '')
+          : (out.paid ? `${f.guardianName} steps aside.` : `${f.guardianName} steps aside. (Chips for this hill were paid earlier this season.)`) +
+            (out.refilled ? ` You reached a camp: your hearts are full again.` : '')
       body = floor === 10 ? (
         <p className="tw-sheet__chips">
           <TowerCrown size={46} />
@@ -107,17 +110,17 @@ export function TowerSheet({ floor, sheet, onAgain, onTower, onRetry }: { floor:
         </>
       )
       actions = (
-        <button type="button" className="btn btn--primary btn--block" onClick={onTower}>
-          {floor === 10 ? 'Back to the Tower' : `Climb to floor ${floor + 1}`}
+        <button type="button" className="soft-go" onClick={onTower}>
+          {floor === 10 ? 'Back to the hills' : `On to hill ${floor + 1}`}
         </button>
       )
     } else if (out.fell) {
       face = 'win'
       title = 'Out of hearts'
-      line = `Back down to floor ${out.fell}, hearts filled up. Climb again!`
+      line = `Back down to the camp on hill ${out.fell}, hearts filled up. Climb again!`
       actions = (
-        <button type="button" className="btn btn--primary btn--block" onClick={onTower}>
-          Back to the Tower
+        <button type="button" className="soft-go" onClick={onTower}>
+          Back to the hills
         </button>
       )
     } else {
@@ -127,11 +130,11 @@ export function TowerSheet({ floor, sheet, onAgain, onTower, onRetry }: { floor:
       body = <Hearts n={out.climb.hearts} size={26} />
       actions = (
         <>
-          <button type="button" className="btn btn--primary btn--block" onClick={onAgain}>
+          <button type="button" className="soft-go" onClick={onAgain}>
             Try again
           </button>
-          <button type="button" className="link-btn" onClick={onTower}>
-            Back to the Tower
+          <button type="button" className="lb-soft" onClick={onTower}>
+            Back to the hills
           </button>
         </>
       )
@@ -143,11 +146,11 @@ export function TowerSheet({ floor, sheet, onAgain, onTower, onRetry }: { floor:
     <Portal>
       <div className={`tw-sheet tw-sheet--${tone}`} role="dialog" aria-label={title}>
         <div className="tw-sheet__face" aria-hidden="true">
-          <OpsFace look={f.guardian} mood={face} size={64} />
+          <PaperHead who={PAPER[f.guardian]} mood={face} size={72} />
         </div>
         <div className="tw-sheet__main">
           <p className="tw-sheet__floor">
-            Ops’ Tower · Floor {floor}
+            Paper Hills · Hill {floor}
           </p>
           <h2 className="tw-sheet__title">{title}</h2>
           <p className="tw-sheet__line">{line}</p>

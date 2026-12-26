@@ -142,13 +142,15 @@ function Hull({ p, sunk, cls }: { p: Placed; sunk?: boolean; cls: string }) {
 
 /**
  * Tap-only placement: the fleet starts shuffled; tap a ship to pick it up, tap it again to turn it,
- * tap a square to move it there.
+ * tap a square to move it there. `id`: whose fleet and which game; a new one starts from a new shuffle.
  */
-export function FleetPlacer({ onLock, who }: { onLock: (layout: Layout) => void; who?: string }) {
-  const [layout, setLayout] = useState<Layout>(() => randomLayout())
+export function useFleetPlacer(id: string) {
+  const [dealt, setDealt] = useState(() => ({ id, layout: randomLayout() }))
+  if (dealt.id !== id) setDealt({ id, layout: randomLayout() })
+  const { layout } = dealt
+  const setLayout = (next: (l: Layout) => Layout) => setDealt((d) => ({ ...d, layout: next(d.layout) }))
   const [sel, setSel] = useState<string | null>(null)
   const [bad, setBad] = useState<number[]>([])
-  const [busy, setBusy] = useState(false)
   const { play } = useSound()
 
   const refuse = (cells: number[]) => {
@@ -191,38 +193,18 @@ export function FleetPlacer({ onLock, who }: { onLock: (layout: Layout) => void;
     } else refuse(cellsOf(p) ?? [cell])
   }
 
-  return (
-    <div className="bs-place">
-      <p className="bs-place__hint">
-        {sel ? 'Tap a square to move it · tap it again to turn it' : 'Tap a ship to pick it up'}
-      </p>
-      <WatersGrid ships={layout} selected={sel} bad={bad} onTap={onTap} label={`${who ?? 'Your'} fleet, being placed`} />
-      <div className="bs-place__actions">
-        <button
-          type="button"
-          className="btn"
-          onClick={() => {
-            setLayout(randomLayout())
-            setSel(null)
-            play('tap')
-          }}
-        >
-          Shuffle
-        </button>
-        <button
-          type="button"
-          className="btn btn--primary"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true)
-            onLock(layout)
-          }}
-        >
-          Ready <span className="keycap">↵</span>
-        </button>
-      </div>
-    </div>
-  )
+  return {
+    layout,
+    sel: sel ? layout.find((p) => p.id === sel)! : null,
+    bad,
+    tap: onTap,
+    drop: () => setSel(null),
+    shuffle: () => {
+      setLayout(() => randomLayout())
+      setSel(null)
+      play('tap')
+    },
+  }
 }
 
 /* ── Ships still afloat ─────────────────────────────────────────────── */

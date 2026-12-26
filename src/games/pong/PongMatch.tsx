@@ -9,12 +9,10 @@ import { load, save } from '../../lib/storage'
 import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, roomPath, type Room } from '../../lobby/rooms'
-import { Confetti } from '../../match/Confetti'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { pingMoments } from '../../match/moments'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
@@ -1059,38 +1057,35 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: PongSt
   }
 
   return (
-    <main className="pong pong-results screen-in">
-      {iWon && <Confetti />}
-      <div className="pong-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">
-          Match {st.match} · {seriesLabel(st.target).toLowerCase()}
-        </p>
-        <h1 className={`pong-results__title${iWon ? ' pong-results__title--win' : ''}`}>{iWon ? 'You win' : `${seats[winner]?.name ?? 'Ops'} wins`}</h1>
-        <p className="pong-results__line">
-          {g[0]} <span>—</span> {g[1]}
-        </p>
-        {history.length > 0 && <p className="pong-results__games">{history.map((h) => `${h[0]}–${h[1]}`).join(' · ')}</p>}
-      </div>
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={me.seat === 0} value={g[0]} meta="Games" />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={me.seat === 1} value={g[1]} meta="Games" />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Ping Pong', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={!session.bot && (room.status === 'abandoned' || !opp?.online)}
-        onReady={() => {
-          sound('tap')
-          session.ready(me.id)
-        }}
-        onLeave={exit.now}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · {seriesLabel(st.target).toLowerCase()}</>}
+      title={iWon ? 'You win' : `${seats[winner]?.name ?? 'Ops'} wins`}
+      line={history.length > 0 && history.map((h) => `${h[0]}–${h[1]}`).join(' · ')}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={me.seat === 0} value={g[0]} meta="Games" />
+            <ScoreCard p={seats[1]} you={me.seat === 1} value={g[1]} meta="Games" />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Ping Pong', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={!session.bot && (room.status === 'abandoned' || !opp?.online)}
+          onReady={() => {
+            sound('tap')
+            session.ready(me.id)
+          }}
+          onLeave={exit.now}
+        />
+      }
+    />
   )
 }

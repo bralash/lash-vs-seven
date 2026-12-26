@@ -1,6 +1,6 @@
 import type { Lines } from '../../match/opsLines'
 import type { OpsMood } from '../OpsFace'
-import { BLUSH, DROP, HEARTS, Head, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
+import { BLUSH, DROP, HEARTS, Head, InsideHead, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
 
 /*
  * Hulkops (he): a huge green brute with a black mop of hair, a heavy brow and a square jaw. His fists
@@ -65,17 +65,6 @@ export function FistArt({ size }: { size: number }) {
   )
 }
 
-/** A chunk of rubble with a bit of rebar sticking out, for his throw (a 40×40 box). */
-export function RubbleArt() {
-  return (
-    <>
-      <path d="M6 22l5-12 12-4 11 6 1 12-8 9-15 1z" fill="#a39a8c" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M11 10l6 8-6 6M23 6l-2 12 12 6M17 18l4 15" stroke="#6d665c" strokeWidth="1.6" fill="none" strokeLinejoin="round" />
-      <path d="M30 9l6-6" stroke="#8a4b2a" strokeWidth="2.5" strokeLinecap="round" />
-    </>
-  )
-}
-
 const FACES: Faces<Own> = {
   idle: { brow: 'angry', eyes: 'glare', mouth: 'grit' },
   think: { brow: 'think', eyes: 'side', mouth: 'flat' },
@@ -131,7 +120,7 @@ export function Hulkops({ mood }: { mood: OpsMood }) {
   return (
     <Head fill={banner ? PALE : SKIN}>
       <clipPath id="opsf-brute-clip">
-        <rect x="9" y="10" width="76" height="84" />
+        <InsideHead />
       </clipPath>
       <g clipPath="url(#opsf-brute-clip)">
         {f.wash && <rect x="9" y="10" width="76" height="84" fill={f.wash} opacity={f.wash === '#000' ? 0.3 : 0.22} />}

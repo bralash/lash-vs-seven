@@ -20,14 +20,12 @@ import {
   solve,
   totalScore,
 } from './engine'
-import { Confetti } from '../../match/Confetti'
 import { shareLink, shareMessage } from '../../match/share'
 import { ResultActions } from '../../match/ResultActions'
-import { VsBlock } from '../../components/VsBlock'
-import { RivalryLine } from '../../match/RivalryLine'
 import { useRivalryMulti } from '../../match/useRivalry'
 import type { CardInput, SeatN } from '../../match/shareCard'
 import { Countdown } from '../../match/Countdown'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ScoreCard } from '../../match/ScoreCard'
 import type { Seated } from '../../match/types'
@@ -388,33 +386,33 @@ function Results({ room, me, st, mine, grid, exit }: { room: Room; me: Me; st: W
   const message = many
     ? multiMessage(seated.map((p) => p.name), winner === -1 ? null : name(winner))
     : shareMessage('Word Hunt', GAME, [name(0), name(1)], winner as 0 | 1 | -1, scoreLine)
-  const winSide = winner !== -1 && seated[winner].seat < 2 ? (seated[winner].seat as 0 | 1) : null
 
   return (
-    <main className={`wh wh-results screen-in${done ? '' : ' wh-results--counting'}`} onClick={playback.skip}>
-      {iWon && done && <Confetti />}
-      <div className="wh-results__head">
-        {winSide !== null && (
-          <div className="wh-results__mascot" key={`mascot-${done}`}>
-            <VsBlock mood="win" side={winSide} eyes size={64} />
-          </div>
-        )}
-        <p className="label">
-          Round {st.round} · final{many ? ` · ${seated.length} players` : ''}
-        </p>
-        <h1 key={String(done)} className={`wh-results__title${!done ? ' wh-results__title--wait' : iWon ? ' wh-results__title--win' : ''}`}>
-          {done ? headline : 'Counting up'}
-        </h1>
-        <p className="wh-results__line">
-          {scores.map((x, i) => (
-            <span key={i} className="wh-results__n">
-              {i > 0 && <span>—</span>}
-              {(done ? x : shownScore(i)).toLocaleString()}
-            </span>
-          ))}
-        </p>
-      </div>
-
+    <EndScene
+      game={GAME}
+      winner={winner === -1 ? -1 : seated[winner].seat}
+      places={[...finished].sort((a, b) => scores[b] - scores[a]).map((i) => seated[i].seat)}
+      waiting={!done}
+      party={iWon && done}
+      tight
+      onClick={playback.skip}
+      note={<>Round {st.round} · final{many ? ` · ${seated.length} players` : ''}</>}
+      title={done ? headline : 'Counting up'}
+      cast={seated.map((p, i) => <ScoreCard key={p.id} p={p} you={p.id === me.id} value={(done ? scores[i] : shownScore(i)).toLocaleString()} meta={left(i) ? 'left' : wordsLabel(lists[i].length)} />)}
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={message}
+          oppName={others.map((p) => p.name).join(' & ') || undefined}
+          imReady={imReady}
+          oppReady={othersReady}
+          oppGone={oppGone}
+          onReady={readyUp}
+          onLeave={exit.now}
+        />
+      }
+    >
       <div className="wh-cols">
         {seated.map((p, i) => {
           const other = foundByOthers(i)
@@ -464,19 +462,7 @@ function Results({ room, me, st, mine, grid, exit }: { room: Room; me: Me; st: W
           </ul>
         </section>
       )}
-
-      {done && <RivalryLine r={rivalry} />}
-      <ResultActions
-        card={card}
-        message={message}
-        oppName={others.map((p) => p.name).join(' & ') || undefined}
-        imReady={imReady}
-        oppReady={othersReady}
-        oppGone={oppGone}
-        onReady={readyUp}
-        onLeave={exit.now}
-      />
-    </main>
+    </EndScene>
   )
 }
 

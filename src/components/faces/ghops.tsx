@@ -1,6 +1,6 @@
 import type { Lines } from '../../match/opsLines'
 import type { OpsMood } from '../OpsFace'
-import { BLUSH, DROP, HEARTS, Head, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
+import { BLUSH, DROP, HEARTS, Head, InsideHead, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
 
 /*
  * Ghops (he): a soldier in a black balaclava with a white skull printed over it; only his eyes show,
@@ -16,19 +16,6 @@ const PAINT = '#3a302b'
 const IRIS = '#8fb8d8'
 
 type Own = { /** shades on */ shades?: boolean; /** the skull print cracked */ cracked?: boolean; /** the comms light blinks */ comms?: boolean }
-
-/** A flashbang: a grey canister with its lever and pin (a 40×40 box), for his throw. */
-export function FlashArt() {
-  return (
-    <>
-      <rect x="12" y="12" width="16" height="22" fill="#8b9097" stroke={INK} strokeWidth="2.5" />
-      <path d="M12 18h16M12 28h16" stroke={INK} strokeWidth="1.5" />
-      <rect x="15" y="7" width="10" height="6" fill="#5c6168" stroke={INK} strokeWidth="2" />
-      <path d="M25 9q8 1 6 12" stroke={INK} strokeWidth="2.5" fill="none" />
-      <circle cx="11" cy="7" r="3.5" fill="none" stroke="#c9971c" strokeWidth="2" />
-    </>
-  )
-}
 
 /** The reticle that locks onto the board for his Airstrike (match/Ultimates.tsx). */
 export function ReticleArt({ size }: { size: number }) {
@@ -96,7 +83,7 @@ export function Ghops({ mood }: { mood: OpsMood }) {
   return (
     <Head fill={MASK}>
       <clipPath id="opsf-ghost-clip">
-        <rect x="9" y="10" width="76" height="84" />
+        <InsideHead />
       </clipPath>
       <g clipPath="url(#opsf-ghost-clip)">
         {/* the skull print: the dome of the forehead, the nose, the rows of teeth */}

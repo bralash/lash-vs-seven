@@ -26,6 +26,8 @@ export interface GameMeta {
   replacedBy?: string
   /** the day it went live (YYYY-MM-DD): its homepage card says New for its first 30 days */
   added?: string
+  /** played on a 3D board or in a 3D place: its homepage card carries the 3D cube */
+  threeD?: boolean
   /** kept off the homepage for now (its page still works by its link) */
   hidden?: boolean
   /** has a computer opponent (Ops) in the lobby — shown on the homepage card */
@@ -182,6 +184,7 @@ export const GAMES: GameMeta[] = [
   {
     watch: true,
     slug: 'battleship',
+    threeD: true,
     fullscreen: true,
     tiles: 'FLEET',
     name: 'Battleship',
@@ -220,6 +223,7 @@ export const GAMES: GameMeta[] = [
   },
   {
     slug: 'connect4',
+    threeD: true,
     fullscreen: true,
     watch: true,
     tiles: 'FOUR',
@@ -232,7 +236,7 @@ export const GAMES: GameMeta[] = [
     ops: true,
     tagline: 'Four in a row · single game or best of 3 / 5',
     rules: [
-      { title: 'Drop a disc', body: 'On your turn, tap any column — your disc falls to the lowest empty space. Orange is player 1, blue is player 2.' },
+      { title: 'Drop a disc', body: 'On your turn, tap any column, or hold and slide to line your disc up, then let go — it falls to the lowest empty space. Orange is player 1, blue is player 2.' },
       { title: 'Four in a row', body: 'Line up four of your discs across, down or diagonally to take the game. A full board with no four is a draw.' },
       { title: 'Series', body: 'The host picks a single game, best of 3 or best of 5. Whoever opens swaps every game.' },
       { title: 'Tip', body: 'The middle column is part of the most lines — and watch for threats your opponent is building on two sides.' },
@@ -241,6 +245,7 @@ export const GAMES: GameMeta[] = [
   {
     watch: true,
     slug: 'chess',
+    threeD: true,
     added: '2026-12-25',
     fullscreen: true,
     tiles: 'MATE',
@@ -266,6 +271,7 @@ export const GAMES: GameMeta[] = [
   {
     watch: true,
     slug: 'checkers',
+    threeD: true,
     fullscreen: true,
     tiles: 'KING',
     name: 'Checkers',
@@ -305,6 +311,7 @@ export const GAMES: GameMeta[] = [
   {
     watch: true,
     slug: 'oware',
+    threeD: true,
     fullscreen: true,
     tiles: 'SEEDS',
     name: 'Oware',
@@ -624,6 +631,33 @@ export const GAMES: GameMeta[] = [
       { title: 'Turns', body: 'Both balls are on the course and you take turns, one shot each. The balls pass through each other. Once one of you is in the hole, the other plays on alone until they’re in too. Whoever took fewer shots tees off first on the next hole.' },
       { title: 'The course', body: 'Walls and yellow bumpers bounce the ball (bumpers give it a kick). Sand slows it right down. Water costs a shot and puts the ball back where you hit it from. Some holes have a moving bar: time your shot.' },
       { title: 'Scoring', body: 'Each hole shows its par. Six shots at most on a hole: still out after six and the ball is picked up and scores 7. Five holes, getting harder as you go; fewest shots in total wins. Level after five? One playoff hole, fewest shots takes it, and if that’s level too it’s a draw.' },
+    ],
+  },
+  {
+    slug: 'throwback',
+    hidden: true,
+    fullscreen: true,
+    quiet: true,
+    tiles: 'THROW',
+    name: 'Throwback',
+    blurb: 'A top-down arena and one boomerang each. Throw it and it bounces off the walls and comes back to you; while it’s away you’ve nothing. One hit and you’re out. Step on (or hit) a yellow plate and the doors swap, and a door shutting on you crushes you.',
+    category: 'sport',
+    length: '~2 min',
+    modes: 'online + Ops',
+    players: [2, 4],
+    watch: true,
+    status: 'live',
+    ops: true,
+    tagline: 'Throw · catch it coming back · one hit and you’re out',
+    rules: [
+      { title: 'Move and throw', body: 'Your controls sit under the arena, so your thumbs never cover it. Left thumb: drag anywhere on the left side to move. Right thumb: tap to throw straight at the nearest player (round a wall if they’re hiding), or drag to aim it yourself and let go; the dotted line shows where it goes. The middle button dashes. On a computer: WASD or the arrows to move, click (or space) to throw, shift to dash.' },
+      { title: 'It comes back', body: 'Your boomerang flies out, bounces off walls and turns back to you: walk into it to catch it. If it hits the other boomerang, or flies too long, it drops on the floor and you have to go and pick it up. Until then you’ve nothing to throw.' },
+      { title: 'One hit', body: 'Their boomerang touches you and you’re out; yours touches them and the round is yours. It can get them on the way out or on the way back.' },
+      { title: 'Twelve arenas', body: 'Each round is a different arena, twelve in all, from the open Yard and Pillars to the Maze, the Ring and the Shutters.' },
+      { title: 'Bushes and bumpers', body: 'Walk into a bush and the other player can’t see you unless they come close; throwing from one gives you away for a moment, and a bush rustles when someone moves in it. Round white posts are bumpers: a boomerang that hits one is flung on faster and flies further.' },
+      { title: 'Plates and doors', body: 'Some arenas have yellow plates and doors. Step on a plate or throw over one and every door swaps: open ones shut, shut ones open. Be standing in a doorway as it shuts and you’re crushed, even if it was your own throw.' },
+      { title: 'Winning', body: 'First to 3, 5 or 7 rounds. Both out at once, or nobody out after 45 seconds, and nobody scores.' },
+      { title: 'Online, 2 to 4', body: 'Play Ops one on one, or up to four friends online. Anyone’s boomerang but your own knocks you out, and the last one standing takes the round. With three or four you start in the corners and move round one corner each round. Someone leaves and the rest play on.' },
     ],
   },
 ]

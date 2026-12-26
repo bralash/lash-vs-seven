@@ -1,0 +1,70 @@
+/* ── Rivals (/rivals), on .home's look ── */
+.rv { display: grid; gap: 10px; width: min(760px, 100%); margin: 0 auto; padding-bottom: 48px; }
+
+/* the latest one: everybody in it, side by side, the score between them */
+.rv-top { display: grid; justify-items: center; padding: 20px 16px 22px; border-radius: 36px; background: #ffd9d3; text-align: center; }
+.rv-stand { display: flex; align-items: flex-end; justify-content: center; gap: clamp(4px, 2vw, 24px); width: 100%; }
+.rv-who { flex: 0 1 190px; min-width: 0; display: grid; justify-items: center; }
+.rv-stand--many .rv-who { flex-basis: 150px; }
+.rv-who svg { width: 100%; }
+.rv-who b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(16px, 4.5vw, 21px); font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
+.rv-who span { font-size: clamp(26px, 8vw, 40px); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.rv-top__score { flex: none; align-self: center; font-size: clamp(40px, 13vw, 84px); font-weight: 800; line-height: 1; letter-spacing: -.05em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.home .rv-top h2 { margin: 12px 0 0; font-size: clamp(24px, 7vw, 34px); line-height: 1.05; text-wrap: balance; }
+.rv-top p { margin: 4px 0 0; font-size: 15px; color: #6b4a44; }
+.rv-top .soft-go { margin-top: 14px; max-width: 100%; }
+
+/* everyone else */
+.rv-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rv-row { border: 1px solid var(--hair); border-radius: 28px; background: #fff; }
+.rv-row__line { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; }
+.rv-row__open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rv-faces { flex: none; display: flex; align-items: flex-end; justify-content: center; width: 60px; height: 60px; border-radius: 19px; overflow: hidden; transition: rotate .4s var(--spring), scale .4s var(--spring); }
+.rv-faces svg { flex: none; }
+.rv-faces svg + svg { margin-left: -14px; }
+.rv-row__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.rv-row__text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px; font-weight: 700; line-height: 1.15; letter-spacing: -.025em; }
+.rv-row__text small { font-size: 14px; line-height: 1.25; color: var(--mute); }
+.rv-row__score { flex: none; font-size: 26px; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rv-row .soft-go { min-height: 44px; padding: 0 17px; font-size: 16px; }
+@media (hover: hover) {
+  .rv-row:has(.rv-row__open:hover) { border-color: #d9caa9; }
+  .rv-row__open:hover .rv-faces { rotate: -5deg; scale: 1.05; }
+  .rv-game:hover:not(:disabled) { background: #ffeec2; }
+}
+
+/* the record in each game: tap one to play it */
+.rv-more { display: grid; gap: 8px; animation: rv-open .3s ease-out; }
+.rv-row .rv-more { padding: 2px 10px 12px; }
+@keyframes rv-open { from { opacity: 0; transform: translateY(-6px); } }
+.rv-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rv-game { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 6px 14px 6px 6px; border: 0; border-radius: 20px; background: #f8efd9; color: inherit; font: 600 16px var(--display); letter-spacing: -.015em; text-align: left; cursor: pointer; transition: background .15s, transform .35s var(--spring); }
+.rv-game:active:not(:disabled) { transform: scale(.97); }
+.rv-game:disabled { cursor: default; }
+.rv-game .home-icon { width: 42px; height: 42px; padding: 3px; border-radius: 14px; }
+.rv-game > span:nth-child(2) { flex: 1; min-width: 0; line-height: 1.2; }
+.rv-game small { display: block; font-size: 13px; font-weight: 500; color: #6b5f55; }
+.rv-game b { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rv-feats { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rv-feats li { padding: 7px 13px; border-radius: 99px; background: #ffe39a; font-size: 14px; }
+.rv-feats b { font-weight: 700; }
+
+.rv-none { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; min-height: 230px; padding: 24px 8px 0 24px; border-radius: 36px; background: #ffd9d3; overflow: hidden; }
+.rv-none > div { align-self: center; flex: 1; padding-bottom: 24px; }
+.home .rv-none h2 { margin: 0; font-size: clamp(25px, 7vw, 38px); line-height: 1; }
+.rv-none p { margin: 8px 0 16px; font-size: 16px; line-height: 1.35; }
+.rv-none .soft-go { text-decoration: none; }
+.rv-none > span { flex: none; width: clamp(136px, 38vw, 220px); margin-bottom: -20px; }
+
+/* small phones: the score goes under the name's line, so the button keeps its room */
+@media (width <= 480px) {
+  .rv-row__line { gap: 8px; padding-right: 10px; }
+  .rv-row__open { gap: 10px; }
+  .rv-faces { width: 52px; height: 52px; border-radius: 17px; }
+  .rv-row__score { font-size: 21px; }
+  .rv-row .soft-go { padding: 0 14px; font-size: 15px; }
+  .rv-row__text b { font-size: 17px; }
+  .rv-row__text small { font-size: 13px; }
+}
+@media (width <= 350px) { .rv-faces { width: 44px; height: 44px; border-radius: 15px; } .rv-row .soft-go { padding: 0 12px; } }
+@media (prefers-reduced-motion: reduce) { .rv-more { animation: none; } }

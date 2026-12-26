@@ -4,11 +4,9 @@ import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
-import { Confetti } from '../../match/Confetti'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession, useVsOps } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
@@ -330,38 +328,37 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Memory
   }
 
   return (
-    <main className="memm memm-results screen-in">
-      {iWon && <Confetti />}
-      <div className="memm-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">Match {st.match} · Memory</p>
-        <h1 className={`memm-results__title${iWon ? ' memm-results__title--win' : ''}`}>
-          {winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${names[winner]} wins`}
-        </h1>
-        <p className="hint">
-          {live.result?.forfeit ? 'by forfeit' : `${live.scores[0]} – ${live.scores[1]} pairs · ${flips} cards turned`}
-        </p>
-      </div>
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={live.scores[0]} meta="pairs" />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={live.scores[1]} meta="pairs" />
-      </div>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · Memory</>}
+      title={winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${names[winner]} wins`}
+      line={live.result?.forfeit ? 'By forfeit' : `${flips} cards turned`}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={live.scores[0]} meta="pairs" />
+            <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={live.scores[1]} meta="pairs" />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Memory', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={oppGone}
+          onReady={() => (sound('tap'), session.ready(me.id))}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    >
       <Recap live={live} />
       {check && 'error' in check && <p className="mem-warn">Something doesn’t add up: {check.error} doesn’t match what was locked in.</p>}
       {check && 'layout' in check && <p className="hint mem-check">✓ The shuffle and every card shown check out</p>}
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Memory', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={oppGone}
-        onReady={() => (sound('tap'), session.ready(me.id))}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    </EndScene>
   )
 }

@@ -126,12 +126,6 @@ html:has(.so-stage) .lobby > .topbar { position: relative; z-index: 2; }
 }
 
 /* ── results ── */
-.so-results__head { display: grid; justify-items: center; gap: 6px; text-align: center; }
-.so-results__title { margin: 0; font: 400 clamp(34px, 9vw, 52px)/1 var(--display); text-transform: uppercase; }
-.so-results__title--win { text-shadow: 3px 3px 0 var(--hit); }
-.so-results__line { margin: 0; font: 400 28px var(--display); }
-.so-results__line span { opacity: .4; }
-.so-results__note { margin: 0; font: 500 13px var(--mono); }
 .so-strip { display: grid; gap: 8px; padding: 12px 14px; background: var(--board); box-shadow: var(--shadow-sm); }
 .so-strip__row { display: grid; grid-template-columns: minmax(0, 7em) 1fr; align-items: center; gap: 10px; }
 .so-strip__name { overflow: hidden; color: var(--paper); font: 500 13px var(--mono); text-overflow: ellipsis; white-space: nowrap; }

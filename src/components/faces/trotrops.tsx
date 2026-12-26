@@ -1,6 +1,6 @@
 import type { Lines } from '../../match/opsLines'
 import type { OpsMood } from '../OpsFace'
-import { BLUSH, DROP, HEARTS, Head, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
+import { BLUSH, DROP, HEARTS, Head, InsideHead, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
 
 /*
  * Trotrops (he), a trotro mate: the one hanging out of the sliding door of the minibus, calling the
@@ -17,23 +17,6 @@ const NOTE = '#5fae6b'
 const TOWEL = '#f2c94c'
 
 type Own = { /** calling the stops: shout lines from his mouth */ calling?: boolean; /** the tro's broken down: smoke and soot */ broken?: boolean; /** a fan of notes: fares counted */ counting?: boolean }
-
-/** Small-small coins, three of them (a 40×40 box), for his throw. */
-export function CoinsArt() {
-  const coin = (x: number, y: number, r: number) => (
-    <g>
-      <circle cx={x} cy={y} r={r} fill="#d9a62a" stroke={INK} strokeWidth="2" />
-      <circle cx={x} cy={y} r={r - 3} fill="none" stroke="#f6dc7a" strokeWidth="1.5" />
-    </g>
-  )
-  return (
-    <>
-      {coin(14, 24, 8)}
-      {coin(27, 15, 7)}
-      {coin(27, 29, 6)}
-    </>
-  )
-}
 
 /** A trotro from the side, its sliding door open with the mate leaning out, for his Kwaaa! (match/Ultimates.tsx). */
 export function TrotroArt({ width }: { width: number }) {
@@ -127,7 +110,7 @@ export function Trotrops({ mood }: { mood: OpsMood }) {
   return (
     <Head fill={SKIN}>
       <clipPath id="opsf-trotro-clip">
-        <rect x="9" y="10" width="76" height="84" />
+        <InsideHead />
       </clipPath>
       <g clipPath="url(#opsf-trotro-clip)">
         {/* the towel over his head against the sun, its fringe over the brow */}

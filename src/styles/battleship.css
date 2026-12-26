@@ -1,52 +1,3 @@
-.bsm {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 12px;
-  width: min(640px, 100%);
-  margin: 0 auto;
-  padding-bottom: 32px;
-}
-.bsm > * { width: 100%; }
-
-/* ── HUD centre ────────────────────────────────────────── */
-.bs-game {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  min-width: 84px;
-  padding: 6px 10px;
-  background: var(--board);
-  color: var(--paper);
-  box-shadow: var(--shadow-sm);
-}
-.bs-game .label { color: var(--paper-2); font-size: 10px; }
-.bs-game strong { font-family: var(--display); font-weight: 400; font-size: 26px; line-height: 1.1; }
-
-/* ── Status line: whose shot, and what the last one did ── */
-.bs-status {
-  min-height: 52px;
-  display: grid;
-  place-items: center;
-  padding: 8px 14px;
-  border: var(--edge) solid var(--ink);
-  background: var(--slot);
-  font-family: var(--display);
-  font-size: clamp(17px, 4.4vw, 26px);
-  text-transform: uppercase;
-  text-align: center;
-}
-.bs-status--you { background: var(--hit); }
-.bs-status--hit { background: var(--strike); color: var(--paper); animation: stamp-in .3s var(--ease-snap) both; }
-.bs-status--sunk { background: var(--ink); color: var(--hit); animation: stamp-in .4s var(--ease-snap) both; }
-.bs-status--miss { animation: stamp-in .25s var(--ease-out) both; }
-.bs-status--result { background: var(--hit); animation: stamp-in .4s var(--ease-snap) both; }
-
-/* ── Pass & play cover ─────────────────────────────────── */
-.bs-cover { display: grid; justify-items: center; gap: 12px; padding: 28px 8px; text-align: center; }
-.bs-cover__title { font-size: clamp(30px, 8vw, 52px); }
-.bs-cover p { max-width: 36ch; color: var(--ink-soft); }
-
 /* ── The sea ───────────────────────────────────────────── */
 .bs-grid {
   display: block;
@@ -58,7 +9,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 .bs-grid__bg { fill: var(--board); }
-.bs-grid__label text { font: 500 .34px var(--mono); fill: var(--paper-2); }
+.bs-grid__label text { font: 700 .34px var(--display); letter-spacing: 0; fill: var(--paper-2); }
 .bs-sea { fill: #1d2a45; transition: fill .12s; }
 .bs-grid--tap { cursor: pointer; }
 .bs-grid--armed { cursor: crosshair; outline: 3px solid var(--hit); outline-offset: 3px; }
@@ -115,27 +66,10 @@
 .bs-fleet__ship img { display: block; height: auto; }
 .bs-fleet__ship--sunk img { opacity: .55; }
 
-/* ── Placing ───────────────────────────────────────────── */
-.bs-place { display: grid; gap: 12px; }
-.bs-place__hint { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-align: center; text-transform: uppercase; color: var(--ink-soft); }
-.bs-place__actions { display: flex; justify-content: center; gap: 12px; }
-
 .bs-reveal { display: grid; justify-items: center; gap: 12px; text-align: center; }
 .bs-warn { padding: 8px 12px; border: 2px solid var(--strike); background: #ffe3dd; font-weight: 500; }
 
 /* ── Results ───────────────────────────────────────────── */
-.bsm-results { gap: 20px; padding-top: clamp(8px, 4vh, 40px); }
-.bsm-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.bsm-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
-.bsm-results__title--win {
-  justify-self: center;
-  width: auto;
-  padding: 0 .15em;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-  transform: rotate(-2deg);
-}
 .bs-stats { border-collapse: collapse; border: var(--edge) solid var(--ink); background: var(--slot); box-shadow: var(--shadow-sm); }
 .bs-stats th, .bs-stats td { padding: 10px 12px; border-bottom: 2px solid var(--paper-2); text-align: center; }
 .bs-stats thead th { font-family: var(--display); font-weight: 400; font-size: 18px; text-transform: uppercase; }
@@ -147,11 +81,10 @@
 
 /* ── Wide screens: both seas side by side ──────────────── */
 @media (width >= 900px) {
-  .bsm--play { width: min(1100px, 100%); }
   .bs-boards { grid-template-columns: 1fr 1fr; align-items: start; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bs-hit--last, .bs-miss--last, .bs-aim, .bs-tab--call, .bs-status--hit, .bs-status--sunk, .bs-status--miss, .bs-status--result { animation: none !important; }
+  .bs-hit--last, .bs-miss--last, .bs-aim, .bs-tab--call { animation: none !important; }
   .bs-ship { transition: none; }
 }

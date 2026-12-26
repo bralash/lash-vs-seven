@@ -86,16 +86,7 @@
 @media (width <= 480px) { .topbar__fullscreen, .topbar:has(.voice__btn) .topbar__title, .topbar:has(.topbar__unwatch) .topbar__title { display: none; } }
 
 /* ── Logo ────────────────────────────────────────────────── */
-.logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
 .logo__mark { width: 40px; height: 40px; flex: none; }
-.logo__word {
-  font-family: var(--display);
-  font-size: 17px;
-  line-height: .9;
-  text-transform: uppercase;
-}
-.logo__word span { display: block; }
-.logo__word .vs { color: var(--lash); -webkit-text-stroke: 0; }
 
 /* ── Text field (big yellow "YOUR NAME" card) ────────────── */
 .field-card {
@@ -506,8 +497,6 @@
 }
 .feedback__text:focus { outline: 3px solid var(--seven); outline-offset: 3px; }
 .btn--off { opacity: .45; pointer-events: none; box-shadow: none; }
-.home-feedback { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 18px; margin: 48px 0 8px; text-align: center; }
-.home-feedback p { font-family: var(--display); font-size: clamp(20px, 3vw, 28px); text-transform: uppercase; }
 .mt-result-actions__feedback { grid-column: 1 / -1; justify-self: center; }
 
 /* ── Chips: a short stack for a balance, and a match's payout under its result ── */

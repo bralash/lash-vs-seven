@@ -129,7 +129,3 @@ html:has(.dash-stage) .topbar__title { color: var(--dash-ink, var(--ink-soft)); 
 }
 
 /* results */
-.dash-results { gap: 16px; padding-top: 8px; }
-.dash-results__head { display: grid; justify-items: center; gap: 6px; text-align: center; }
-.dash-results__title { margin: 0; font: 400 clamp(32px, 9vw, 48px)/1 var(--display); text-transform: uppercase; }
-.dash-results__title--win { color: var(--lash); }

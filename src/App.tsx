@@ -2,13 +2,14 @@ import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Link, Navigate, RouterProvider, type RouteObject } from 'react-router-dom'
 import './styles/all'
 import { game } from './lib/lazyGame'
+import { Note } from './lobby/parts'
 import { SoundProvider } from './lib/sound'
 import { Home } from './pages/Home'
-import { Locker } from './pages/Locker'
-import { RivalsPage, StakesPage } from './pages/Corner'
+import { Locker, Shop } from './pages/Dresser'
+import { StakesPage } from './pages/Stakes'
+import { RivalsPage } from './pages/Rivals'
 import { MissionsPage } from './pages/Missions'
-import { TowerPage } from './pages/Tower'
-import { Shop } from './pages/Shop'
+import { HillsPage } from './pages/Hills'
 
 // Dev-only sandbox; the DEV guard lets the bundler drop it from production builds.
 // the admin page loads on its own, so players never download it
@@ -16,15 +17,23 @@ const AdminPage = lazy(() => import('./pages/Admin').then((m) => ({ default: m.A
 const BoardLab = import.meta.env.DEV ? lazy(() => import('./dev/BoardLab')) : null
 const TttLab = import.meta.env.DEV ? lazy(() => import('./dev/TttLab')) : null
 const ShareLab = import.meta.env.DEV ? lazy(() => import('./dev/ShareLab')) : null
+const LogoLab = import.meta.env.DEV ? lazy(() => import('./dev/LogoLab')) : null
 const C4Lab = import.meta.env.DEV ? lazy(() => import('./dev/C4Lab')) : null
 const DotsLab = import.meta.env.DEV ? lazy(() => import('./dev/DotsLab')) : null
 const OthelloLab = import.meta.env.DEV ? lazy(() => import('./dev/OthelloLab')) : null
 const CheckersLab = import.meta.env.DEV ? lazy(() => import('./dev/CheckersLab')) : null
+const SeaLab = import.meta.env.DEV ? lazy(() => import('./dev/SeaLab')) : null
 const ChessLab = import.meta.env.DEV ? lazy(() => import('./dev/ChessLab')) : null
 const VsLab = import.meta.env.DEV ? lazy(() => import('./dev/VsLab')) : null
+const PaperWardrobe = import.meta.env.DEV ? lazy(() => import('./dev/crew/Wardrobe')) : null
+const CrewLab = import.meta.env.DEV ? lazy(() => import('./dev/crew/CrewLab')) : null
+const CardsLab = import.meta.env.DEV ? lazy(() => import('./dev/cards/CardsLab')) : null
+const EndLab = import.meta.env.DEV ? lazy(() => import('./dev/EndLab')) : null
 const OpsLab = import.meta.env.DEV ? lazy(() => import('./dev/OpsLab')) : null
 const WardrobeLab = import.meta.env.DEV ? lazy(() => import('./dev/WardrobeLab')) : null
-const TowerMapLab = import.meta.env.DEV ? lazy(() => import('./dev/TowerMapLab')) : null
+const HillsLab = import.meta.env.DEV ? lazy(() => import('./dev/HillsLab')) : null
+const WiresLab = import.meta.env.DEV ? lazy(() => import('./dev/WiresLab')) : null
+const Golf3DLab = import.meta.env.DEV ? lazy(() => import('./dev/Golf3DLab')) : null
 const SharePic = import.meta.env.DEV ? lazy(() => import('./dev/SharePic')) : null
 
 // A data router (rather than <BrowserRouter>) so games can block navigation mid-match with useBlocker.
@@ -36,7 +45,11 @@ const routes: RouteObject[] = [
   { path: '/rivals', element: <RivalsPage /> },
   { path: '/stakes', element: <StakesPage /> },
   { path: '/missions', element: <MissionsPage /> },
-  { path: '/tower', element: <TowerPage /> },
+  // its pictures are heavy, so it loads like a game does
+  { path: '/cards', ...game(() => import('./pages/Cards'), 'CardsPage') },
+  { path: '/hills', element: <HillsPage /> },
+  // its old name
+  { path: '/tower', element: <Navigate to="/hills" replace /> },
   { path: '/shop', element: <Shop /> },
   { path: '/admin', element: <Suspense><AdminPage /></Suspense> },
   { path: '/wordhunt', ...game(() => import('./games/wordhunt/WordHunt'), 'WordHunt') },
@@ -54,6 +67,7 @@ const routes: RouteObject[] = [
   { path: '/dash', ...game(() => import('./games/dash/Dash'), 'Dash') },
   { path: '/football', ...game(() => import('./games/football/Football'), 'Football') },
   { path: '/golf', ...game(() => import('./games/golf/Golf'), 'Golf') },
+  { path: '/throwback', ...game(() => import('./games/throwback/Throwback'), 'Throwback') },
   { path: '/dots', ...game(() => import('./games/dots/DotsAndBoxes'), 'DotsAndBoxes') },
   { path: '/othello', ...game(() => import('./games/othello/Othello'), 'Othello') },
   { path: '/oware', ...game(() => import('./games/oware/Oware'), 'Oware') },
@@ -72,16 +86,24 @@ const routes: RouteObject[] = [
   ...(BoardLab ? [{ path: '/dev/board', element: <Suspense><BoardLab /></Suspense> }] : []),
   ...(TttLab ? [{ path: '/dev/ttt', element: <Suspense><TttLab /></Suspense> }] : []),
   ...(ShareLab ? [{ path: '/dev/share', element: <Suspense><ShareLab /></Suspense> }] : []),
+  ...(LogoLab ? [{ path: '/dev/logos', element: <Suspense><LogoLab /></Suspense> }] : []),
   ...(C4Lab ? [{ path: '/dev/c4', element: <Suspense><C4Lab /></Suspense> }] : []),
   ...(DotsLab ? [{ path: '/dev/dots', element: <Suspense><DotsLab /></Suspense> }] : []),
   ...(OthelloLab ? [{ path: '/dev/othello', element: <Suspense><OthelloLab /></Suspense> }] : []),
   ...(CheckersLab ? [{ path: '/dev/checkers', element: <Suspense><CheckersLab /></Suspense> }] : []),
+  ...(SeaLab ? [{ path: '/dev/sea', element: <Suspense><SeaLab /></Suspense> }] : []),
   ...(ChessLab ? [{ path: '/dev/chess', element: <Suspense><ChessLab /></Suspense> }] : []),
   ...(VsLab ? [{ path: '/dev/vs', element: <Suspense><VsLab /></Suspense> }] : []),
+  ...(PaperWardrobe ? [{ path: '/dev/paperwear', element: <Suspense><PaperWardrobe /></Suspense> }] : []),
+  ...(CrewLab ? [{ path: '/dev/crew', element: <Suspense><CrewLab /></Suspense> }] : []),
+  ...(CardsLab ? [{ path: '/dev/cards', element: <Suspense><CardsLab /></Suspense> }] : []),
+  ...(EndLab ? [{ path: '/dev/end', element: <Suspense><EndLab /></Suspense> }] : []),
   ...(OpsLab ? [{ path: '/dev/ops', element: <Suspense><OpsLab /></Suspense> }] : []),
+  ...(WiresLab ? [{ path: '/dev/wires', element: <Suspense><WiresLab /></Suspense> }] : []),
+  ...(Golf3DLab ? [{ path: '/dev/golf3d', element: <Suspense><Golf3DLab /></Suspense> }] : []),
   ...(SharePic ? [{ path: '/dev/sharepic', element: <Suspense><SharePic /></Suspense> }] : []),
   ...(WardrobeLab ? [{ path: '/dev/wardrobe', element: <Suspense><WardrobeLab /></Suspense> }] : []),
-  ...(TowerMapLab ? [{ path: '/dev/towermap', element: <Suspense><TowerMapLab /></Suspense> }] : []),
+  ...(HillsLab ? [{ path: '/dev/hills', element: <Suspense><HillsLab /></Suspense> }] : []),
   { path: '*', element: <NotFound /> },
 ]
 const router = createBrowserRouter(routes)
@@ -96,10 +118,10 @@ export function App() {
 
 function NotFound() {
   return (
-    <main className="page lobby__main screen-in" style={{ paddingTop: '18vh' }}>
-      <h1 className="lobby__title" style={{ fontSize: 'clamp(48px, 10vw, 88px)' }}>Wrong board</h1>
-      <p>That page isn’t on the shelf.</p>
-      <Link to="/" className="btn btn--primary">All games</Link>
-    </main>
+    <div className="page home">
+      <Note title="Wrong board" mood="think" actions={<Link to="/" className="soft-go">All games</Link>}>
+        <p>That page isn’t on the shelf.</p>
+      </Note>
+    </div>
   )
 }

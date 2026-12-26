@@ -1,6 +1,8 @@
 import type { Live as ShipsLive } from '../games/battleship/engine'
+import type { Live as ChessLive } from '../games/chess/engine'
 import type { Live as C4Live } from '../games/connect4/engine'
 import type { Live as LudoLive } from '../games/ludo/engine'
+import type { Live as OwareLive } from '../games/oware/engine'
 import type { Live as PingLive } from '../games/pingpong/engine'
 import type { Live as PoolLive } from '../games/pool/rules'
 import { kindOf, type Live as UnoLive } from '../games/uno/engine'
@@ -55,6 +57,12 @@ export function shipsMoments(live: ShipsLive): Moments {
     }
   return out
 }
+
+/* For the backs of the cards (cards.ts). */
+/** Oware: the biggest haul, and the final score from each side. */
+export const owareMoments = (live: OwareLive): Moments => ([0, 1] as const).map((s) => ({ haul: live.haul?.[s] ?? 0, mine: live.captured[s], theirs: live.captured[s ? 0 : 1] }))
+/** Chess: how many moves it took. */
+export const chessMoments = (live: ChessLive): Moments => [0, 1].map(() => ({ moves: Math.ceil(live.turns / 2) }))
 
 /** Pool: frames won by potting the 8 (not on the other player's foul). */
 export function poolMoments(live: PoolLive): Moments {

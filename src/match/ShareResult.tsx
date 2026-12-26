@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Modal } from '../components/Modal'
+import { PAPER } from '../components/crew/paper'
+import { PaperFigure } from '../components/crew/paper/kit'
 import { drawShareCard, type CardInput } from './shareCard'
+import { castOf } from './stage'
 
 interface Props {
   card: CardInput
@@ -11,26 +14,39 @@ interface Props {
 /** Share icon → preview of the result card, then the phone's share sheet (or download / copy). */
 export function ShareResult({ card, message }: Props) {
   const [open, setOpen] = useState(false)
+  const cast = useRef<HTMLDivElement>(null)
   return (
     <>
       <button type="button" className="btn btn--lg share-btn" onClick={() => setOpen(true)} aria-label="Share result" title="Share result">
         <ShareIcon />
       </button>
-      {open && <ShareDialog card={card} message={message} onClose={() => setOpen(false)} />}
+      {/* the players, standing still out of sight, for the picture to be drawn from */}
+      {open && (
+        <div ref={cast} className="share-cast" aria-hidden="true">
+          {card.players.map((p, i) => {
+            const c = castOf.get(p.seat)
+            return <PaperFigure key={p.seat} who={PAPER[c?.look ?? (i % 2 ? 'die' : 'bot')]} wear={c?.wear} mood={c?.mood ?? (card.winner < 0 ? 'draw' : card.winner === i ? 'win' : 'lose')} plain still />
+          })}
+        </div>
+      )}
+      {open && <ShareDialog title="Your result card" draw={() => drawShareCard(card, [...cast.current!.querySelectorAll('svg')], card.players.map((p) => castOf.get(p.seat)?.tall))} file={`lash-vs-seven-${card.game}`} message={message} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-function ShareDialog({ card, message, onClose }: { card: CardInput; message: string; onClose: () => void }) {
+/** A picture on its way out: a preview, then the phone's share sheet (or download / copy). `draw` runs once. */
+export function ShareDialog({ title, draw, file: name, message, onClose }: { title: string; draw: () => Promise<Blob>; /** its file name, without the .png */ file: string; message: string; onClose: () => void }) {
   const [blob, setBlob] = useState<Blob | null>(null)
   const [url, setUrl] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [failed, setFailed] = useState(false)
+  const drawing = useRef(draw)
 
   useEffect(() => {
     let alive = true
     let made: string | null = null
-    drawShareCard(card)
+    drawing
+      .current()
       .then((b) => {
         if (!alive) return
         made = URL.createObjectURL(b)
@@ -42,9 +58,9 @@ function ShareDialog({ card, message, onClose }: { card: CardInput; message: str
       alive = false
       if (made) URL.revokeObjectURL(made)
     }
-  }, [card])
+  }, [])
 
-  const fileName = `lash-vs-seven-${card.game.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`
+  const fileName = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`
   const file = blob ? new File([blob], fileName, { type: 'image/png' }) : null
   const canShareFile = !!file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })
   const canCopy = !!blob && typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write
@@ -76,10 +92,10 @@ function ShareDialog({ card, message, onClose }: { card: CardInput; message: str
   }
 
   return (
-    <Modal title="Your result card" onClose={onClose}>
+    <Modal title={title} onClose={onClose}>
       <div className="share">
         <div className="share__preview" aria-busy={!url}>
-          {url ? <img src={url} alt="Result card" /> : <p className="hint">{failed ? 'Couldn’t draw the card' : 'Drawing your card…'}</p>}
+          {url ? <img src={url} alt={title} /> : <p className="hint">{failed ? 'Couldn’t draw the card' : 'Drawing your card…'}</p>}
         </div>
         <div className="share__actions">
           {canShareFile && (

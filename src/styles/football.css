@@ -96,16 +96,9 @@
   text-align: center;
 }
 
-.fbm-results { gap: 22px; padding-top: clamp(8px, 4vh, 40px); }
-.fbm-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.fbm-results__title { font-size: clamp(48px, 12vw, 100px); animation: stamp-in .5s var(--ease-snap) both; }
-.fbm-results__title--win { justify-self: center; width: auto; padding: 0 .15em; border: var(--edge) solid var(--ink); background: var(--hit); box-shadow: var(--shadow-lg); transform: rotate(-2deg); }
-.fbm-results__line { margin: 0; font-family: var(--display); font-size: clamp(24px, 5vw, 32px); }
-.fbm-results__line span { color: var(--dim); }
-.fbm-results__goals { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font: 500 12px var(--mono); letter-spacing: .04em; color: var(--ink-soft); }
 
 html.is-fullscreen .fbm-pitch { height: min(calc(100svh - 150px), calc((100vw - 24px) * 1.65)); }
 
 @media (prefers-reduced-motion: reduce) {
-  .fbm-goal, .fbm-results__title { animation: none; }
+  .fbm-goal { animation: none; }
 }

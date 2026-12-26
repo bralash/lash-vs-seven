@@ -1,6 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react'
+import { useSound, type Cue } from '../../lib/sound'
 import type { Seat } from '../../lobby/rooms'
-import { N, isKing, legalSteps, ownerOf, type Live } from './engine'
+import { preload3D, useScene3D } from '../../match/board3d/useScene3D'
+import type { Landing } from './board3d/scene'
+import { N, count, isKing, legalSteps, ownerOf, type Live } from './engine'
+
+const load = () => import('./board3d/scene')
+export const preloadStreet = () => preload3D(load)
+const KNOCK: Record<Landing, Cue> = { move: 'woodMove', take: 'woodTake', crown: 'join' }
+/** how many pieces each side starts with */
+const EACH = 12
 
 interface Props {
   live: Live
@@ -14,7 +23,10 @@ interface Props {
 /**
  * Tap one of your pieces, then where it goes. Pieces that can move are outlined on your turn (and
  * when a capture is forced, only the ones that can capture are). Mid-way through a multi-jump the
- * jumping piece stays selected. The last move slides in, and anything it captured fades away.
+ * jumping piece stays selected.
+ *
+ * What you see is the 3D board (board3d). The flat one stays underneath, unseen: it holds the buttons for
+ * keyboards and screen readers, and shows itself while the 3D loads or on a phone that can't draw it.
  */
 export function CheckersBoard({ live, mySeat, myTurn, flipped, onStep }: Props) {
   const [picked, setPicked] = useState<number | null>(null)
@@ -41,10 +53,50 @@ export function CheckersBoard({ live, mySeat, myTurn, flipped, onStep }: Props) 
     } else if (live.chain === undefined) setPicked(movable.has(i) ? i : null)
   }
 
+  /* ── the 3D board ── */
+  const { play: sound } = useSound()
+  const knock = useRef((how: Landing) => sound(KNOCK[how]))
+  knock.current = (how) => sound(KNOCK[how])
+  const { scene, host, waiting } = useScene3D((el, onFail) => load().then((m) => m.createCheckersScene(el, onFail, (how) => knock.current(how))))
+  const [over, setOver] = useState<number | null>(null)
+  const [focus, setFocus] = useState<number | null>(null)
+  const useful = (i: number | null) => i !== null && (targets.has(i) || (live.chain === undefined && movable.has(i)))
+
   const last = live.last
+  const winner = live.result?.winner ?? null
+  useLayoutEffect(() => {
+    const taken = ([1, 0] as Seat[]).map((s) => Math.max(0, EACH - count(live.board, s))) as [number, number]
+    scene?.set({ board: live.board, last: live.last, flipped, taken, winner })
+  }, [scene, live.board, live.last, flipped, winner])
+  useLayoutEffect(() => {
+    scene?.mark({ last, selected, targets: [...targets.values()].map((s) => ({ i: s.to, takes: s.captured !== undefined })), can: [...movable], must: forced, over: useful(over) ? over : null, focus })
+  })
+  // the flat board has no pieces to land: its moves are heard as they're made
+  const heard = useRef(live.board)
+  useEffect(() => {
+    if (heard.current === live.board) return
+    heard.current = live.board
+    if (!scene && live.last) knock.current(live.last.captured === undefined ? 'move' : 'take')
+  }, [scene, live.board, live.last])
+
+  const under = (e: MouseEvent) => {
+    const i = scene?.pick(e.clientX, e.clientY) ?? -1
+    return i < 0 ? null : i
+  }
+  const press = (e: MouseEvent) => {
+    // the hidden buttons (a keyboard's) look after themselves
+    if (!scene || (e.target as Element).closest('button')) return
+    const i = under(e)
+    if (i !== null) tap(i)
+  }
+  const focused = (e: FocusEvent) => {
+    const el = e.target as HTMLElement
+    setFocus(el.dataset.sq && el.matches(':focus-visible') ? Number(el.dataset.sq) : null)
+  }
+
   const mover = last ? ownerOf(live.board[last.to]) : null
 
-  return (
+  const flat = (
     <div className={`ck-board${myTurn ? ' ck-board--live' : ''}${live.result ? ' ck-board--over' : ''}`} role="grid" aria-label="Checkers board">
       {Array.from({ length: N * N }, (_, d) => {
         const i = idxAt(d)
@@ -71,6 +123,7 @@ export function CheckersBoard({ live, mySeat, myTurn, flipped, onStep }: Props) 
           <button
             key={i}
             type="button"
+            data-sq={i}
             className={cls}
             onClick={() => tap(i)}
             disabled={!dark || !myTurn || (!movable.has(i) && !target)}
@@ -95,6 +148,20 @@ export function CheckersBoard({ live, mySeat, myTurn, flipped, onStep }: Props) 
       })}
     </div>
   )
+
+  return (
+    <div
+      className={`ch-board${useful(over) ? ' ch-board--live' : ''}${scene ? ' ch-board--3d' : waiting ? ' ch-board--wait' : ''}`}
+      onClick={press}
+      onPointerMove={(e) => e.pointerType === 'mouse' && setOver(under(e))}
+      onPointerLeave={() => setOver(null)}
+      onFocus={focused}
+      onBlur={() => setFocus(null)}
+    >
+      <div className="ch-grid">{flat}</div>
+      <div ref={host} className="ch3d" />
+    </div>
+  )
 }
 
 function Crown() {
@@ -103,10 +170,4 @@ function Crown() {
       <path d="M3 18 L5 7 L9.5 12 L12 5 L14.5 12 L19 7 L21 18 Z" />
     </svg>
   )
-}
-
-/** A small piece for the HUD (whose turn) — draw shows an "=". */
-export function Piece({ seat }: { seat: Seat | null }) {
-  if (seat === null) return <span className="ck-mini ck-mini--draw">=</span>
-  return <span className={`ck-mini ck-piece ck-piece--${seat}`} aria-hidden="true" />
 }

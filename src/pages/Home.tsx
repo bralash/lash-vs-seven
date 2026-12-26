@@ -1,144 +1,157 @@
+import { useState, type CSSProperties, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { FeedbackButton } from '../components/Feedback'
 import { GiftSheet } from '../components/GiftSheet'
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Logo } from '../components/Logo'
-import { OpsFace, useCrewLook } from '../components/OpsFace'
-import { useWear } from '../components/faces/wardrobe'
+import { LogoMark } from '../components/Logo'
+import { useCrewLook } from '../components/OpsFace'
+import { PAPER } from '../components/crew/paper'
+import { PaperHead } from '../components/crew/paper/kit'
 import { TopBar } from '../components/TopBar'
+import { useWear } from '../components/faces/wardrobe'
 import { CATEGORY_LABEL, GAMES, isNewGame, type Category, type GameMeta } from '../games/registry'
+import { usePageColour } from '../lib/pageColour'
 import { recentGames } from '../lib/recent'
 import { useSound } from '../lib/sound'
 import { CornerTiles } from './Corner'
 import '../styles/home.css'
+import '../styles/homepage.css'
+import { GameIcon, Mark3D } from './home/icons'
+import { AmpeScene, ChessScene, SparScene } from './home/scenes'
+
+/*
+ * The homepage: calm cream and round shapes, with the colour kept for three big cards that have our own
+ * characters on them (home/scenes.tsx). Every other game is a row with its own little picture
+ * (home/icons.tsx): a new game needs one there.
+ */
+
+const CREAM = '#fffaec'
+
+const SHOWN = GAMES.filter((g) => !g.hidden && g.status === 'live')
+
+const FEATURED: { slug: string; say: string; bg: string; ink: string; art: ReactNode }[] = [
+  { slug: 'chess', say: 'Ops saw that coming.', bg: '#12604a', ink: '#fff6e2', art: <ChessScene /> },
+  { slug: 'ampe', say: 'Jump, clap, foot out.', bg: '#ff9fc4', ink: '#1c1512', art: <AmpeScene /> },
+  { slug: 'spar', say: 'Count his cards.', bg: '#ffb91f', ink: '#1c1512', art: <SparScene /> },
+]
 
 type Filter = 'all' | Category
-
-// Occasions, not instructions — one line under the title. Phones show as many as fit on one row.
-// Playable games first; within each group, registry order is kept (Array.sort is stable). Hidden ones aren't listed.
-const SHOWN = GAMES.filter((g) => !g.hidden)
-const ORDERED = [...SHOWN].sort((a, b) => Number(a.status !== 'live') - Number(b.status !== 'live'))
-
-const MODES = ['Date nights', 'Friendly battles', 'Long-distance rivals', 'Family game night']
 const FILTERS: Filter[] = ['all', 'word', 'board', 'card', 'puzzle', 'sport']
-
-const TICKER = [
-  ['STONE', 800], ['HUNT', 400], ['CRANE', 800], ['KENTE', 800], ['SEVEN', 800], ['LASH', 400],
-  ['GRID', 400], ['WORDS', 800], ['RACE', 400], ['TILES', 800], ['DRAGON', 1400], ['ANT', 100],
-] as const
 
 export function Home() {
   const [filter, setFilter] = useState<Filter>('all')
-  // "On my own": only the games Ops plays, and they open on her setup. Works together with the category.
   const [solo, setSolo] = useState(false)
   const { play } = useSound()
-  const crewLook = useCrewLook()
+  const look = useCrewLook()
   const wear = useWear()
+  usePageColour(CREAM)
 
-  const counts = useMemo(() => {
-    const pool = solo ? SHOWN.filter((g) => g.ops) : SHOWN
-    const c: Record<Filter, number> = { all: pool.length, word: 0, board: 0, card: 0, puzzle: 0, sport: 0 }
-    pool.forEach((g) => c[g.category]++)
-    return c
-  }, [solo])
-
-  const shown = ORDERED.filter((g) => (filter === 'all' || g.category === filter) && (!solo || g.ops))
+  const shown = SHOWN.filter((g) => (filter === 'all' || g.category === filter) && (!solo || g.ops))
 
   return (
-    <>
-      <div className="page screen-in">
-        <TopBar
-          left={<Logo />}
-          right={
-            <Link to="/locker" className="icon-btn icon-btn--ops" aria-label="Locker: pick your character" onClick={() => play('tap')}>
-              <OpsFace look={crewLook ?? 'bot'} mood="hello" size={30} wear={crewLook ? wear : undefined} />
-            </Link>
-          }
-        />
+    <div className="page home">
+      <TopBar
+        left={
+          <Link to="/" className="home-logo" aria-label="Lash vs Seven">
+            <LogoMark />
+            <span>Lash <i>vs</i> Seven</span>
+          </Link>
+        }
+        right={
+          <Link to="/locker" className="icon-btn" aria-label="Locker: pick your character" onClick={() => play('tap')}>
+            <PaperHead who={PAPER[look ?? 'bot']} wear={look ? wear : undefined} size={36} />
+          </Link>
+        }
+      />
 
-        <section className="hero" aria-labelledby="hero-title">
-          <h1 id="hero-title" className="hero__title">
-            <span className="hero__line">Lash <span className="hero__vs">vs</span></span>
-            <span className="hero__line hero__seven">Seven</span>
+      <main>
+        <section className="home-hero" aria-labelledby="home-title">
+          <h1 id="home-title">
+            <Scribble />
+            Who’s losing tonight?
           </h1>
-          <ul className="hero__modes" aria-label="Made for">
-            {MODES.map((m) => (
-              <li key={m}>{m}</li>
-            ))}
+          <ul className="home-fan">
+            {FEATURED.map((f, i) => {
+              const game = SHOWN.find((g) => g.slug === f.slug)
+              if (!game) return null
+              return (
+                <li key={f.slug} style={{ '--i': i } as CSSProperties}>
+                  <Link to={`/${f.slug}`} className="home-big" style={{ background: f.bg, color: f.ink }} onClick={() => play('tap')}>
+                    <span className="home-big__name">
+                      {game.name}
+                      {isNewGame(game) && <em>New</em>}
+                      {game.threeD && <Mark3D />}
+                    </span>
+                    <span className="home-big__say">{f.say}</span>
+                    {f.art}
+                  </Link>
+                </li>
+              )
+            })}
           </ul>
         </section>
 
-        <PlayAgain />
-        <CornerTiles />
+        <div className="home-tiles">
+          <Again />
+          <CornerTiles />
+        </div>
         <GiftSheet />
 
-        <section aria-labelledby="games-title">
-          <div className="games-head">
-            <h2 id="games-title">Pick a game</h2>
-            <div className="filters" role="group" aria-label="Filter games">
+        <section aria-labelledby="home-games">
+          <div className="home-shelf">
+            <h2 id="home-games">All games</h2>
+            <div className="home-bar" role="group" aria-label="Filter games" style={{ '--at': FILTERS.indexOf(filter) } as CSSProperties}>
               {FILTERS.map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  className="filters__btn"
-                  aria-pressed={filter === f}
-                  onClick={() => {
-                    setFilter(f)
-                    play('tap')
-                  }}
-                >
+                <button key={f} type="button" aria-pressed={filter === f} onClick={() => { setFilter(f); play('tap') }}>
                   {f === 'all' ? 'All' : CATEGORY_LABEL[f]}
-                  <span className="filters__count">{counts[f]}</span>
                 </button>
               ))}
-              <button
-                type="button"
-                className="filters__btn filters__btn--solo"
-                aria-pressed={solo}
-                onClick={() => {
-                  setSolo(!solo)
-                  play('tap')
-                }}
-              >
-                <span aria-hidden="true" className="filters__face"><OpsFace mood="idle" size={22} /></span>
-                On my own
-              </button>
             </div>
+            <button type="button" className="home-solo" role="switch" aria-checked={solo} onClick={() => { setSolo(!solo); play('tap') }}>
+              Play Ops
+              <span className="home-solo__track" aria-hidden="true">
+                <span className="home-solo__knob">
+                  <svg viewBox="0 0 40 34">
+                    <g className="is-down"><path className="is-lid" d="M9.5 14q3.5 3 7 0" /><path d="M23.5 14q3.5 3 7 0M17.5 23.5h5" /></g>
+                    <path className="is-up is-peek" d="M13 11.5v4" /><path className="is-up" d="M27 11.5v4M13 22q7 6 14 0" />
+                  </svg>
+                </span>
+              </span>
+            </button>
           </div>
-
-          <ul className="games">
+          <ul className="home-games">
             {shown.map((g) => (
-              <li key={g.slug}>
-                <GameCard game={g} index={ORDERED.indexOf(g)} solo={solo} />
-              </li>
+              <li key={g.slug}><Row game={g} solo={solo} /></li>
             ))}
           </ul>
+          {!shown.length && <p className="home-none">Ops doesn’t play any of these yet.</p>}
         </section>
 
-        <section className="home-feedback" aria-label="Feedback">
+        <footer className="home-foot">
           <p>Found a bug? Got an idea?</p>
-          <FeedbackButton className="btn">Send feedback</FeedbackButton>
-        </section>
-      </div>
-
-      <div className="ticker" aria-hidden="true">
-        {[0, 1].map((row) => (
-          <div key={row} className="ticker__row" data-row={row}>
-            {[...TICKER, ...TICKER].map(([w, pts], i) => (
-              <span key={i} className="tick">
-                {w}
-                <b>{pts}</b>
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-    </>
+          <FeedbackButton className="home-pill">Send feedback</FeedbackButton>
+        </footer>
+      </main>
+    </div>
   )
 }
 
-/** The last games played on this device, one tap away (against Ops again, if that's how it was). */
-function PlayAgain() {
+function Row({ game, solo }: { game: GameMeta; solo: boolean }) {
+  const { play } = useSound()
+  const players = game.players ? `${game.players[0]}–${game.players[1]}` : '2'
+  return (
+    <Link to={`/${game.slug}`} state={solo ? { solo: true } : undefined} className="home-row" onClick={() => play('tap')}>
+      <GameIcon slug={game.slug} />
+      <span className="home-row__text">
+        <b>{game.name}{isNewGame(game) && <em>New</em>}{game.threeD && <Mark3D />}</b>
+        <small>{players} players · {game.length}</small>
+      </span>
+      <svg className="home-row__go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+    </Link>
+  )
+}
+
+/** the last game played, one tap away, with the two before it beside it: the first of the tiles */
+function Again() {
   const { play } = useSound()
   const [recent] = useState(() =>
     recentGames().flatMap((r) => {
@@ -147,68 +160,31 @@ function PlayAgain() {
     }),
   )
   if (!recent.length) return null
+  const [last, ...before] = recent
+  const state = (ops: boolean) => (ops ? { solo: true } : undefined)
   return (
-    <nav className="again" aria-labelledby="again-title">
-      <h2 id="again-title" className="label">Play again</h2>
-      <ul className="again__list">
-        {recent.map(({ game, ops }) => (
-          <li key={game.slug}>
-            <Link to={`/${game.slug}`} state={ops ? { solo: true } : undefined} className="again__game" onClick={() => play('tap')}>
-              {game.name}
-              {ops && <span className="again__face" role="img" aria-label="vs Ops"><OpsFace mood="idle" size={18} /></span>}
-              {ops && <small className="again__ops">vs Ops</small>}
-            </Link>
-          </li>
-        ))}
-      </ul>
+    <nav className="home-again" aria-label="Play again">
+      <Link to={`/${last.game.slug}`} state={state(last.ops)} className="home-again__last" onClick={() => play('tap')}>
+        <GameIcon slug={last.game.slug} />
+        <span className="home-again__text">
+          <small>Play again</small>
+          <b>{last.game.name}{last.ops && <i> vs Ops</i>}</b>
+        </span>
+      </Link>
+      {before.map(({ game, ops }) => (
+        <Link key={game.slug} to={`/${game.slug}`} state={state(ops)} className="home-again__more" aria-label={`${game.name}${ops ? ' vs Ops' : ''}`} title={game.name} onClick={() => play('tap')}>
+          <GameIcon slug={game.slug} />
+        </Link>
+      ))}
     </nav>
   )
 }
 
-function GameCard({ game, index, solo }: { game: GameMeta; index: number; solo: boolean }) {
-  const num = String(index + 1).padStart(2, '0')
-  const tiles = game.tiles.split('')
-  const body = (
-    <>
-      <div className="card__top">
-        <span className="card__num">{num}</span>
-        <span className="card__cat">{CATEGORY_LABEL[game.category]}</span>
-        {game.ops && (
-          <span className="card__ops" title="Play the computer, Ops">
-            <span aria-hidden="true" style={{ display: 'flex' }}><OpsFace mood="idle" size={18} /></span>
-            <span>vs Ops</span>
-          </span>
-        )}
-        {game.status !== 'live' ? <span className="stamp">Soon</span> : isNewGame(game) && <span className="stamp stamp--live">New</span>}
-      </div>
-      <div className="card__tiles" aria-hidden="true">
-        {tiles.map((t, i) => (
-          <span key={i} style={{ animationDelay: `${i * 60}ms` }}>{t}</span>
-        ))}
-      </div>
-      <h3 className="card__name">{game.name}</h3>
-      <p className="card__blurb">{game.blurb}</p>
-      <p className="card__meta">
-        {game.players ? `${game.players[0]}–${game.players[1]}` : 2} players · {game.length}<span className="card__modes"> · {game.modes}</span>
-      </p>
-      {game.status === 'live' && (
-        <span className="card__cta" aria-hidden="true">
-          Play <span className="keycap">↵</span>
-        </span>
-      )}
-    </>
-  )
-
-  if (game.status === 'live') {
-    return (
-      <Link to={`/${game.slug}`} state={solo ? { solo: true } : undefined} className="card card--live">
-        {body}
-      </Link>
-    )
-  }
+/** three quick pen strokes off the corner of the title */
+function Scribble() {
   return (
-    <div className="card card--soon" aria-label={`${game.name} — coming soon`}>
-      {body}
-    </div>
+    <svg className="home-scribble" viewBox="0 0 40 36" aria-hidden="true">
+      <path d="M4 27q8 1 12 6M12 11q8 6 11 14M29 4q3 9 2 16" />
+    </svg>
   )
 }

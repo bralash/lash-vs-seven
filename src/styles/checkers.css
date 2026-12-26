@@ -1,50 +1,6 @@
-.ckm {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 14px;
-  width: min(560px, 100%);
-  margin: 0 auto;
-  padding-bottom: 32px;
-}
-.ckm > * { width: 100%; }
-
 /* ── Whose turn (centre of the HUD) ────────────────────── */
-.ck-turn {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 4px;
-  min-width: 84px;
-  padding: 6px 10px;
-  background: var(--board);
-  box-shadow: var(--shadow-sm);
-}
-.ck-turn .label { color: var(--paper-2); font-size: 10px; }
-.ck-turn--you { background: var(--hit); }
-.ck-turn--you .label { color: var(--ink); }
-.ck-turn--you .ck-mini { animation: pulse .6s ease-in-out infinite alternate; }
-.ck-mini.ck-piece { width: 30px; border-width: 2.5px; }
-.ck-mini--draw { font-family: var(--display); font-size: 26px; line-height: 30px; text-align: center; color: var(--paper); }
-
-.ck-status {
-  min-height: 52px;
-  display: grid;
-  place-items: center;
-  padding: 8px 14px;
-  border: var(--edge) solid var(--ink);
-  background: var(--slot);
-  font-family: var(--display);
-  font-size: clamp(18px, 4.6vw, 28px);
-  text-transform: uppercase;
-  text-align: center;
-}
-.ck-status--you { background: var(--hit); }
-.ck-status--must { animation: stamp-in .3s var(--ease-snap) both; }
-.ck-status--result { animation: stamp-in .35s var(--ease-snap) both; }
 
 /* ── Board ─────────────────────────────────────────────── */
-.ck-stage { display: grid; justify-items: center; }
 .ck-board {
   width: min(100% - 10px, max(260px, calc(100dvh - 330px)), 540px);
   display: grid;
@@ -117,34 +73,8 @@
 }
 
 /* ── Results ───────────────────────────────────────────── */
-.ckm-results { gap: 24px; padding-top: clamp(8px, 4vh, 40px); }
-.ckm-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.ckm-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
-.ckm-results__title--win {
-  justify-self: center;
-  width: auto;
-  padding: 0 .15em;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-  transform: rotate(-2deg);
-}
-.ckm-results__line { font-family: var(--display); font-size: clamp(20px, 4.6vw, 28px); text-transform: uppercase; }
-.ckm-results__cards { align-items: center; }
 
 /* ── Full screen (iPad / desktop): let the board fill the height ── */
-html.is-fullscreen .ckm { width: min(1000px, 100%); }
 html.is-fullscreen .ck-board { width: min(100% - 10px, max(260px, calc(100dvh - 290px)), 980px); }
 
 /* ── Phones during the match: pinned to one screen ─────── */
-@media (width < 900px) {
-  html.scroll-locked .ckm {
-    flex: 1;
-    min-height: 0;
-    padding-bottom: 0;
-    gap: 12px;
-    grid-template-rows: auto auto minmax(0, 1fr);
-  }
-  html.scroll-locked .ck-stage { align-self: center; }
-  html.scroll-locked .ckm .mt-score { padding-block: 6px 8px; }
-}

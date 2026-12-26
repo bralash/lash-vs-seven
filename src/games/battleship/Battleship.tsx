@@ -1,11 +1,14 @@
+import { useEffect } from 'react'
 import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
 import { battleshipBrain, battleshipSense } from './bot'
+import { preloadSea } from './Sea'
 import { BattleshipMatch, initialBattleshipState } from './BattleshipMatch'
 
 const game = gameBySlug('battleship')!
 
 export function Battleship() {
+  useEffect(preloadSea, [])
   return (
     <Lobby
       game={game}

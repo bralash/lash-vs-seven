@@ -14,8 +14,8 @@ function publicFiles(dir: string, root = dir): string[] {
 
 /** Pictures over this size are saved when a game first shows them, not on the first visit. */
 const BIG_PICTURE = 60_000
-/** in public/ but never needed offline: the picture in link previews */
-const NOT_SAVED = ['/share.jpg']
+/** in public/ but never needed offline: the picture in link previews, and the big app icon */
+const NOT_SAVED = ['/share.jpg', '/icon-512.png']
 
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex').slice(0, 10)
 

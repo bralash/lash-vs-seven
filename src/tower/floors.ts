@@ -162,7 +162,7 @@ export const winsNeeded = (f: Floor | undefined) => twistOf(f, 'firstTo')?.n ?? 
 export const gameAt = (f: Floor, wins: [number, number]) => (f.games ? f.games[Math.min(f.games.length - 1, wins[0] + wins[1])] : f.game)
 
 /** "Kratops’", "Bot’s" */
-const possessive = (name: string) => (name.endsWith('s') ? `${name}’` : `${name}’s`)
+export const possessive = (name: string) => (name.endsWith('s') ? `${name}’` : `${name}’s`)
 
 /** the twist in a few words, for the floor card */
 export function twistLine(f: Floor): string {

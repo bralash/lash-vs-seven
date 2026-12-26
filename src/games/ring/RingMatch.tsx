@@ -7,11 +7,9 @@ import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, roomPath, type Room } from '../../lobby/rooms'
-import { Confetti } from '../../match/Confetti'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
@@ -458,37 +456,34 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: RingSt
   }
 
   return (
-    <main className="ring ring-results screen-in">
-      {iWon && <Confetti />}
-      <div className="ring-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">
-          Match {st.match} · {one ? 'one game' : `first to ${st.need}`}
-        </p>
-        <h1 className={`ring-results__title${iWon ? ' ring-results__title--win' : ''}`}>{iWon ? 'You win' : `${seats[winner]?.name ?? 'Ops'} wins`}</h1>
-        <p className="ring-results__line">
-          {shownScore[0]} <span>—</span> {shownScore[1]}
-        </p>
-      </div>
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={me.seat === 0} value={shownScore[0]} meta={`Best ${top[0]}`} />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={me.seat === 1} value={shownScore[1]} meta={`Best ${top[1]}`} />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Ring Dash', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={!session.bot && (room.status === 'abandoned' || !opp?.online)}
-        onReady={() => {
-          sound('tap')
-          session.ready(me.id)
-        }}
-        onLeave={exit.now}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · {one ? 'one game' : `first to ${st.need}`}</>}
+      title={iWon ? 'You win' : `${seats[winner]?.name ?? 'Ops'} wins`}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={me.seat === 0} value={shownScore[0]} meta={`Best ${top[0]}`} />
+            <ScoreCard p={seats[1]} you={me.seat === 1} value={shownScore[1]} meta={`Best ${top[1]}`} />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Ring Dash', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={!session.bot && (room.status === 'abandoned' || !opp?.online)}
+          onReady={() => {
+            sound('tap')
+            session.ready(me.id)
+          }}
+          onLeave={exit.now}
+        />
+      }
+    />
   )
 }

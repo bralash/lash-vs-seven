@@ -197,13 +197,6 @@
 .poolm-spinpick__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
 
 /* results */
-.poolm-results { gap: 22px; padding-top: clamp(8px, 4vh, 40px); }
-.poolm-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.poolm-results__title { font-size: clamp(48px, 12vw, 100px); animation: stamp-in .5s var(--ease-snap) both; }
-.poolm-results__title--win { justify-self: center; width: auto; padding: 0 .15em; border: var(--edge) solid var(--ink); background: var(--hit); box-shadow: var(--shadow-lg); transform: rotate(-2deg); }
-.poolm-results__line { margin: 0; font-family: var(--display); font-size: clamp(24px, 5vw, 32px); }
-.poolm-results__line span { color: var(--dim); }
-.poolm-results__frames { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font: 500 12px var(--mono); letter-spacing: .04em; color: var(--ink-soft); }
 
 /* wider screens have taller score cards above */
 @media (width >= 900px) {
@@ -231,5 +224,4 @@
   html.scroll-locked .poolm-table,
   html.scroll-locked .poolm-side { height: min(100cqh, (100cqw - 50px) * 1.852); min-height: 0; }
   html.scroll-locked .poolm-side { align-self: start; }
-  html.scroll-locked .poolm .mt-score { padding-block: 6px 8px; }
 }

@@ -5,11 +5,9 @@ import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
-import { Confetti } from '../../match/Confetti'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
@@ -350,33 +348,35 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Footba
   }
 
   return (
-    <main className="fbm fbm-results screen-in">
-      {iWon && <Confetti />}
-      <div className="fbm-results__head">
-        <ResultMark winner={winner} />
-        <h1 className={`fbm-results__title${iWon ? ' fbm-results__title--win' : ''}`}>{iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}</h1>
-      </div>
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} meta="Goals" />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} meta="Goals" />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Football', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={oppGone}
-        onReady={() => {
-          sound('tap')
-          session.ready(me.id)
-        }}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      title={iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} meta="Goals" />
+            <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} meta="Goals" />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Football', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={oppGone}
+          onReady={() => {
+            sound('tap')
+            session.ready(me.id)
+          }}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    />
   )
 }
 

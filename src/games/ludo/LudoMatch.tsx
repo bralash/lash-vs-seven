@@ -5,14 +5,12 @@ import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { seatedPlayers, stillIn, type Room } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
-import { Confetti } from '../../match/Confetti'
 import { shareLink, shareMessage } from '../../match/share'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { useRivalryMulti } from '../../match/useRivalry'
 import { ludoMoments } from '../../match/moments'
 import type { CardInput, SeatN } from '../../match/shareCard'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
@@ -397,8 +395,8 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: LudoSt
         }),
       ),
       stats: [
-        ['COLOURS', st.mode === 'full' && !many ? '2 EACH' : '1 EACH'],
-        ['CAPTURES', standing.map((k) => live.caps?.[k] ?? 0).join(' — ')],
+        ['Colours', st.mode === 'full' && !many ? '2 each' : '1 each'],
+        ['Captures', standing.map((k) => live.caps?.[k] ?? 0).join(' — ')],
       ],
     },
   }
@@ -406,50 +404,37 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: LudoSt
   const caps = (k: number) => live.caps?.[k] ?? 0
 
   return (
-    <main className="ldm ldm-results screen-in">
-      {iWon && <Confetti />}
-      <div className="ldm-results__head">
-        <ResultMark winner={(winner < 2 ? winner : -1) as 0 | 1 | -1} />
-        <p className="label">
-          Match {st.match} · Ludo · {many ? `${seats.filter(Boolean).length} players` : st.mode === 'full' ? '2 colours each' : '1 colour each'}
-        </p>
-        <h1 className={`ldm-results__title${iWon ? ' ldm-results__title--win' : ''}`}>{winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${name(winner)} wins`}</h1>
-        <p className="ldm-results__line">All {total} tokens home</p>
-      </div>
-      {many ? (
-        <ol className="sp-standings">
-          {[...standing, ...gone].map((k, i) => (
-            <li key={k} className={`sp-standings__row sp-standings__row--${k}${k === winner ? ' sp-standings__row--win' : ''}`}>
-              <span className="sp-standings__place">{playing.includes(k) ? i + 1 : '–'}</span>
-              <span className="sp-standings__who">
-                <Swatches colors={colorsOf(live, k)} /> {name(k)}
-                {!noYou && k === me.seatN && <em> · you</em>}
-                {!playing.includes(k) && <em> · left</em>}
-              </span>
-              <strong>{playing.includes(k) ? `${home(k)}/${tokenTotal(live, k)} home · ${caps(k)} ✕` : ''}</strong>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <div className="mt-hud ldm-results__cards">
-          <ScoreCard p={seats[0]} you={!noYou && me.seatN === 0} value={`${home(0)}/${tokenTotal(live, 0)}`} meta={`${caps(0)} capture${caps(0) === 1 ? '' : 's'}`} />
-          <span className="mt-ended__vs" aria-hidden="true">vs</span>
-          <ScoreCard p={seats[1]} you={!noYou && me.seatN === 1} value={`${home(1)}/${tokenTotal(live, 1)}`} meta={`${caps(1)} capture${caps(1) === 1 ? '' : 's'}`} />
-        </div>
-      )}
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={message}
-        oppName={others.map((p) => p.name).join(' & ') || undefined}
-        imReady={imReady}
-        oppReady={othersReady}
-        oppGone={oppGone}
-        onReady={() => (sound('tap'), session.ready(me.id))}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      places={standing}
+      party={iWon}
+      note={<>Match {st.match} · Ludo · {many ? `${seats.filter(Boolean).length} players` : st.mode === 'full' ? '2 colours each' : '1 colour each'}</>}
+      title={winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${name(winner)} wins`}
+      line={<>All {total} tokens home</>}
+      cast={many ? (
+            [...standing, ...gone].map((k) => <ScoreCard key={k} p={seats[k]} you={!noYou && k === me.seatN} value={playing.includes(k) ? `${home(k)}/${tokenTotal(live, k)}` : '–'} meta={playing.includes(k) ? `${caps(k)} capture${caps(k) === 1 ? '' : 's'}` : 'left'} />)
+          ) : (
+            <>
+              <ScoreCard p={seats[0]} you={!noYou && me.seatN === 0} value={`${home(0)}/${tokenTotal(live, 0)}`} meta={`${caps(0)} capture${caps(0) === 1 ? '' : 's'}`} />
+              <ScoreCard p={seats[1]} you={!noYou && me.seatN === 1} value={`${home(1)}/${tokenTotal(live, 1)}`} meta={`${caps(1)} capture${caps(1) === 1 ? '' : 's'}`} />
+            </>
+          )}
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={message}
+          oppName={others.map((p) => p.name).join(' & ') || undefined}
+          imReady={imReady}
+          oppReady={othersReady}
+          oppGone={oppGone}
+          onReady={() => (sound('tap'), session.ready(me.id))}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    />
   )
 }
 

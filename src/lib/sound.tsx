@@ -1,10 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { KEYS, load, save } from './storage'
 
-export type Cue = 'tap' | 'join' | 'start' | 'error' | 'find' | 'findBig' | 'tick' | 'end' | 'whoosh' | 'splat' | 'boom' | 'snap' | 'buzz' | 'thwip' | 'horn' | 'taunt' | 'clack' | 'pong' | 'ping' | 'smash' | 'cue' | 'clink' | 'pot' | 'whistle' | 'fullTime' | 'kick' | 'net' | 'post' | 'glove' | 'roar' | 'ooh' | 'trumpet' | 'drums'
+export type Cue = 'tap' | 'join' | 'start' | 'error' | 'find' | 'findBig' | 'tick' | 'end' | 'whoosh' | 'splat' | 'boom' | 'snap' | 'buzz' | 'thwip' | 'horn' | 'taunt' | 'woodMove' | 'seed' | 'woodTake' | 'woodFall' | 'toll' | 'clack' | 'pong' | 'ping' | 'smash' | 'cue' | 'clink' | 'pot' | 'whistle' | 'fullTime' | 'kick' | 'net' | 'post' | 'glove' | 'roar' | 'ooh' | 'trumpet' | 'drums' | 'shell' | 'splash' | 'blast' | 'sinking' | 'disc0' | 'disc1' | 'disc2' | 'spill' | 'bar' | 'light'
 
 /** football: sounds that aren't beeps or knocks (a whistle, washes of noise) */
-type Special = 'whistle' | 'fullTime' | 'net' | 'roar' | 'ooh'
+type Special = 'whistle' | 'fullTime' | 'net' | 'roar' | 'ooh' | 'shell' | 'splash' | 'blast' | 'sinking'
 
 // Short synthesized cues — no audio files to load.
 const CUES: Record<Exclude<Cue, Special>, { type: OscillatorType; notes: number[]; gap: number; len: number; vol: number }> = {
@@ -36,7 +36,20 @@ const CUES: Record<Exclude<Cue, Special>, { type: OscillatorType; notes: number[
   drums: { type: 'sine', notes: [196, 147, 196, 131, 196, 147], gap: 0.13, len: 0.1, vol: 0.16 },
   // a chip landing on the pile
   clack: { type: 'square', notes: [1900, 1300], gap: 0.012, len: 0.025, vol: 0.05 },
+  // chess: beeps for where the knocks below can't play, and a low bell for check
+  woodMove: { type: 'triangle', notes: [240], gap: 0, len: 0.05, vol: 0.1 },
+  seed: { type: 'triangle', notes: [620], gap: 0, len: 0.03, vol: 0.06 },
+  woodTake: { type: 'triangle', notes: [260, 170], gap: 0.05, len: 0.07, vol: 0.12 },
+  woodFall: { type: 'triangle', notes: [130, 90], gap: 0.07, len: 0.14, vol: 0.14 },
+  toll: { type: 'sine', notes: [196, 293.66], gap: 0.03, len: 0.9, vol: 0.08 },
   error: { type: 'sawtooth', notes: [180, 140], gap: 0.09, len: 0.14, vol: 0.06 },
+  // connect four: a disc landing low, in the middle and high in the frame; discs on the counter; the bar; a winning disc
+  disc0: { type: 'triangle', notes: [190], gap: 0, len: 0.07, vol: 0.12 },
+  disc1: { type: 'triangle', notes: [260], gap: 0, len: 0.06, vol: 0.11 },
+  disc2: { type: 'triangle', notes: [340], gap: 0, len: 0.05, vol: 0.1 },
+  spill: { type: 'triangle', notes: [520], gap: 0, len: 0.03, vol: 0.06 },
+  bar: { type: 'triangle', notes: [150, 210], gap: 0.05, len: 0.06, vol: 0.09 },
+  light: { type: 'sine', notes: [880], gap: 0, len: 0.14, vol: 0.07 },
   // football: the boot, the post and the gloves are knocks (below); these beeps stand in where knocks can't play
   kick: { type: 'triangle', notes: [140, 90], gap: 0.03, len: 0.08, vol: 0.12 },
   post: { type: 'sine', notes: [1180, 2950], gap: 0, len: 0.4, vol: 0.05 },
@@ -68,6 +81,18 @@ const KNOCKS: Partial<Record<Cue, Knock>> = {
   kick: { modes: [[120, 0.1, 0.16], [260, 0.06, 0.08], [520, 0.03, 0.03]], click: { freqs: [500, 1600], q: 0.9, len: 0.03, vol: 1 }, room: 0.2 },
   // the ball off the woodwork: a clang that rings on
   post: { modes: [[1180, 0.7, 0.05], [2950, 0.45, 0.03], [4700, 0.25, 0.015], [610, 0.5, 0.03]], click: { freqs: [2500, 5200], q: 2, len: 0.02, vol: 0.8 }, room: 0.35 },
+  // an oware seed dropped among the others: a small, hard clack in a hollow
+  seed: { modes: [[540, 0.05, 0.07], [1240, 0.03, 0.045], [2900, 0.012, 0.02]], click: { freqs: [1700, 3900], q: 1.8, len: 0.01, vol: 0.5 }, room: 0.1 },
+  // a chess piece set down: felt on a heavy board; one taking another: harder, with a clack; a king toppling
+  woodMove: { modes: [[210, 0.07, 0.14], [460, 0.045, 0.07], [980, 0.02, 0.025]], click: { freqs: [700, 1900], q: 1.4, len: 0.016, vol: 0.6 }, room: 0.22 },
+  woodTake: { modes: [[180, 0.09, 0.18], [520, 0.05, 0.1], [1350, 0.03, 0.05]], click: { freqs: [1100, 2800], q: 1.2, len: 0.022, vol: 1 }, room: 0.3 },
+  woodFall: { modes: [[120, 0.2, 0.22], [290, 0.12, 0.12], [640, 0.06, 0.05]], click: { freqs: [500, 1500], q: 0.9, len: 0.04, vol: 1.1 }, room: 0.45 },
+  // a disc hitting the stack in a wooden frame: the further it fell, the deeper and harder
+  disc0: { modes: [[165, 0.1, 0.17], [410, 0.06, 0.1], [1450, 0.03, 0.045]], click: { freqs: [1200, 3000], q: 1.3, len: 0.02, vol: 1 }, room: 0.2 },
+  disc1: { modes: [[230, 0.08, 0.13], [560, 0.05, 0.08], [1700, 0.025, 0.04]], click: { freqs: [1500, 3400], q: 1.5, len: 0.016, vol: 0.8 }, room: 0.18 },
+  disc2: { modes: [[310, 0.06, 0.1], [740, 0.04, 0.065], [2000, 0.02, 0.035]], click: { freqs: [1800, 3900], q: 1.7, len: 0.013, vol: 0.65 }, room: 0.16 },
+  spill: { modes: [[480, 0.04, 0.05], [1300, 0.025, 0.035], [2700, 0.012, 0.02]], click: { freqs: [1900, 4300], q: 1.6, len: 0.01, vol: 0.5 }, room: 0.16 },
+  bar: { modes: [[140, 0.09, 0.12], [330, 0.05, 0.06]], click: { freqs: [600, 1700], q: 0.8, len: 0.045, vol: 0.9 }, room: 0.2 },
   // the ball into the gloves: a dull slap
   glove: { modes: [[220, 0.05, 0.08], [700, 0.03, 0.03]], click: { freqs: [900, 2400], q: 0.7, len: 0.045, vol: 1.1 }, room: 0.2 },
 }
@@ -141,6 +166,26 @@ const SPECIAL: Record<Special, (ctx: BaseAudioContext) => void> = {
   },
   // the ball into the net: a soft swish
   net: (ctx) => wash(ctx, { type: 'bandpass', from: 2600, to: 900, q: 0.9, len: 0.32, vol: 0.12, attack: 0.012 }),
+  // a shell going over: a whistle of air that falls
+  shell: (ctx) => {
+    wash(ctx, { type: 'lowpass', from: 900, to: 120, q: 0.8, len: 0.3, vol: 0.3, attack: 0.008 })
+    wash(ctx, { type: 'bandpass', from: 1900, to: 620, q: 7, len: 0.62, vol: 0.1, attack: 0.2, delay: 0.05 })
+  },
+  // into the water: a slap, then the column falling back
+  splash: (ctx) => {
+    wash(ctx, { type: 'lowpass', from: 1500, to: 260, q: 0.6, len: 0.28, vol: 0.32, attack: 0.01 })
+    wash(ctx, { type: 'bandpass', from: 1500, to: 3200, q: 0.6, len: 0.85, vol: 0.08, attack: 0.14, delay: 0.08 })
+  },
+  // on a ship: a thump you feel, and what comes off it
+  blast: (ctx) => {
+    wash(ctx, { type: 'lowpass', from: 1100, to: 55, q: 0.9, len: 0.75, vol: 0.55, attack: 0.006 })
+    wash(ctx, { type: 'bandpass', from: 2600, to: 500, q: 0.7, len: 0.3, vol: 0.14, attack: 0.006 })
+  },
+  // going under: a groan and a long rush of water
+  sinking: (ctx) => {
+    wash(ctx, { type: 'bandpass', from: 170, to: 70, q: 6, len: 1.5, vol: 0.4, attack: 0.25, delay: 0.25 })
+    wash(ctx, { type: 'lowpass', from: 420, to: 950, q: 0.6, len: 1.9, vol: 0.14, attack: 0.7, delay: 0.3 })
+  },
   // the crowd up on its feet
   roar: (ctx) => {
     wash(ctx, { type: 'lowpass', from: 650, to: 1150, q: 0.6, len: 1.9, vol: 0.2, attack: 0.3 })
@@ -220,7 +265,31 @@ function knock(ctx: BaseAudioContext, k: Knock) {
   }
 }
 
+/** ten seconds of a quiet room with a fire going, looped: a low hush and the odd crackle */
+let hush: AudioBuffer | null = null
+function hushOf(ctx: BaseAudioContext) {
+  if (hush && hush.sampleRate === ctx.sampleRate) return hush
+  const n = ctx.sampleRate * 10
+  hush = ctx.createBuffer(1, n, ctx.sampleRate)
+  const ch = hush.getChannelData(0)
+  let low = 0
+  for (let i = 0; i < n; i++) {
+    low = low * 0.985 + (Math.random() * 2 - 1) * 0.015
+    // fades at both ends, so the loop has no seam
+    ch[i] = low * 1.6 * Math.min(1, i / 9000, (n - i) / 9000)
+  }
+  for (let k = 0; k < 26; k++) {
+    const at = Math.floor(Math.random() * (n - 3000))
+    const loud = 0.05 + Math.random() ** 3 * 0.35
+    const len = 60 + Math.random() * 500
+    for (let i = 0; i < len * 5; i++) ch[at + i] += (Math.random() * 2 - 1) * loud * Math.exp(-i / len)
+  }
+  return hush
+}
+
 interface SoundApi {
+  /** a quiet room in the background, while it's on */
+  ambience: (on: boolean) => void
   muted: boolean
   toggle: () => void
   play: (cue: Cue) => void
@@ -247,6 +316,7 @@ export function setAudioSession(type: 'ambient' | 'play-and-record') {
 export function SoundProvider({ children }: { children: ReactNode }) {
   const [muted, setMuted] = useState(() => load(KEYS.sound) === 'off')
   const ctxRef = useRef<AudioContext | null>(null)
+  const syncNow = useRef(() => {})
   /**
    * The audio was taken away (another app, the lock screen, a call). An iPhone often leaves it stuck
    * after that, silent even when it says it's running, so the next tap starts it afresh.
@@ -264,11 +334,54 @@ export function SoundProvider({ children }: { children: ReactNode }) {
       // an iPhone call or alarm "interrupts" it, and it can stay stuck after
       fresh.onstatechange = () => {
         if ((fresh.state as string) === 'interrupted') stale.current = true
+        syncNow.current()
       }
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {})
     return ctx
   }, [])
+  const roomWanted = useRef(false)
+  const room = useRef<{ ctx: AudioContext; src: AudioBufferSourceNode; gain: GainNode } | null>(null)
+  const quiet = useRef(muted)
+  quiet.current = muted
+  /** starts or stops the room to match what's wanted: never while muted, or with the page out of sight */
+  const syncRoom = useCallback(() => {
+    const ctx = ctxRef.current
+    const want = roomWanted.current && !quiet.current && document.visibilityState === 'visible' && ctx?.state === 'running'
+    const on = room.current
+    if (on && (!want || on.ctx !== ctx)) {
+      room.current = null
+      try {
+        on.gain.gain.setTargetAtTime(0, on.ctx.currentTime, 0.15)
+        on.src.stop(on.ctx.currentTime + 0.8)
+      } catch {
+        /* already gone with its audio */
+      }
+    }
+    if (!want || !ctx || room.current) return
+    const src = ctx.createBufferSource()
+    src.buffer = hushOf(ctx)
+    src.loop = true
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0, ctx.currentTime)
+    gain.gain.setTargetAtTime(0.11, ctx.currentTime, 0.9)
+    src.connect(gain).connect(ctx.destination)
+    src.start()
+    room.current = { ctx, src, gain }
+  }, [])
+  syncNow.current = syncRoom
+  const ambience = useCallback(
+    (on: boolean) => {
+      roomWanted.current = on
+      syncRoom()
+    },
+    [syncRoom],
+  )
+  useEffect(() => {
+    syncRoom()
+    document.addEventListener('visibilitychange', syncRoom)
+    return () => document.removeEventListener('visibilitychange', syncRoom)
+  }, [muted, syncRoom])
   const unlocked = useRef<AudioContext | null>(null)
   /** a tap's wake: also a silent blip, which is what actually unlocks the audio on an iPhone */
   const unlock = useCallback(() => {
@@ -356,7 +469,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const api = useMemo(() => ({ muted, toggle, play }), [muted, toggle, play])
+  const api = useMemo(() => ({ muted, toggle, play, ambience }), [muted, toggle, play, ambience])
   return <SoundContext.Provider value={api}>{children}</SoundContext.Provider>
 }
 

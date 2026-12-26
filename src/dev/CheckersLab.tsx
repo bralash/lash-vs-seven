@@ -39,13 +39,13 @@ export default function CheckersLab() {
   const btn = { fontSize: 14, padding: '8px 12px' }
   return (
     <main className="page">
-      <div className="ckm" style={{ paddingTop: 24 }}>
+      <div className="chm chm--room chm--day ck-street chm--lab" style={{ paddingTop: 24 }}>
         <p className="label">
           Board lab · turn {live.turn}
           {live.chain !== undefined ? ' · keep jumping' : ''} · quiet {live.quiet}
           {live.result ? ` · winner ${live.result.winner}` : ''}
         </p>
-        <div className="ck-stage">
+        <div className="ch-stage">
           <CheckersBoard live={live} mySeat={live.turn} myTurn={!live.result} flipped={flipped} onStep={(f, t) => setLive((l) => play(l, l.turn, f, t) ?? l)} />
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>

@@ -90,19 +90,6 @@
 }
 
 /* ── Results ───────────────────────────────────────────── */
-.qrm-results { gap: 24px; padding-top: clamp(8px, 4vh, 40px); }
-.qrm-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.qrm-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
-.qrm-results__title--win {
-  justify-self: center;
-  width: auto;
-  padding: 0 .15em;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-  transform: rotate(-2deg);
-}
-.qrm-results__line { font-family: var(--display); font-size: clamp(20px, 4.6vw, 28px); text-transform: uppercase; }
 .qr-stats { border-collapse: collapse; border: var(--edge) solid var(--ink); background: var(--slot); box-shadow: var(--shadow-sm); }
 .qr-stats th, .qr-stats td { padding: 10px 12px; border-bottom: 2px solid var(--paper-2); text-align: center; }
 .qr-stats thead th { font-family: var(--display); font-weight: 400; font-size: 18px; text-transform: uppercase; }
@@ -126,5 +113,4 @@ html.is-fullscreen .qr-board { width: min(100% - 10px, max(260px, calc(100dvh - 
     grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
   html.scroll-locked .qr-stage { align-self: center; }
-  html.scroll-locked .qrm .mt-score { padding-block: 6px 8px; }
 }

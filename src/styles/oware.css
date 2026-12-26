@@ -1,49 +1,8 @@
-.owm {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 14px;
-  width: min(1120px, 100%);
-  margin: 0 auto;
-  padding-bottom: 32px;
-}
-.owm > * { width: 100%; }
 /* the board takes all the room it can; the HUD and status stay a readable width */
-.owm > .mt-hud, .owm > .ow-status { max-width: 720px; }
 
 /* ── "First to 25" (centre of the HUD) ─────────────────── */
-.ow-goal {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  min-width: 84px;
-  padding: 6px 10px;
-  background: var(--board);
-  color: var(--paper);
-  box-shadow: var(--shadow-sm);
-}
-.ow-goal .label { color: var(--paper-2); font-size: 10px; }
-.ow-goal strong { font-family: var(--display); font-weight: 400; font-size: 28px; line-height: 1.1; }
-.ow-goal--you { background: var(--hit); color: var(--ink); }
-.ow-goal--you .label { color: var(--ink); }
-
-.ow-status {
-  min-height: 52px;
-  display: grid;
-  place-items: center;
-  padding: 8px 14px;
-  border: var(--edge) solid var(--ink);
-  background: var(--slot);
-  font-family: var(--display);
-  font-size: clamp(18px, 4.6vw, 28px);
-  text-transform: uppercase;
-  text-align: center;
-}
-.ow-status--you { background: var(--hit); }
-.ow-status--result { animation: stamp-in .35s var(--ease-snap) both; }
 
 /* ── Board ─────────────────────────────────────────────── */
-.ow-stage { display: grid; justify-items: center; gap: 12px; }
 .ow-board {
   /* wide and short: as wide as the screen allows, unless the height runs out first (≈2.6 : 1) */
   width: min(100% - 10px, max(300px, calc((100dvh - 330px) * 2.6)), 1100px);
@@ -150,37 +109,11 @@
 }
 
 /* ── Results ───────────────────────────────────────────── */
-.owm-results { gap: 24px; padding-top: clamp(8px, 4vh, 40px); }
-.owm-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.owm-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
-.owm-results__title--win {
-  justify-self: center;
-  width: auto;
-  padding: 0 .15em;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-  transform: rotate(-2deg);
-}
-.owm-results__line { max-width: 40ch; font-family: var(--mono); font-size: 14px; color: var(--ink-soft); }
-.owm-results__cards { align-items: center; }
 
 /* ── Full screen (iPad / desktop): the whole display is the table ── */
-html.is-fullscreen .owm { width: 100%; }
 html.is-fullscreen .ow-board { width: min(100% - 10px, calc((100dvh - 300px) * 2.6), 1500px); }
 
 /* ── Phones during the match: pinned to one screen ─────── */
-@media (width < 900px) {
-  html.scroll-locked .owm {
-    flex: 1;
-    min-height: 0;
-    padding-bottom: 0;
-    gap: 12px;
-    grid-template-rows: auto auto minmax(0, 1fr);
-  }
-  html.scroll-locked .ow-stage { align-self: center; }
-  html.scroll-locked .owm .mt-score { padding-block: 6px 8px; }
-}
 
 /* ── How to play: the walk-through ─────────────────────── */
 .ow-pit--hint { animation: ow-hint .5s ease-in-out infinite alternate; background: var(--hit); }

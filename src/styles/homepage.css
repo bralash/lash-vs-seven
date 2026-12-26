@@ -1,0 +1,259 @@
+/* The homepage. Everything hangs off .home, so the other pages keep their own look. */
+html:has(.home), html:has(.home) body { background: #fffaec; }
+.home {
+  --display: "Bricolage Grotesque", system-ui, sans-serif;
+  --mono: "Bricolage Grotesque", system-ui, sans-serif;
+  --ink: #1c1512;
+  --mute: #6b5f55;
+  --hair: #eadfc8;
+  --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1);
+  font-family: var(--display);
+  color: var(--ink);
+}
+.home h1, .home h2 { font-family: var(--display); font-weight: 700; letter-spacing: -.035em; text-transform: none; }
+.home h2 { margin: 0 0 12px; font-size: clamp(26px, 3.200vw, 34px); line-height: 1.1; }
+.home a:focus-visible, .home button:focus-visible { outline: 3px solid #2d5bff; outline-offset: 3px; }
+
+/* top bar */
+.home .topbar { padding: 14px 0; }
+.home .icon-btn { border: 1px solid var(--hair); border-radius: 50%; min-width: 46px; height: 46px; padding: 0; background: #fff; box-shadow: none; }
+.home .icon-btn { transition: background .2s, transform .35s var(--spring); }
+.home .icon-btn:is(:hover, :active) { box-shadow: none; }
+.home .icon-btn:hover { transform: none; background: #ffeec2; }
+/* the way out stays red on its own pale red (the poster turned its words cream, which vanish here) */
+.home .icon-btn--leave:is(:hover, :active) { background: #ffd9d3; color: #a32a1f; }
+.home .icon-btn:active { transform: scale(.92); }
+.home .icon-btn svg { transition: rotate .4s var(--spring), scale .4s var(--spring); }
+@media (hover: hover) { .home .icon-btn:hover svg { rotate: -8deg; scale: 1.1; } }
+.home-logo { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font-size: 19px; font-weight: 700; letter-spacing: -.03em; }
+.home-logo .logo__mark { width: 46px; height: 46px; margin-inline: -5px -3px; }
+.home-logo i { font-style: normal; color: #d9440d; }
+
+/* the title and the three big cards */
+.home-hero { margin-bottom: clamp(22px, 4vw, 52px); }
+.home-hero h1 { position: relative; width: fit-content; margin: clamp(4px, 3vw, 34px) auto clamp(14px, 3.500vw, 44px); font-size: clamp(32px, 6.200vw, 72px); line-height: 1; text-align: center; }
+.home-scribble { position: absolute; right: 100%; bottom: 74%; width: .8em; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; rotate: -8deg; }
+.home-fan { display: flex; justify-content: center; margin: 0; padding: 0; list-style: none; }
+.home-fan li { flex: 0 1 340px; animation: home-deal .8s calc(var(--i) * 70ms) var(--spring) backwards; }
+.home-fan li:nth-child(1) { order: 2; z-index: 2; margin: 0 -14px; }
+.home-fan li:nth-child(2) { order: 1; rotate: -4deg; translate: 0 26px; }
+.home-fan li:nth-child(3) { order: 3; rotate: 4deg; translate: 0 26px; }
+@keyframes home-deal { from { opacity: 0; transform: translateY(90px) scale(.92); } }
+.home-big {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 440px;
+  padding: 26px 26px 0;
+  border-radius: 48px;
+  overflow: hidden;
+  text-decoration: none;
+  transition: transform .5s var(--spring);
+}
+.home-big__name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 40px; font-weight: 800; line-height: 1; letter-spacing: -.045em; }
+.home em { padding: 4px 9px 5px; border-radius: 99px; background: #ff5a1f; color: #1c1512; font-size: 13px; font-style: normal; font-weight: 700; line-height: 1; letter-spacing: 0; }
+.home-big__say { margin-top: 7px; font-size: 16px; font-weight: 500; line-height: 1.25; letter-spacing: -.01em; }
+.home-scene { position: absolute; left: 50%; bottom: 0; width: min(100%, 340px); translate: -50% 0; overflow: visible; font-family: var(--display); pointer-events: none; }
+@media (hover: hover) {
+  .home-fan li:hover { z-index: 3; }
+  .home-big:hover { transform: translateY(-14px); }
+  .home-row:hover { background: #fff; border-color: #d9caa9; }
+  .home-row:hover .home-icon { rotate: -6deg; scale: 1.06; }
+  .home-pill:hover { border-color: var(--ink); }
+}
+.home-big:active { transform: scale(.98); }
+
+/* what the characters do while they wait for you */
+.home-scene [class^='home-'], .home-twinkle path { transform-box: fill-box; }
+.home-bob { animation: home-bob 3.200s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.home-blink { animation: home-blink 4.600s infinite; transform-origin: 50% 50%; }
+.home-lift { animation: home-lift 2.600s ease-in-out infinite alternate; }
+.home-jump { animation: home-jump 1.100s cubic-bezier(.3, 0, .4, 1) infinite alternate; }
+.home-shade { animation: home-shade 1.100s cubic-bezier(.3, 0, .4, 1) infinite alternate; transform-origin: 50% 50%; }
+.home-swing { animation: home-lift 2.900s ease-in-out infinite alternate; }
+.home-sly { animation: home-sly 5s ease-in-out infinite; transform-origin: 0 100%; }
+.home-glance { animation: home-glance 5s ease-in-out infinite; }
+.home-twinkle path { animation: home-twinkle 2.400s ease-in-out infinite alternate; transform-origin: 50% 50%; }
+.home-twinkle path:nth-child(2) { animation-delay: -1s; }
+.home-twinkle path:nth-child(3) { animation-delay: -1.700s; }
+.home-clap-l, .home-clap-r { animation: home-clap .55s ease-in-out infinite alternate; --turn: 9deg; transform-origin: 100% 100%; }
+.home-clap-r { --turn: -9deg; transform-origin: 0 100%; }
+@keyframes home-clap { to { transform: rotate(var(--turn)); } }
+.home-shake { animation: home-shake .18s linear infinite alternate; }
+@keyframes home-shake { from { transform: translateX(-.7px); } to { transform: translateX(.7px); } }
+@keyframes home-bob { from { transform: rotate(-1.500deg); } to { transform: rotate(2deg); } }
+@keyframes home-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+@keyframes home-lift { to { transform: translateY(-9px); } }
+@keyframes home-jump { from { transform: translateY(5px); } to { transform: translateY(-12px); } }
+@keyframes home-shade { to { transform: scaleX(.78); } }
+@keyframes home-sly { 0%, 45%, 100% { transform: none; } 55%, 85% { transform: translateY(-8px) rotate(5deg); } }
+@keyframes home-glance { 0%, 45%, 100% { transform: translate(0, 0); } 55%, 85% { transform: translate(6px, -7px); } }
+@keyframes home-twinkle { from { transform: scale(.7); } to { transform: scale(1.1); } }
+
+/* the tiles: play again first, then chips, missions, rivals and the Tower, all in one row */
+.home-tiles { display: flex; gap: 12px; margin-bottom: clamp(26px, 4vw, 48px); }
+.home-tiles .corner { flex: 1; min-width: 0; margin: 0; flex-wrap: nowrap; }
+.home-again { flex: 0 0 auto; min-width: 220px; display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 8px; border: 1px solid var(--hair); border-radius: 22px; background: #fff; }
+.home-again a { color: inherit; text-decoration: none; border-radius: 14px; }
+.home-again a:active { transform: scale(.96); }
+.home-again .home-icon { display: block; width: 50px; height: 50px; border-radius: 14px; }
+.home-again__last { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding-right: 8px; }
+.home-again__text { min-width: 0; display: grid; gap: 1px; }
+.home-again small { font-size: 13.5px; color: var(--mute); }
+.home-again b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 700; line-height: 1.2; letter-spacing: -.025em; }
+.home-again i { font-size: 14px; font-style: normal; font-weight: 500; color: var(--mute); }
+.home-again .home-again__more .home-icon { width: 44px; height: 44px; }
+@media (hover: hover) {
+  .home-again a:hover .home-icon { rotate: -6deg; scale: 1.06; }
+}
+@media (width <= 1000px) { .home-tiles { flex-direction: column; gap: 8px; } }
+/* six of them, or five on a small laptop, don't fit beside Play again */
+.home-tiles:has(.corner > :nth-child(6)) { flex-direction: column; }
+@media (width <= 1200px) { .home-tiles:has(.corner > :nth-child(5)) { flex-direction: column; } }
+@media (640px < width <= 1000px) { .home-tiles .corner:has(> :nth-child(5)) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .home-tiles .corner > :nth-child(3n + 2):last-child { grid-column: span 2; } }
+/* the smallest phones: one older game, so the name fits whole */
+@media (width <= 350px) { .home-again__more ~ .home-again__more, .home-again i { display: none; } }
+.home-pill {
+  min-height: 44px; padding: 0 17px; border: 1px solid var(--hair); border-radius: 99px; background: #fff; color: var(--ink);
+  font: 600 15px var(--display); letter-spacing: -.01em; text-decoration: none; cursor: pointer; display: inline-flex; align-items: center;
+}
+.home-pill:active { transform: scale(.96); }
+
+/* chips, missions, rivals, stakes, tower: a soft colour each, with a paper picture on the bottom edge */
+.home-tile { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; height: 68px; padding: 0 0 0 16px; border-radius: 22px; color: inherit; text-decoration: none; transition: transform .4s var(--spring); }
+.home-tile:active { transform: scale(.97); }
+.home-tile__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+/* the name may run over the empty corner above the picture */
+.home-tile__text { position: relative; z-index: 1; }
+.home-tile b { white-space: nowrap; font-size: 19px; font-weight: 700; line-height: 1.15; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.home-tile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; opacity: .8; }
+.home-tile__art { flex: none; align-self: end; display: flex; align-items: flex-end; justify-content: flex-end; height: 100%; overflow: hidden; border-radius: 0 22px 22px 0; transition: transform .4s var(--spring); transform-origin: 70% 100%; }
+.home-tile__art svg { display: block; flex: none; }
+.home-tile__call { position: absolute; top: -6px; right: -4px; display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: 99px; background: #ff5a1f; font-size: 14px; font-style: normal; font-weight: 700; }
+.home-tile--chips { background: #ffe39a; }
+.home-tile--chips .cchip:nth-child(1) { margin: 0 -12px 22px 0; }
+.home-tile--chips .cchip:nth-child(2) { margin: 0 -18px -8px 0; }
+.home-tile--chips .cchip:nth-child(3) { margin: 0 8px 12px 0; }
+.home-tile--missions { background: #dfe6ff; }
+.home-tile--missions .tier-star { width: 32px; height: 32px; margin: 0 -11px 6px 0; }
+.home-tile--missions .tier-star:nth-child(2) { margin-bottom: 29px; }
+.home-tile--missions .tier-star:nth-child(3) { margin-right: 8px; }
+.home-tile--rivals { background: #ffd9d3; }
+.home-tile--rivals .crew-face:nth-child(1) { margin: 0 -16px 6px 0; scale: -1 1; }
+.home-tile--rivals .crew-face:nth-child(2) { margin: 0 6px -8px 0; }
+.home-tile--cards { background: #ffdcc2; }
+.home-tile--cards svg { width: 38px; margin: 0 -20px -14px 0; rotate: -12deg; }
+.home-tile--cards svg + svg { margin: 0 12px -10px 0; rotate: 8deg; }
+.home-tile--stakes { background: #d9efdc; }
+.home-tile--stakes svg { width: 56px; margin: 0 12px -8px 0; rotate: 5deg; }
+.home-tile--hills small { overflow: visible; }
+.home-tile--hills { background: #463f7c; color: #fff6e2; }
+.home-tile--hills .home-tile__art { position: relative; }
+.home-tile--hills .home-tile__hill { position: absolute; right: 0; bottom: 0; width: 104px; }
+.home-tile--hills svg.crew-face { position: relative; margin: 0 10px -3px 0; }
+.home-tile--hills .tw-hearts { gap: 2px; margin-right: 2px; }
+.home-tile--hills .tw-heart { stroke: none; fill: #ff5a4a; }
+.home-tile--hills .tw-heart--gone { fill: #71699f; }
+@media (hover: hover) { .home-tile:hover { transform: translateY(-3px); } .home-tile:hover .home-tile__art { transform: scale(1.09) rotate(-2deg); } }
+
+/* what the inside pages share: title, chips, the dark button, the notes at the bottom */
+.home .soft-title { margin: 0; font-size: 26px; line-height: 1; white-space: nowrap; }
+.soft-chips { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px 0 9px; border-radius: 99px; background: #ffe39a; color: inherit; font-size: 18px; text-decoration: none; }
+.soft-chips { flex: none; }
+.soft-chips b { font-weight: 700; font-variant-numeric: tabular-nums; }
+/* chips are paper too: no ink shadow under them on these pages */
+.home .chip-stack__chip, .home .cchip { filter: none; }
+/* a big pile needs the room: on phones one chip stands for it, so the title always fits */
+@media (width <= 480px) { .soft-chips { gap: 6px; padding: 0 14px 0 8px; } .soft-chips .chip-stack { width: 24px !important; } .soft-chips .chip-stack__chip:not(:last-child) { display: none; } .soft-chips .chip-stack__chip { left: 0 !important; } }
+@media (width <= 350px) { .home .soft-title { font-size: 20px; } .soft-chips { gap: 4px; padding: 0 11px 0 6px; font-size: 16px; } }
+.soft-go { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; padding: 0 22px; border: 0; border-radius: 99px; background: var(--ink); color: #fffaec; font: 700 17px var(--display); letter-spacing: -.01em; cursor: pointer; transition: transform .35s var(--spring), background .15s, color .15s; }
+@media (hover: hover) { .soft-go:hover:not(:disabled) { background: #ff5a1f; color: #1c1512; transform: translateY(-3px) scale(1.04); } }
+.home .soft-go:active { transform: scale(.96); }
+.soft-go:disabled { opacity: .6; }
+.soft-notes { margin-top: 26px; }
+.home .soft-notes h2 { margin: 0 0 10px; font-size: 22px; }
+.soft-notes ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.soft-notes li { padding: 15px 18px 17px; border-radius: 22px; background: #f8efd9; font-size: 15px; line-height: 1.4; color: #5d5147; text-wrap: pretty; }
+.soft-notes li b { display: block; margin-bottom: 3px; font-size: 16.5px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
+
+/* the shelf */
+.home-shelf { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px 20px; margin-bottom: 18px; }
+.home-shelf h2 { margin: 0; }
+/* one bar of equal parts; the dark pill slides under the one that's on */
+.home-bar { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: 510px; padding: 4px; border-radius: 99px; background: #f3e8d0; }
+.home-bar::before { content: ""; position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / 6); border-radius: 99px; background: var(--ink); translate: calc(var(--at) * 100%); transition: translate .45s var(--spring); }
+.home-bar button { position: relative; min-height: 44px; padding: 0; border: 0; border-radius: 99px; background: none; color: #5d5147; font: 600 15px var(--display); letter-spacing: -.01em; cursor: pointer; transition: color .2s; }
+.home-bar button[aria-pressed="true"] { color: #fffaec; }
+.home-solo { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: 600 15px var(--display); letter-spacing: -.01em; cursor: pointer; }
+/* the knob is Ops' little screen: asleep until you want her */
+.home-solo__track { width: 74px; height: 40px; padding: 3px; border-radius: 15px; background: #e4d6b9; transition: background .3s; }
+.home-solo__knob { display: block; width: 40px; height: 34px; border-radius: 12px; background: #35313f; box-shadow: inset 0 -3px 0 #1d1a26; transition: translate .45s var(--spring), rotate .45s var(--spring); }
+.home-solo__knob svg { display: block; width: 100%; height: 100%; fill: none; stroke: #9d96ad; stroke-width: 3; stroke-linecap: round; transition: stroke .2s; }
+.home-solo__knob .is-up { opacity: 0; }
+.home-solo[aria-checked="true"] .home-solo__track { background: #ffc531; }
+.home-solo[aria-checked="true"] .home-solo__knob { translate: 28px; rotate: 360deg; }
+.home-solo[aria-checked="true"] svg { stroke: #ffd23f; }
+.home-solo[aria-checked="true"] .is-up { opacity: 1; }
+.home-solo[aria-checked="true"] .is-down { opacity: 0; }
+/* she opens one eye when you come near */
+@media (hover: hover) { .home-solo[aria-checked="false"]:hover svg { stroke: #ffd23f; } .home-solo[aria-checked="false"]:hover .is-peek { opacity: 1; } .home-solo[aria-checked="false"]:hover .is-lid { opacity: 0; } }
+.home-none { margin: 20px 0; color: var(--mute); }
+/* not enough room for one line: title and switch, then the bar */
+@media (width <= 900px) {
+  .home-shelf { grid-template-columns: 1fr auto; margin-bottom: 14px; }
+  .home-bar { grid-row: 2; grid-column: 1 / -1; width: 100%; }
+}
+@media (width <= 480px) { .home-bar button { font-size: clamp(13px, 3.8vw, 15px); letter-spacing: -.025em; } }
+/* a 3D game: its cube rolls over when you come near */
+.home :is(.home-big, .home-row) em.home-3d { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; background: #dfe6ff; color: #1c1512; white-space: nowrap; }
+.home .home-3d svg { flex: none; display: block; width: 15px; height: auto; transition: rotate .6s var(--spring); }
+@media (hover: hover) { :is(.home-big, .home-row):hover .home-3d svg { rotate: 120deg; } }
+@media (prefers-reduced-motion: reduce) { .home .home-3d svg { transition: none; } }
+.home-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.home-row { display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 10px; border: 1px solid var(--hair); border-radius: 24px; background: #fffdf6; color: inherit; text-decoration: none; transition: background .15s, border-color .15s; }
+.home-row:active { transform: scale(.98); }
+.home-icon { flex: none; width: 60px; height: 60px; padding: 4px; border-radius: 17px; background-image: linear-gradient(135deg, transparent 50%, rgb(60 20 0 / .08) 50%); transition: rotate .4s var(--spring), scale .4s var(--spring); }
+.home-icon svg { display: block; font-family: var(--display); }
+.home-row__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.home-row b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 19px; font-weight: 700; line-height: 1.15; letter-spacing: -.025em; }
+.home-row small { font-size: 14px; color: var(--mute); }
+.home-row__go { width: 20px; fill: none; stroke: #a8977f; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.home-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; margin-top: 44px; }
+.home-foot p { margin: 0; color: var(--mute); }
+
+/* phones: the big cards sit in a row you swipe, the next one peeking in */
+@media (width <= 820px) {
+  .home .topbar { padding: 10px 0; }
+  .home-hero h1 { margin: 4px auto 14px; font-size: clamp(27px, 8.400vw, 48px); }
+  .home-fan {
+    justify-content: flex-start; gap: 12px;
+    margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter);
+    overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 var(--gutter); scrollbar-width: none;
+  }
+  .home-fan::-webkit-scrollbar { display: none; }
+  .home-fan li, .home-fan li:nth-child(n) { flex: 0 0 min(74vw, 320px); order: 0; margin: 0; rotate: none; translate: none; scroll-snap-align: start; }
+  .home-big { height: min(82vw, 46svh, 390px); padding: 18px 20px 0; border-radius: 36px; }
+  .home-big__name { font-size: 32px; }
+  .home-big__say { margin-top: 5px; font-size: 15px; }
+  .home-games { gap: 8px; }
+  .home-hero { margin-bottom: 14px; }
+  .home-scene { width: auto; height: min(100% - 82px, 330px); }
+  .home-scribble { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-fan li, .home-scene * { animation: none; }
+  .home-bar::before, .home-solo__knob { transition: none; }
+}
+/* phones: the tiles pair up two by two, and an odd last one takes the full width */
+@media (width <= 640px) {
+  .home-tiles { margin-bottom: 22px; }
+  .home .corner { gap: 8px; }
+  .home-tile { height: 64px; padding-left: 14px; gap: 0; }
+  .home-tile b { font-size: 18px; } .home-tile small { font-size: 13px; }
+  .home-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (width <= 350px) {
+  .home-tile { padding-left: 11px; gap: 2px; }
+  .home-tile b { font-size: 16.5px; } .home-tile small { font-size: 12.5px; letter-spacing: -.02em; }
+  .home-tile__art { zoom: .74; }
+}

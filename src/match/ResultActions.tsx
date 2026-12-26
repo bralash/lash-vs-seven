@@ -1,4 +1,3 @@
-import { FeedbackButton } from '../components/Feedback'
 import { ShareResult } from './ShareResult'
 import type { CardInput } from './shareCard'
 
@@ -27,12 +26,11 @@ export function ResultActions({ card, message, again = 'Play again', oppName = '
   if (watching) {
     return (
       <div className="mt-result-actions" aria-live="polite">
-        <p className="hint mt-result-actions__note">{oppGone ? 'The match is over' : 'Stay to watch if they rematch'}</p>
+        <p className="mt-result-actions__note">{oppGone ? 'The match is over' : 'Stay to watch if they rematch'}</p>
         <ShareResult card={card} message={message} />
-        <button type="button" className="btn btn--primary btn--lg" onClick={onLeave}>
-          Stop watching <span className="keycap">↵</span>
+        <button type="button" className="soft-go" onClick={onLeave}>
+          Stop watching
         </button>
-        <FeedbackButton game={card.game} className="link-btn mt-result-actions__feedback" />
       </div>
     )
   }
@@ -46,19 +44,17 @@ export function ResultActions({ card, message, again = 'Play again', oppName = '
         : null
   return (
     <div className="mt-result-actions" aria-live="polite">
-      {note && <p className="hint mt-result-actions__note">{note}</p>}
+      {note && <p className="mt-result-actions__note">{note}</p>}
       <ShareResult card={card} message={message} />
       {oppGone ? (
-        <button type="button" className="btn btn--primary btn--lg" onClick={onLeave}>
-          Back to lobby <span className="keycap">↵</span>
+        <button type="button" className="soft-go" onClick={onLeave}>
+          Back to lobby
         </button>
       ) : (
-        <button type="button" className="btn btn--primary btn--lg" onClick={onReady} disabled={imReady}>
+        <button type="button" className="soft-go" onClick={onReady} disabled={imReady}>
           {imReady ? (oppReady ? 'Dealing…' : 'Ready') : oppReady ? 'Rematch' : again}
-          <span className="keycap">↵</span>
         </button>
       )}
-      <FeedbackButton game={card.game} className="link-btn mt-result-actions__feedback" />
     </div>
   )
 }

@@ -5,11 +5,9 @@ import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
-import { Confetti } from '../../match/Confetti'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
@@ -454,17 +452,35 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: GolfSt
   const title = winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`
 
   return (
-    <main className="golf golf-results screen-in">
-      {iWon && <Confetti />}
-      <div className="golf-results__head">
-        <ResultMark winner={winner} />
-        <h1 className={`golf-results__title${iWon ? ' golf-results__title--win' : ''}`}>{title}</h1>
-      </div>
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={sum(0)} score={-sum(0)} meta="Shots" />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={sum(1)} score={-sum(1)} meta="Shots" />
-      </div>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      title={title}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={sum(0)} score={-sum(0)} meta="Shots" />
+            <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={sum(1)} score={-sum(1)} meta="Shots" />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Mini Golf', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={oppGone}
+          onReady={() => {
+            sound('tap')
+            session.ready(me.id)
+          }}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    >
       <table className="golf-card">
         <thead>
           <tr>
@@ -494,21 +510,6 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: GolfSt
           </tr>
         </tbody>
       </table>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Mini Golf', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={oppGone}
-        onReady={() => {
-          sound('tap')
-          session.ready(me.id)
-        }}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    </EndScene>
   )
 }

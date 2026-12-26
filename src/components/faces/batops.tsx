@@ -1,6 +1,6 @@
 import type { Lines } from '../../match/opsLines'
 import type { OpsMood } from '../OpsFace'
-import { BLUSH, DROP, HEARTS, Head, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
+import { BLUSH, DROP, HEARTS, Head, InsideHead, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
 
 /*
  * Batops (he), after Batman: a black cowl with two pointed ears, blank white lenses for eyes, and
@@ -18,11 +18,6 @@ type Own = { /** the bat-signal lit up behind him */ signal?: boolean; /** the c
 
 /** The bat shape, centred on 0,0 about 40 wide (the signal, the batarang, the swarm). */
 export const BAT_PATH = 'M0 -4q2-4 3-6l1 4q5-1 9-5q-1 6 7 9q-6 1-8 6q-3-3-6-1q-2 3-6 5q-4-2-6-5q-3-2-6 1q-2-5-8-6q8-3 7-9q4 4 9 5l1-4q1 2 3 6z'
-
-/** A batarang (a 40×40 box), for his throw. */
-export function BatarangArt() {
-  return <path d={BAT_PATH} transform="translate(20 20) scale(.85)" fill="#3a3d47" stroke={INK} strokeWidth="2.2" strokeLinejoin="round" />
-}
 
 /** The bat-signal: a yellow disc with the bat on it, for his Night Fall (match/Ultimates.tsx). */
 export function SignalArt({ size }: { size: number }) {
@@ -99,7 +94,7 @@ export function Batops({ mood }: { mood: OpsMood }) {
         <path d="M13 14l4-18 11 18zM81 14l-4-18-11 18z" fill={COWL} stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
         <Head fill={COWL}>
           <clipPath id="opsf-bat-clip">
-            <rect x="9" y="10" width="76" height="84" />
+            <InsideHead />
           </clipPath>
           <g clipPath="url(#opsf-bat-clip)">
             {/* his jaw below the cowl: the mask comes down to a point by each cheek */}

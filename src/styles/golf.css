@@ -105,10 +105,6 @@
   text-align: center;
 }
 
-.golf-results { gap: 18px; padding-top: clamp(8px, 4vh, 40px); }
-.golf-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.golf-results__title { font-size: clamp(44px, 12vw, 96px); animation: stamp-in .5s var(--ease-snap) both; }
-.golf-results__title--win { justify-self: center; width: auto; padding: 0 .15em; border: var(--edge) solid var(--ink); background: var(--hit); box-shadow: var(--shadow-lg); transform: rotate(-2deg); }
 
 /* the card: hole by hole */
 .golf-card {
@@ -133,5 +129,5 @@
 html.is-fullscreen .golf-course { height: min(calc(100svh - 150px), calc((100vw - 24px) * 1.56)); }
 
 @media (prefers-reduced-motion: reduce) {
-  .golf-stamp, .golf-results__title, .golf-ready { animation: none; }
+  .golf-stamp, .golf-ready { animation: none; }
 }

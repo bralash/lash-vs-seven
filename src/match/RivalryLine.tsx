@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CardFound } from './CardFound'
 import { MissionLine } from './MissionLine'
 import { Payout } from './Payout'
 import type { RivalryView } from './useRivalry'
@@ -12,6 +13,7 @@ export function RivalryLine({ r }: { r: RivalryView | null }) {
       <>
         <Payout />
         <MissionLine />
+        <CardFound />
       </>
     )
   const shown = r.feats.find((f) => `${f.id}:${f.who}` === open)
@@ -53,6 +55,7 @@ export function RivalryLine({ r }: { r: RivalryView | null }) {
           {shown && <p className="mt-feats__why">{shown.blurb}</p>}
         </>
       )}
+      <CardFound />
     </div>
   )
 }

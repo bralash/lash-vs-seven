@@ -7,11 +7,9 @@ import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, roomPath, type Room } from '../../lobby/rooms'
-import { Confetti } from '../../match/Confetti'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
@@ -790,31 +788,33 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: DashSt
   }
 
   return (
-    <main className="dash dash-results screen-in">
-      {iWon && <Confetti />}
-      <div className="dash-results__head">
-        <ResultMark winner={winner} />
-        <h1 className={`dash-results__title${iWon ? ' dash-results__title--win' : ''}`}>{iWon ? 'You win' : `${seats[winner]?.name ?? 'Ops'} wins`}</h1>
-      </div>
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={me.seat === 0} value={l.wins[0]} meta="Races" />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={me.seat === 1} value={l.wins[1]} meta="Races" />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Flag Dash', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={!session.bot && (room.status === 'abandoned' || !opp?.online)}
-        onReady={() => {
-          sound('tap')
-          session.ready(me.id)
-        }}
-        onLeave={exit.now}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      title={iWon ? 'You win' : `${seats[winner]?.name ?? 'Ops'} wins`}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={me.seat === 0} value={l.wins[0]} meta="Races" />
+            <ScoreCard p={seats[1]} you={me.seat === 1} value={l.wins[1]} meta="Races" />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Flag Dash', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={!session.bot && (room.status === 'abandoned' || !opp?.online)}
+          onReady={() => {
+            sound('tap')
+            session.ready(me.id)
+          }}
+          onLeave={exit.now}
+        />
+      }
+    />
   )
 }

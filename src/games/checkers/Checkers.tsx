@@ -1,11 +1,14 @@
+import { useEffect } from 'react'
 import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
 import { checkersBrain, checkersSense } from './bot'
+import { preloadStreet } from './Board'
 import { CheckersMatch, initialCheckersState } from './CheckersMatch'
 
 const game = gameBySlug('checkers')!
 
 export function Checkers() {
+  useEffect(preloadStreet, [])
   return (
     <Lobby
       game={game}

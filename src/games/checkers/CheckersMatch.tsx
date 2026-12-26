@@ -5,20 +5,18 @@ import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
-import { Confetti } from '../../match/Confetti'
 import { shareLink, shareMessage } from '../../match/share'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { useRivalry } from '../../match/useRivalry'
 import type { CardInput } from '../../match/shareCard'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
-import { CheckersBoard, Piece } from './Board'
+import { CheckersBoard } from './Board'
 import { checkersFeats } from './feats'
 import { QUIET_LIMIT, RESULT_MS, count, freshLive, kings, legalSteps, play, type Live } from './engine'
 import '../../styles/checkers.css'
@@ -63,37 +61,26 @@ export function CheckersMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   const inMatch = !abandoned && !over
 
   useBeforeUnload(inMatch)
-  useScrollLock(inMatch)
+  // until the results: the board mustn't shift while its last move plays out
+  useScrollLock(over ? !showResults : !abandoned)
   const awaySecs = useOpponentAway(GAME, room.code, opp, inMatch)
 
   const myTurn = inMatch && !watching && live.turn === me.seat
 
   const step = (from: number, to: number) => {
     if (!myTurn) return
-    sound('tap')
     session.move<Live>((cur) => play(cur, me.seat, from, to)).catch(() => {})
   }
 
-  // sounds: the opponent's moves, captures, crowning, and how the game ends
-  const lastKey = live.last ? `${live.last.from}-${live.last.to}` : ''
-  const crowns = kings(live.board, 0) + kings(live.board, 1)
-  const seenRef = useRef({ key: lastKey, result: over, crowns })
+  // how the game ends (the board does the pieces' own sounds)
+  const seenRef = useRef(over)
   useEffect(() => {
-    const seen = seenRef.current
-    if (live.last && lastKey !== seen.key) {
-      const piece = live.board[live.last.to]
-      // a watcher hears every move as the other side's
-      const byMe = !watching && (session.local || Number(piece) % 2 === me.seat)
-      if (crowns > seen.crowns) sound('join') // crowned
-      else if (live.last.captured !== undefined) sound(byMe ? 'find' : 'tick')
-      else if (!byMe) sound('tick')
-    }
-    if (live.result && !seen.result) {
+    if (live.result && !seenRef.current) {
       const w = live.result.winner
       sound((session.local || watching ? w !== -1 : w === me.seat) ? 'findBig' : w === -1 ? 'join' : 'end')
     }
-    seenRef.current = { key: lastKey, result: !!live.result, crowns }
-  }, [lastKey, live.last, live.board, live.result, crowns, me.seat, sound, session.local, watching])
+    seenRef.current = !!live.result
+  }, [live.result, me.seat, sound, session.local, watching])
 
   const scoreboard = (
     <>
@@ -130,24 +117,33 @@ export function CheckersMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   // the draw count only matters once it's getting close
   const quietLeft = QUIET_LIMIT - live.quiet
 
-  return (
-    <main className="ckm screen-in">
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={mine(0)} active={session.local && !live.result && live.turn === 0} turn={!live.result && live.turn === 0} value={score(0)} meta={left(live.board, 0)} />
-        <div className={`ck-turn${myTurn ? ' ck-turn--you' : ''}`} aria-live="polite">
-          <span className="label">{over ? 'Done' : quietLeft <= 20 ? `Draw in ${Math.ceil(quietLeft / 2)}` : 'Turn'}</span>
-          <Piece seat={live.result ? (live.result.winner === -1 ? null : live.result.winner) : live.turn} />
-        </div>
-        <ScoreCard p={seats[1]} you={mine(1)} active={session.local && !live.result && live.turn === 1} turn={!live.result && live.turn === 1} value={score(1)} meta={left(live.board, 1)} />
+  const flipped = !session.local && !watching && me.seat === 1
+  /** a player's strip, on their own side of the board */
+  const strip = (s: Seat, side: 'top' | 'bottom') => {
+    const turn = !live.result && live.turn === s
+    return (
+      <div className={`ch-strip ch-strip--${side}${turn ? ' ch-strip--turn' : ''}`}>
+        <ScoreCard p={seats[s]} you={mine(s)} active={session.local && turn} turn={turn} value={score(s)} meta={left(live.board, s)} />
       </div>
+    )
+  }
 
-      <p className={`ck-status${myTurn ? ' ck-status--you' : ''}${mustCapture ? ' ck-status--must' : ''}${live.result ? ' ck-status--result' : ''}`} role="status">
-        {status}
+  return (
+    <main className="chm chm--room chm--day ck-street">
+      {strip(flipped ? 0 : 1, 'top')}
+
+      <p className={`ch-status${myTurn ? ' ch-status--you' : ''}`} role="status">
+        <span>
+          {status}
+          {!over && quietLeft <= 20 && ` · draw in ${Math.ceil(quietLeft / 2)}`}
+        </span>
       </p>
 
-      <div className="ck-stage">
-        <CheckersBoard live={live} mySeat={me.seat} myTurn={myTurn} flipped={!session.local && !watching && me.seat === 1} onStep={step} />
+      <div className="ch-stage">
+        <CheckersBoard live={live} myTurn={myTurn} mySeat={me.seat} flipped={flipped} onStep={step} />
       </div>
+
+      {strip(flipped ? 1 : 0, 'bottom')}
 
       {awaySecs !== null && opp && (
         <AwayNote game={GAME} code={room.code} who={opp} secs={awaySecs} />
@@ -232,33 +228,33 @@ function Results({
   }
 
   return (
-    <main className="ckm ckm-results screen-in">
-      {iWon && <Confetti />}
-      <div className="ckm-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">Match {st.match} · Checkers</p>
-        <h1 className={`ckm-results__title${iWon ? ' ckm-results__title--win' : ''}`}>
-          {winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
-        </h1>
-        <p className="ckm-results__line">{winner === -1 ? 'No captures in 25 moves each' : wonBy}</p>
-      </div>
-      <div className="mt-hud ckm-results__cards">
-        <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} meta={`${COLOUR[0]} · pieces left`} />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} meta={`${COLOUR[1]} · pieces left`} />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Checkers', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={oppGone}
-        onReady={readyUp}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · Checkers</>}
+      title={winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
+      line={winner === -1 ? 'No captures in 25 moves each' : wonBy}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} meta={`${COLOUR[0]} · pieces left`} />
+            <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} meta={`${COLOUR[1]} · pieces left`} />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Checkers', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={oppGone}
+          onReady={readyUp}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    />
   )
 }

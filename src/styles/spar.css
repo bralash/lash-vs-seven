@@ -248,18 +248,6 @@
 .sp-check--bad { padding: 8px 12px; border: 2px solid var(--strike); background: #ffe3dd; color: var(--ink); font-weight: 500; }
 
 /* ── Results ───────────────────────────────────────────── */
-.spm-results { gap: 20px; padding-top: clamp(8px, 4vh, 40px); }
-.spm-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.spm-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
-.spm-results__title--win {
-  justify-self: center;
-  width: auto;
-  padding: 0 .15em;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-}
-.spm-results__cards { align-items: center; }
 .sp-rounds { display: grid; gap: 6px; max-height: 40vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .sp-rounds__row {
   display: grid;
@@ -292,7 +280,6 @@
   }
   html.scroll-locked .spm--many { grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
   html.scroll-locked .sp-table { align-self: center; }
-  html.scroll-locked .spm .mt-score { padding-block: 6px 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -301,7 +288,6 @@
 
 /* ── Three or four players ─────────────────────────────── */
 .sp-hud-many { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; width: 100%; }
-.sp-hud-many .mt-score { text-align: left; padding-inline: 8px; }
 .sp-hud-many .mt-score__n { font-size: clamp(20px, 5vw, 30px); }
 .sp-roundline { margin-top: -6px; text-align: center; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); }
 .sp-opps { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 16px; min-width: 0; }
@@ -325,27 +311,6 @@
 .sp-opp--2 .sp-opp__who { border-left-color: var(--p3); }
 .sp-opp--3 .sp-opp__who { border-left-color: var(--p4); }
 
-.sp-standings { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.sp-standings__row {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 14px;
-  border: var(--edge) solid var(--ink);
-  border-left-width: 10px;
-  background: var(--slot);
-  box-shadow: var(--shadow-sm);
-}
-.sp-standings__row--0 { border-left-color: var(--lash); }
-.sp-standings__row--1 { border-left-color: var(--seven); }
-.sp-standings__row--2 { border-left-color: var(--p3); }
-.sp-standings__row--3 { border-left-color: var(--p4); }
-.sp-standings__row--win { background: #fff6d6; }
-.sp-standings__place { font-family: var(--display); font-size: 20px; color: var(--dim); }
-.sp-standings__who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; }
-.sp-standings__who em { font-style: normal; font-weight: 400; color: var(--ink-soft); }
-.sp-standings__row strong { font-family: var(--display); font-weight: 400; font-size: 28px; }
 
 /* ── Over the table ── */
 .sp-table__right { display: flex; align-items: center; gap: 10px; flex: none; }

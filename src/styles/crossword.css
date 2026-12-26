@@ -209,28 +209,13 @@
 .cw-clue--1 { border-left-color: var(--seven); }
 
 @media (width >= 900px) {
-  .cwm:not(.cwm-results) { width: min(1040px, 100%); }
+  .cwm { width: min(1040px, 100%); }
   .cw-play { grid-template-columns: auto minmax(320px, 1fr); align-items: start; gap: 28px; }
   .cw-grid { --cell: min(44px, calc((100dvh - 300px) / var(--rows))); }
   .cw-lists { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 6px; }
 }
 
 /* ── Results ───────────────────────────────────────────── */
-.cwm-results { gap: 24px; padding-top: clamp(8px, 4vh, 40px); }
-.cwm-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.cwm-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
-.cwm-results__title--win {
-  justify-self: center;
-  width: auto;
-  padding: 0 .15em;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-  transform: rotate(-2deg);
-}
-.cwm-results__line { font-family: var(--display); font-size: clamp(24px, 5vw, 32px); }
-.cwm-results__line span { color: var(--dim); }
-.cwm-results__cards { align-items: center; }
 
 /* the finished grid, woven */
 .cw-cloth { display: grid; justify-items: center; gap: 14px; margin: 0; }
@@ -266,13 +251,11 @@
   html.scroll-locked .cw-stage { container-type: size; position: relative; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 8px; }
   html.scroll-locked .cw-grid { --cell: min(calc((100vw - 2 * var(--gutter) - 16px) / var(--cols)), max(24px, calc((100cqh - 24px) / var(--rows))), 40px); margin-block: auto; }
   html.scroll-locked .cw-answer { display: none; }
-  html.scroll-locked .cwm .mt-score { padding-block: 6px 8px; }
   html.scroll-locked .cw-status { min-height: 0; padding-block: 4px; }
   html.scroll-locked .cw-cluebar__text { min-height: 2.8em; padding-block: 4px; font-size: 14px; }
   html.scroll-locked .cw-key { min-height: 42px; }
 }
 @media (width < 900px) and (height < 740px) {
-  html.scroll-locked .cwm .mt-score { padding-block: 5px 6px; }
   html.scroll-locked .cwm .mt-score__meta { display: none; } /* the stripe on the card is the colour */
   html.scroll-locked .cw-key { min-height: 38px; }
 }

@@ -7,11 +7,9 @@ import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room } from '../../lobby/rooms'
-import { Confetti } from '../../match/Confetti'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
@@ -910,20 +908,37 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Shooto
   }
 
   return (
-    <main className="so so-results screen-in">
-      {iWon && <Confetti />}
-      <div className="so-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">
-          Match {st.match}
-          {sudden ? ' · sudden death' : ''}
-        </p>
-        <h1 className={`so-results__title${iWon ? ' so-results__title--win' : ''}`}>{iWon ? 'You win' : `${seats[winner]?.name ?? 'Ops'} wins`}</h1>
-        <p className="so-results__line">
-          {goals[0]} <span>—</span> {goals[1]}
-        </p>
-        {st.live.result?.why === 'foul' && <p className="so-results__note">A kick didn’t match its lock-in</p>}
-      </div>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match}
+        {sudden ? ' · sudden death' : ''}</>}
+      title={iWon ? 'You win' : `${seats[winner]?.name ?? 'Ops'} wins`}
+      line={st.live.result?.why === 'foul' && 'A kick didn’t match its lock-in'}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={me.seat === 0} value={goals[0]} meta="Scored" />
+            <ScoreCard p={seats[1]} you={me.seat === 1} value={goals[1]} meta="Scored" />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Shootout', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={!session.bot && (room.status === 'abandoned' || !opp?.online)}
+          onReady={() => {
+            sound('tap')
+            session.ready(me.id)
+          }}
+          onLeave={exit.now}
+        />
+      }
+    >
       <div className="so-strip">
         {([0, 1] as Seat[]).map((s) => (
           <div key={s} className="so-strip__row">
@@ -936,25 +951,6 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Shooto
           </div>
         ))}
       </div>
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={me.seat === 0} value={goals[0]} meta="Scored" />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={me.seat === 1} value={goals[1]} meta="Scored" />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Shootout', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={!session.bot && (room.status === 'abandoned' || !opp?.online)}
-        onReady={() => {
-          sound('tap')
-          session.ready(me.id)
-        }}
-        onLeave={exit.now}
-      />
-    </main>
+    </EndScene>
   )
 }

@@ -2,6 +2,7 @@ import { get, onValue, ref, runTransaction } from 'firebase/database'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { db, signIn } from '../lib/firebase'
 import type { Level } from './bot'
+import { countWeek } from './cards'
 
 /*
  * Weekly missions: three small goals a week, the same three for everyone, paying chips once done
@@ -283,7 +284,13 @@ export function useMissions(): WeekView | null {
       stop?.()
     }
   }, [])
-  return st === undefined ? null : viewOf(week, st)
+  const view = st === undefined ? null : viewOf(week, st)
+  // a clean sweep counts towards the trotro and Fan Ice cards
+  const swept = !!view?.bonus.got
+  useEffect(() => {
+    if (swept) countWeek(week)
+  }, [swept, week])
+  return view
 }
 
 /** Collects a finished mission's chips (or the bonus). Returns what it paid, 0 if nothing. */

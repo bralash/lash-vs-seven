@@ -10,14 +10,12 @@ import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import type { OpsSense } from '../../match/bot'
 import { roomPath, seatedPlayers, startMatch, stillIn, type Room } from '../../lobby/rooms'
-import { Confetti } from '../../match/Confetti'
 import { shareLink, shareMessage } from '../../match/share'
 import { ResultActions } from '../../match/ResultActions'
-import { VsBlock } from '../../components/VsBlock'
-import { RivalryLine } from '../../match/RivalryLine'
 import { useRivalryMulti } from '../../match/useRivalry'
 import type { CardInput, SeatN } from '../../match/shareCard'
 import { Countdown } from '../../match/Countdown'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ScoreCard } from '../../match/ScoreCard'
 import type { Seated } from '../../match/types'
@@ -567,37 +565,31 @@ function Results({ room, me, st, rounds, exit }: { room: Room; me: Me; st: Anagr
   const message = many
     ? multiMessage(seated.map((p) => p.name), winner === -1 ? null : name(winner))
     : shareMessage('Anagram Race', GAME, [name(0), name(1)], winner, scoreLine)
-  const winSide = winner !== -1 && seated[winner].seat < 2 ? (seated[winner].seat as 0 | 1) : null
 
   return (
-    <main className="ag ag-results screen-in">
-      {iWon && <Confetti />}
-      <div className="ag-results__head">
-        {winSide !== null && <VsBlock mood="win" side={winSide} eyes size={64} />}
-        <p className="label">
-          Match {st.match} · final{many ? ` · ${seated.length} players` : ''}
-        </p>
-        <h1 className={`ag-results__title${iWon ? ' ag-results__title--win' : ''}`}>{headline}</h1>
-        <p className="ag-results__line">
-          {wins.map((x, i) => (
-            <span key={i}>
-              {i > 0 && <span> — </span>}
-              {x}
-            </span>
-          ))}
-        </p>
-        {many && (
-          <p className="ag-results__who">
-            {seated.map((p, i) => (
-              <span key={p.id} className={`ag-results__name ag-results__name--${p.seat}`}>
-                {p.id === me.id ? 'You' : p.name}
-                {left(i) && ' · left'}
-              </span>
-            ))}
-          </p>
-        )}
-      </div>
-
+    <EndScene
+      game={GAME}
+      winner={winner === -1 ? -1 : seated[winner].seat}
+      places={[...finished].sort((a, b) => wins[b] - wins[a]).map((i) => seated[i].seat)}
+      party={iWon}
+      tight
+      note={<>Match {st.match} · final{many ? ` · ${seated.length} players` : ''}</>}
+      title={headline}
+      cast={seated.map((p, i) => <ScoreCard key={p.id} p={p} you={p.id === me.id} value={left(i) ? '–' : wins[i]} meta={left(i) ? 'left' : 'rounds won'} />)}
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={message}
+          oppName={others.map((p) => p.name).join(' & ') || undefined}
+          imReady={imReady}
+          oppReady={othersReady}
+          oppGone={oppGone}
+          onReady={readyUp}
+          onLeave={exit.now}
+        />
+      }
+    >
       <ol className="ag-rounds">
         {rounds.map((x, i) => {
           const solver = solverOf(x)
@@ -612,19 +604,7 @@ function Results({ room, me, st, rounds, exit }: { room: Room; me: Me; st: Anagr
           )
         })}
       </ol>
-
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={message}
-        oppName={others.map((p) => p.name).join(' & ') || undefined}
-        imReady={imReady}
-        oppReady={othersReady}
-        oppGone={oppGone}
-        onReady={readyUp}
-        onLeave={exit.now}
-      />
-    </main>
+    </EndScene>
   )
 }
 

@@ -4,18 +4,16 @@ import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
-import { Confetti } from '../../match/Confetti'
 import { shareLink, shareMessage } from '../../match/share'
 import { ResultActions } from '../../match/ResultActions'
 import { VsBlock } from '../../components/VsBlock'
-import { ResultMark } from '../../match/ResultMark'
 import { BOT_NAME, BOT_SEAT } from '../../match/bot'
 import { loadDictionary } from '../../lib/dictionary'
 import { fitting, opsWord } from './bot'
-import { RivalryLine } from '../../match/RivalryLine'
 import { useRivalry } from '../../match/useRivalry'
 import { hangmanFeats } from './feats'
 import type { CardInput } from '../../match/shareCard'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useOpsLevel, useSession, useVsOps } from '../../match/session'
@@ -415,16 +413,34 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Hangma
   }
 
   return (
-    <main className="hmm hmm-results screen-in">
-      {iWon && <Confetti />}
-      <div className="hmm-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">Match {st.match} · Hangman</p>
-        <h1 className={`hmm-results__title${iWon ? ' hmm-results__title--win' : ''}`}>
-          {winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${names[winner]} wins`}
-        </h1>
-        {settled && <p className="hmm-results__tie">One round each, settled on {settled}</p>}
-      </div>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · Hangman</>}
+      title={winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${names[winner]} wins`}
+      line={settled && `One round each, settled on ${settled}`}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} meta="rounds won" />
+            <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} meta="rounds won" />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Hangman', GAME, names, winner, settled ? `${scoreLine} (${settled})` : scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={oppGone}
+          onReady={() => (sound('tap'), session.ready(me.id))}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    >
       <ol className="hm-rounds">
         {rounds.map((r, i) => {
           const wnr = roundWinner(r)
@@ -439,23 +455,6 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Hangma
           )
         })}
       </ol>
-      <div className="mt-hud hmm-results__cards">
-        <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} meta="rounds won" />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} meta="rounds won" />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Hangman', GAME, names, winner, settled ? `${scoreLine} (${settled})` : scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={oppGone}
-        onReady={() => (sound('tap'), session.ready(me.id))}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    </EndScene>
   )
 }

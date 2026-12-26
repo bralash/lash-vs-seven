@@ -4,6 +4,8 @@ import { lineFor, linesFor, type LineKey } from '../match/opsLines'
 import { usePlayerLook } from '../match/looks'
 import { useVsOps } from '../match/session'
 import { OPS_LOOK, OPS_STYLES, OpsFace, pronounsOf, type BaseMood, type OpsMood } from './OpsFace'
+import { PAPER } from './crew/paper'
+import { PaperFigure } from './crew/paper/kit'
 import '../styles/pokeops.css'
 
 /**
@@ -46,7 +48,7 @@ const SHOW_MS = 1800
 const COOL_MS = 1500
 const SULK_MS = 4000
 
-export function PokeOps({ rest = 'idle', size }: { rest?: BaseMood; size: number }) {
+export function PokeOps({ rest = 'idle', size = 64, paper }: { rest?: BaseMood; size?: number; /** head to toe in paper instead, looking like this until she's poked */ paper?: OpsMood }) {
   const { play } = useSound()
   // in a match against her, whoever she's playing as (a Tower floor's guardian); otherwise herself
   const playing = usePlayerLook('p1')
@@ -136,7 +138,7 @@ export function PokeOps({ rest = 'idle', size }: { rest?: BaseMood; size: number
         onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), poke())}
       >
-        <OpsFace key={say ? say.n : rest} look={look} mood={say?.mood ?? rest} size={size} />
+        {paper ? <PaperFigure key={say ? say.n : paper} who={PAPER[look]} mood={say?.mood ?? paper} plain /> : <OpsFace key={say ? say.n : rest} look={look} mood={say?.mood ?? rest} size={size} />}
       </button>
       {say && (
         <span key={say.n} className="poke__said" role="status">

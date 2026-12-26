@@ -150,24 +150,11 @@
 .bw-set__lock { justify-self: center; }
 
 /* ── Results ───────────────────────────────────────────── */
-.bwm-results { gap: 18px; padding-top: clamp(8px, 3vh, 32px); }
-.bwm-results__head { display: grid; justify-items: center; gap: 8px; text-align: center; }
-.bwm-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
-.bwm-results__title--win {
-  justify-self: center;
-  width: auto;
-  padding: 0 .15em;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-  transform: rotate(-2deg);
-}
 
 /* ── Short phones: hiding a word and guessing both fit one screen ───────── */
 @media (width < 900px) and (height < 740px) {
-  .bwm:not(.bwm-results) { gap: 8px; padding-bottom: 12px; }
-  .bwm:not(.bwm-results) .mt-score { padding-block: 5px 6px; }
-  .bwm:not(.bwm-results) .mt-score__meta { display: none; } /* the round in the middle says the same */
+  .bwm { gap: 8px; padding-bottom: 12px; }
+  .bwm .mt-score__meta { display: none; } /* the round in the middle says the same */
   .bw-status { min-height: 38px; padding-block: 4px; }
   .bw-boards { padding-block: 8px; }
   .bw-board { gap: 6px; }
@@ -186,7 +173,7 @@
 }
 @media (width < 900px) and (height < 600px) {
   .bw-key { min-height: 37px; }
-  .bwm:not(.bwm-results) { gap: 6px; }
+  .bwm { gap: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

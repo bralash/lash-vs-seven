@@ -7,11 +7,9 @@ import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { roomPath, seatedPlayers, stillIn, type Room } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
-import { Confetti } from '../../match/Confetti'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession, useVsOps } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
@@ -751,42 +749,31 @@ function Results({ room, me, st, players, exit, checkLine }: { room: Room; me: M
   const message = many ? multiMessage(standing.map(name), winner === -1 ? null : name(winner)) : shareMessage('Uno', GAME, [name(0), name(1)], winner, scoreLine)
 
   return (
-    <main className="spm spm-results screen-in">
-      {iWon && <Confetti />}
-      <div className="spm-results__head">
-        <ResultMark winner={(winner < 2 ? winner : -1) as 0 | 1 | -1} />
-        <p className="label">
-          Match {st.match} · Uno{many ? ` · ${players.filter(Boolean).length} players` : ''}
-        </p>
-        <h1 className={`spm-results__title${iWon ? ' spm-results__title--win' : ''}`}>{winner === -1 ? 'No winner' : iWon && !noYou ? 'You win' : `${name(winner)} wins`}</h1>
-      </div>
-      <ol className="sp-standings">
-        {[...standing, ...gone].map((k, i) => (
-          <li key={k} className={`sp-standings__row sp-standings__row--${k}${k === winner ? ' sp-standings__row--win' : ''}`}>
-            <span className="sp-standings__place">{seats.includes(k) ? i + 1 : '–'}</span>
-            <span className="sp-standings__who">
-              {name(k)}
-              {!noYou && k === me.seatN && <em> · you</em>}
-              {!seats.includes(k) && <em> · left</em>}
-            </span>
-            <strong>{!seats.includes(k) ? '' : k === winner ? 'Out' : `${left(k)} left`}</strong>
-          </li>
-        ))}
-      </ol>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      places={standing}
+      party={iWon}
+      note={<>Match {st.match} · Uno{many ? ` · ${players.filter(Boolean).length} players` : ''}</>}
+      title={winner === -1 ? 'No winner' : iWon && !noYou ? 'You win' : `${name(winner)} wins`}
+      cast={[...standing, ...gone].map((k) => <ScoreCard key={k} p={players[k]} you={!noYou && k === me.seatN} value={seats.includes(k) ? k === winner ? 'Out' : left(k) : '–'} meta={seats.includes(k) ? k === winner ? 'first' : left(k) === 1 ? 'card left' : 'cards left' : 'left'} />)}
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={message}
+          oppName={others.map((p) => p.name).join(' & ') || undefined}
+          imReady={imReady}
+          oppReady={othersReady}
+          oppGone={oppGone}
+          onReady={() => (sound('tap'), session.ready(me.id))}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    >
       {checkLine && <p className="sp-check uno-results__check">{checkLine}</p>}
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={message}
-        oppName={others.map((p) => p.name).join(' & ') || undefined}
-        imReady={imReady}
-        oppReady={othersReady}
-        oppGone={oppGone}
-        onReady={() => (sound('tap'), session.ready(me.id))}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    </EndScene>
   )
 }
 

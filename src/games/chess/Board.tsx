@@ -1,7 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useSound } from '../../lib/sound'
 import { useBoard3D } from './board3d/useBoard3D'
-import { KIND_NAME, N, checkOn, kindOf, legalSteps, squareName, type Live, type Promo } from './engine'
+import { KIND_NAME, N, checkOn, kindOf, legalSteps, squareName, takenBy, type Live, type Promo } from './engine'
 import { PieceArt } from './pieces'
+import type { Landing } from './board3d/scene'
+
+const KNOCK = { move: 'woodMove', take: 'woodTake', fall: 'woodFall' } as const
 
 interface Props {
   live: Live
@@ -36,7 +40,15 @@ export function ChessBoard({ live, myTurn, flipped, onMove }: Props) {
   /** the move just dropped by hand is already where it should be: don't slide it in again */
   const dropped = useRef('')
 
-  const { scene, host } = useBoard3D(() => !!press.current)
+  const { play: sound } = useSound()
+  const { scene, host, waiting } = useBoard3D(() => !!press.current, (how: Landing) => sound(KNOCK[how]))
+  // the 3D board says when a piece touches down; the flat one's moves are over at once
+  const heard = useRef(live.turns)
+  useEffect(() => {
+    if (live.turns === heard.current) return
+    heard.current = live.turns
+    if (!scene && live.last) sound(live.last.took ? 'woodTake' : 'woodMove')
+  }, [live.turns, live.last, scene, sound])
 
   // a new position: whatever was half-done on the old one is off
   useEffect(() => {
@@ -137,9 +149,13 @@ export function ChessBoard({ live, myTurn, flipped, onMove }: Props) {
   const last = live.last
   const loser = live.result && live.result.winner !== -1 ? (live.result.winner === live.starter ? 'k' : 'K') : null
 
+  // what each side has taken, in the colour it was
+  const white = takenBy(live, live.starter).join('')
+  const black = takenBy(live, live.starter === 0 ? 1 : 0).join('').toUpperCase()
+
   useLayoutEffect(() => {
-    scene?.set({ board: live.board, turns: live.turns, last: live.last, flipped, fallen: loser ? live.board.indexOf(loser) : undefined })
-  }, [scene, live.board, live.turns, live.last, flipped, loser])
+    scene?.set({ board: live.board, turns: live.turns, last: live.last, flipped, taken: [white, black], fallen: loser ? live.board.indexOf(loser) : undefined })
+  }, [scene, live.board, live.turns, live.last, flipped, loser, white, black])
   const marks = {
     selected,
     targets: [...targets.values()].map((s) => ({ i: s.to, takes: s.takes })),
@@ -167,7 +183,7 @@ export function ChessBoard({ live, myTurn, flipped, onMove }: Props) {
   return (
     <div
       ref={boardRef}
-      className={`ch-board${myTurn ? ' ch-board--live' : ''}${live.result ? ' ch-board--over' : ''}${drag ? ' ch-board--dragging' : ''}${scene ? ' ch-board--3d' : ''}`}
+      className={`ch-board${myTurn ? ' ch-board--live' : ''}${live.result ? ' ch-board--over' : ''}${drag ? ' ch-board--dragging' : ''}${scene ? ' ch-board--3d' : waiting ? ' ch-board--wait' : ''}`}
       role="group"
       aria-label="Chess board"
       onPointerDown={down}
@@ -258,15 +274,5 @@ export function ChessBoard({ live, myTurn, flipped, onMove }: Props) {
         </div>
       )}
     </div>
-  )
-}
-
-/** A small king for the HUD (whose turn) — a draw shows "=". */
-export function TurnPiece({ white }: { white: boolean | null }) {
-  if (white === null) return <span className="ch-mini ch-mini--draw">=</span>
-  return (
-    <span className="ch-mini">
-      <PieceArt kind="k" white={white} />
-    </span>
   )
 }

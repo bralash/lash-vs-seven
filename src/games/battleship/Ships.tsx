@@ -11,17 +11,16 @@ import destroyer from './sprites/destroyer.webp'
 import destroyerSunk from './sprites/destroyer-sunk.webp'
 
 /*
- * Ship sprites, bow to the right. Each intact/sunk pair shares one canvas, so the wreck lands exactly
- * where the ship was. `hull` is the ship's body inside that canvas (masts, smoke and flames left out):
- * it's what gets fitted to the ship's squares, and everything else spills over.
- * Sizes are in sprite pixels (art/battleship-chatgpt/ holds the full-size originals).
+ * Pictures of the folded ships (board3d/ships.ts) from above, bow to the right: for the flat board and the row of
+ * ships still afloat. Each intact/sunk pair is the same size. `hull` is the part of the picture that's fitted
+ * to the ship's squares.
  */
 const ART: Record<ShipId, { src: string; sunk: string; w: number; h: number; hull: { x: number; y: number; w: number; h: number } }> = {
-  carrier: { src: carrier, sunk: carrierSunk, w: 700, h: 208, hull: { x: 0, y: 39, w: 700, h: 166 } },
-  battleship: { src: battleship, sunk: battleshipSunk, w: 564, h: 124, hull: { x: 0, y: 32, w: 560, h: 90 } },
-  cruiser: { src: cruiser, sunk: cruiserSunk, w: 420, h: 117, hull: { x: 0, y: 35, w: 420, h: 78 } },
-  submarine: { src: submarine, sunk: submarineSunk, w: 420, h: 85, hull: { x: 0, y: 16, w: 420, h: 63 } },
-  destroyer: { src: destroyer, sunk: destroyerSunk, w: 280, h: 82, hull: { x: 0, y: 31, w: 280, h: 48 } },
+  carrier: { src: carrier, sunk: carrierSunk, w: 672, h: 128, hull: { x: 0, y: 0, w: 672, h: 128 } },
+  battleship: { src: battleship, sunk: battleshipSunk, w: 532, h: 106, hull: { x: 0, y: 0, w: 532, h: 106 } },
+  cruiser: { src: cruiser, sunk: cruiserSunk, w: 392, h: 89, hull: { x: 0, y: 0, w: 392, h: 89 } },
+  submarine: { src: submarine, sunk: submarineSunk, w: 392, h: 106, hull: { x: 0, y: 0, w: 392, h: 106 } },
+  destroyer: { src: destroyer, sunk: destroyerSunk, w: 252, h: 75, hull: { x: 0, y: 0, w: 252, h: 75 } },
 }
 
 /** How wide a ship's body is drawn across the board, in squares: chunky art is squeezed, slim art widened. */

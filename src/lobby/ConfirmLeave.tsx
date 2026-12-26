@@ -33,10 +33,10 @@ export function ConfirmLeave({ kind, other, carryOn, stake, tower, onStay, onLea
   const copy =
     kind === 'local' && tower
       ? {
-          title: 'Leave this floor?',
-          body: 'It counts as losing the floor, so you’ll lose a heart.',
+          title: 'Leave this hill?',
+          body: 'It counts as losing the hill, so you’ll lose a heart.',
           stay: 'Keep playing',
-          leave: 'Leave floor',
+          leave: 'Leave hill',
         }
       : kind === 'local'
       ? {

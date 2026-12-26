@@ -5,13 +5,11 @@ import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
-import { Confetti } from '../../match/Confetti'
 import { shareLink, shareMessage } from '../../match/share'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { useRivalry } from '../../match/useRivalry'
 import type { CardInput } from '../../match/shareCard'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
@@ -215,37 +213,32 @@ function Results({
   }
 
   return (
-    <main className="ttt ttt-results screen-in">
-      {iWon && <Confetti />}
-      <div className="ttt-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">
-          Match {st.match} · first to {st.target}
-        </p>
-        <h1 className={`ttt-results__title${iWon ? ' ttt-results__title--win' : ''}`}>
-          {iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
-        </h1>
-        <p className="ttt-results__line">
-          {s[0]} <span>—</span> {s[1]}
-        </p>
-      </div>
-      <div className="mt-hud ttt-results__cards">
-        <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} meta={MARK[0]} />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} meta={MARK[1]} />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Tic-Tac-Toe', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={oppGone}
-        onReady={readyUp}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · first to {st.target}</>}
+      title={iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} meta={MARK[0]} />
+            <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} meta={MARK[1]} />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Tic-Tac-Toe', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={oppGone}
+          onReady={readyUp}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    />
   )
 }

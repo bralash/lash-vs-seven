@@ -3,4 +3,4 @@ dist
 .firebase
 *.log
 *.tsbuildinfo
-brag-output
+brag-output*

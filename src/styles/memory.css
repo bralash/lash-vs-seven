@@ -109,18 +109,6 @@
 .mem-check { text-align: center; }
 
 /* ── Results ───────────────────────────────────────────── */
-.memm-results { gap: 18px; padding-top: clamp(8px, 3vh, 32px); }
-.memm-results__head { display: grid; justify-items: center; gap: 8px; text-align: center; }
-.memm-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
-.memm-results__title--win {
-  justify-self: center;
-  width: auto;
-  padding: 0 .15em;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-  transform: rotate(-2deg);
-}
 
 @media (prefers-reduced-motion: reduce) {
   .mem-card__inner { transition: none; }

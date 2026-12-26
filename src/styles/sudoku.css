@@ -182,20 +182,6 @@
 .su-handoff__line { font-family: var(--display); font-size: clamp(18px, 4.6vw, 24px); text-transform: uppercase; margin: 0; }
 
 /* ── Results ───────────────────────────────────────────── */
-.sum-results { gap: 24px; padding-top: clamp(8px, 4vh, 40px); }
-.sum-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.sum-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
-.sum-results__title--win {
-  justify-self: center;
-  width: auto;
-  padding: 0 .15em;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-  transform: rotate(-2deg);
-}
-.sum-results__line { font-family: var(--display); font-size: clamp(20px, 4.6vw, 28px); text-transform: uppercase; }
-.sum-results__cards { align-items: center; }
 
 /* ── Phones during the match: pinned to one screen ─────── */
 @media (width < 900px) {

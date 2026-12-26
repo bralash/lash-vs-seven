@@ -1,36 +1,41 @@
-import { Link } from 'react-router-dom'
+import { useId } from 'react'
 
-/** The mark: an L (Lash) and a 7 (Seven) locked into a square, on a 64-unit grid with the tile at 2–56.
- *  Shared with the share card (Path2D), and mirrored by public/favicon.svg. */
-export const MARK_L = 'M11 11H21V38H31V48H11Z'
-/** the 7 is the L turned half a circle: Lash and Seven are the same piece, facing off */
-export const MARK_7 = 'M47 48H37V21H27V11H47Z'
+/* The logo: a playing card, half Lash and half Seven. The 7 is the L turned half a circle, so whichever
+   way up you hold it, it says the same thing. Drawn in a 100×100 box; also used by the shared result
+   picture (Path2D). public/favicon.svg is the same card standing straight with thicker letters, for tiny
+   sizes, and the app icons and share.jpg are photographed from /dev/sharepic (see there). */
+
+export const CARD = 'M27 4H73A10 10 0 0 1 83 14V86A10 10 0 0 1 73 96H27A10 10 0 0 1 17 86V14A10 10 0 0 1 27 4Z'
+/** the two halves, each folded once: path, colour */
+export const CARD_FOLDS = [
+  ['M17 4L83 96H17Z', '#ff7a3d'],
+  ['M17 4L50 50L17 96Z', '#ff9b66'],
+  ['M83 96L17 4H83Z', '#3f5fd8'],
+  ['M83 96L50 50L83 4Z', '#5b7cf5'],
+] as const
+/** the L, and the side of it that's folded into shade */
+export const CARD_L = 'M24 41H40.500V71.500H60V88H24Z'
+export const CARD_L_FOLD = 'M24 88L40.500 71.500H60V88Z'
+export const CARD_TILT = 9
+export const CARD_PAPER = ['#fffaec', '#f6ead0'] as const
+
+const L = () => (
+  <>
+    <path d={CARD_L} fill={CARD_PAPER[0]} />
+    <path d={CARD_L_FOLD} fill={CARD_PAPER[1]} />
+  </>
+)
 
 export function LogoMark({ className = 'logo__mark' }: { className?: string }) {
+  const id = useId()
   return (
-    <svg className={className} viewBox="0 0 62 62" aria-hidden="true">
-      <rect x="8" y="8" width="54" height="54" fill="#121016" />
-      <rect x="2" y="2" width="54" height="54" fill="#ffd23f" stroke="#121016" strokeWidth="4" />
-      <g fill="#121016" transform="translate(2.5 2.5)">
-        <path d={MARK_L} />
-        <path d={MARK_7} />
-      </g>
-      <g stroke="#121016" strokeWidth="2.5">
-        <path d={MARK_L} fill="#ff5a1f" />
-        <path d={MARK_7} fill="#2d5bff" />
+    <svg className={className} viewBox="0 0 100 100" aria-hidden="true">
+      <clipPath id={id}><path d={CARD} /></clipPath>
+      <g transform={`rotate(${CARD_TILT} 50 50)`}>
+        <g clipPath={`url(#${id})`}>{CARD_FOLDS.map(([d, fill]) => <path key={d} d={d} fill={fill} />)}</g>
+        <L />
+        <g transform="rotate(180 50 50)"><L /></g>
       </g>
     </svg>
-  )
-}
-
-export function Logo() {
-  return (
-    <Link to="/" className="logo" aria-label="Lash vs Seven — all games">
-      <LogoMark />
-      <span className="logo__word" aria-hidden="true">
-        <span>Lash <span className="vs">vs</span></span>
-        <span>Seven</span>
-      </span>
-    </Link>
   )
 }

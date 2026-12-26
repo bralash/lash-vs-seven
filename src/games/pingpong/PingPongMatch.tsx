@@ -7,11 +7,9 @@ import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, roomPath, type Room } from '../../lobby/rooms'
-import { Confetti } from '../../match/Confetti'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
@@ -25,9 +23,11 @@ import {
   BAT_REACH,
   BAT_X,
   BAT_Y,
+  FLOOR_Z,
   GONE_Y,
   HIT_Y,
   NET_Y,
+  NET_Z,
   POINTS,
   RESULT_MS,
   SERVE_Y,
@@ -97,13 +97,18 @@ const CAM = FAR_S / (1 - FAR_S)
 /** where the table's lines would meet, above the far end */
 const HORIZON = (FAR_Y - FAR_S * NEAR_Y) / (1 - FAR_S)
 
-/** your bat moves this much further than your thumb, so short movements cover your whole half */
-const GAIN = 1.9
-/** how much of the ball's move off centre (or your bat's, with no ball in play) the camera follows, and how gently it catches up (ms) */
-const PAN = 0.5
-const CAM_EASE = 220
-/** a thumb's movement in table lengths (fixed, so the trackpad feels the same wherever the bat is) */
-const TRACK_LEN = 340
+/** how much of the ball's move off centre the camera follows, and how gently it catches up (ms) */
+const PAN = 0.65
+const CAM_EASE = 240
+/** a ball flying off wide isn't chased further than this */
+const CAM_MAX = 110
+/** your bat is held up at about the height the ball hops to, and the middle of its blade sits this far above your thumb (which has the handle) */
+const BAT_Z = 0.3
+const GRIP = 42
+/** serving, the ball waits just over the top of your bat, where you can see it */
+const SERVE_BALL = { ahead: 0.1, z: 0.45 }
+/** how quickly the bat comes to your thumb (ms): next to nothing, but it glides rather than jumps when you put it down somewhere new */
+const BAT_EASE = 16
 
 /** behind your end things grow at half the rate the perspective would give, so the bat stays on screen */
 const BEHIND = 0.5
@@ -115,17 +120,16 @@ function proj(x: number, y: number, z = 0) {
   const s = scaleAt(y)
   return { px: VW / 2 + x * NEAR_HALF * s, py: HORIZON + (NEAR_Y - HORIZON) * s - z * 70 * s, s }
 }
-/** the other way: a spot on the drawing to the table (at z 0) */
-function unproj(px: number, py: number) {
-  const s = Math.max(0.2, (py - HORIZON) / (NEAR_Y - HORIZON))
+/** the other way: where over the table something `z` up is, from its spot on the drawing */
+function unproj(px: number, py: number, z = 0) {
+  const s = Math.max(0.2, (py - HORIZON) / (NEAR_Y - HORIZON - z * 70))
   return { x: (px - VW / 2) / (NEAR_HALF * s), y: s <= 1 ? CAM / s - CAM : ((1 - s) * CAM) / BEHIND }
 }
 /** the net's height, at its depth; the table top's thickness at your end */
-const NET_H = Math.round(26 * scaleAt(0.5))
+const NET_H = Math.round(70 * NET_Z * scaleAt(0.5))
 const EDGE = 12
-/** where the hall's wall meets the floor, and how far below the table top the floor is (in ball heights) */
+/** where the hall's wall meets the floor */
 const SEAM = 160
-const FLOOR_Z = -1.4
 /** the ball and its marks shrink less than true size at the far end, so you can still see them there */
 const seen = (s: number) => s ** 0.6
 const corner = (x: number, y: number) => {
@@ -236,8 +240,8 @@ export function PingPongMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   const worldEl = useRef<SVGGElement>(null)
   const hallEl = useRef<SVGGElement>(null)
   const cam = useRef(0)
-  /** a mouse points straight at the spot, so the camera stays put for it (sliding would pull the bat out from under the pointer) */
-  const pointing = useRef(false)
+  /** where your thumb (or the mouse) was last, on the screen: the bat stays with it as the camera slides */
+  const hold = useRef<{ x: number; y: number } | null>(null)
   const [fill, setFill] = useState(fillsScreen)
   useEffect(() => {
     const onResize = () => setFill(fillsScreen())
@@ -362,7 +366,7 @@ export function PingPongMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
     }
   }, [live.result, live.game, live.points, seatOf, oppName])
 
-  /* ── your bat: moved like a trackpad, it hits whatever it meets ── */
+  /* ── your bat: held by its handle, it hits whatever it meets ── */
   /** the thumb's (or mouse's) recent path, in screen px and event times */
   const path = useRef<{ x: number; y: number; t: number }[]>([])
   const touching = useRef(false)
@@ -385,15 +389,15 @@ export function PingPongMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
       const off = b.x - r.myX
       const v = (f.bounce.y - b.y) / Math.max(0.01, f.bounce.y - f.to.y)
       const c = contact(v)
-      const shot = readStroke(recent(140, now), c.err, off)
+      const shot = readStroke(recent(200, now), c.err, off, b.x)
       // a hard push into a ball sitting up high: a smash, flat out and easier to place
       const smash = b.z >= SMASH_Z && shot.power >= SMASH_PUSH
       shot.power = smash ? 1 : c.power(shot.power)
       if (smash) Object.assign(shot, { smash, err: shot.err * 0.5, top: Math.max(shot.top, 0.4) })
-      // off the middle of the bat it goes astray
-      shot.err = Math.max(shot.err, batErr(off) * 0.85)
+      // only the edge of the bat sends it astray
+      shot.err = Math.max(shot.err, batErr(off))
       setHint(false)
-      r.flight = plan(0, b.x, shot, r.clock, Math.random, b.y)
+      r.flight = plan(0, b.x, shot, r.clock, Math.random, b.y, b.z)
       r.hits++
       send(r.flight)
       r.swingAt = r.clock
@@ -406,44 +410,30 @@ export function PingPongMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
 
   const down = (e: ReactPointerEvent) => {
     if (!inMatch) return
-    pointing.current = e.pointerType === 'mouse'
+    hold.current = { x: e.clientX, y: e.clientY }
     e.currentTarget.setPointerCapture?.(e.pointerId)
     touching.current = true
     path.current = [{ x: e.clientX, y: e.clientY, t: e.timeStamp }]
-    if (e.pointerType === 'mouse') aimMouse(e)
   }
-  /** a mouse just points: the bat goes to the spot under it */
-  const aimMouse = (e: ReactPointerEvent) => {
+  /** the bat goes to your thumb: its blade just above it, over the table wherever the camera has slid to */
+  const toThumb = (dt: number) => {
     const m = tableEl.current?.getScreenCTM()
-    if (!m?.a) return
-    // the spot on the table under the pointer (the scene can be scaled and cropped to fill the screen),
-    // wherever the camera has slid to
-    const px = (e.clientX - m.e) / m.a + cam.current
-    const py = (e.clientY - m.f) / m.d
+    const h = hold.current
+    if (!m?.a || !h) return
+    const at = unproj((h.x - m.e) / m.a + cam.current, (h.y - m.f) / m.d - GRIP, BAT_Z)
     const r = rally.current
-    const at = unproj(px, py)
-    r.myX = at.x
-    r.myY = at.y
+    const k = 1 - Math.exp(-dt / BAT_EASE)
+    r.myX += (at.x - r.myX) * k
+    r.myY += (at.y - r.myY) * k
     keepBat()
   }
+  const toThumbRef = useRef(toThumb)
+  toThumbRef.current = toThumb
   const moveP = (e: ReactPointerEvent) => {
-    pointing.current = e.pointerType === 'mouse'
-    if (e.pointerType === 'mouse') {
-      track(e)
-      aimMouse(e)
-    } else {
-      if (!touching.current) return
-      // a thumb moves the bat by however far it moves (a little further), like a trackpad
-      const last = path.current[path.current.length - 1]
-      track(e)
-      if (!last) return
-      // by screen pixels, not the drawing's scale, so it feels the same however big the scene is
-      const k = GAIN
-      const r = rally.current
-      r.myX += ((e.clientX - last.x) * k) / NEAR_HALF
-      r.myY -= ((e.clientY - last.y) * k) / TRACK_LEN
-      keepBat()
-    }
+    // a mouse moves the bat just by pointing; a thumb has to be down
+    if (e.pointerType !== 'mouse' && !touching.current) return
+    track(e)
+    hold.current = { x: e.clientX, y: e.clientY }
     // serving: a quick flick up sends it, without lifting the thumb
     if (rally.current.phase !== 'serve-me' || !touching.current) return
     const stroke = recent(180, e.timeStamp)
@@ -461,10 +451,10 @@ export function PingPongMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   }
   const serve = (stroke: { x: number; y: number; t: number }[]) => {
     const r = rally.current
-    const shot = readSwipe({ points: stroke }, 0.08)
+    const shot = readSwipe({ points: stroke }, 0, r.myX)
     if (!shot || r.phase !== 'serve-me') return
     setHint(false)
-    r.flight = plan(0, r.myX, shot, r.clock, Math.random, r.myY)
+    r.flight = plan(0, r.myX, shot, r.clock, Math.random, r.myY + SERVE_BALL.ahead, SERVE_BALL.z)
     r.hits++
     send(r.flight)
     r.swingAt = r.clock
@@ -488,6 +478,7 @@ export function PingPongMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
       last = now
       const t = r.clock
       const f = r.flight
+      toThumbRef.current(dt)
 
       if (vsOps && r.phase === 'serve-them' && t >= r.serveAt) {
         r.flight = plan(1, r.opsX, opsServe(level), t)
@@ -534,7 +525,7 @@ export function PingPongMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
             r.lunge = b.x + (b.x > r.opsX ? -0.38 : 0.38)
             r.opsSwingAt = t + 110
           } else {
-            r.flight = plan(1, b.x, res, t)
+            r.flight = plan(1, b.x, res, t, Math.random, HIT_Y[1], b.z)
             r.hits++
             r.opsSwingAt = t
             if (res.smash) smashed(false)
@@ -543,13 +534,14 @@ export function PingPongMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
         } else if (!f.fault && f.by === 1 && t > f.tb) {
           // your bat meets it when the ball reaches its line (or the bat pushes through the ball)
           const d = b.y - r.myY
-          const was = r.rel?.f === f ? r.rel.d : d
+          // (a bat already stepped in past the ball as it bounced still gets it)
+          const was = r.rel?.f === f ? r.rel.d : d > -0.15 ? 1 : d
           r.rel = { f, d }
           if (((was > 0 && d <= 0) || Math.abs(d) < 0.025) && Math.abs(b.x - r.myX) <= BAT_REACH) meet(f, b, now)
           else if (b.y < GONE_Y) point(1, 'miss') // gone past you: let it fly by first
         }
         // the bounce, once per shot: a puff of chalk, the sound
-        if (r.flight === f && f.fault !== 'net' && t >= f.tb && r.pinged !== f) {
+        if (r.flight === f && !f.fault && t >= f.tb && r.pinged !== f) {
           r.pinged = f
           r.bounceAt = t
           r.puff = { ...f.bounce }
@@ -560,7 +552,7 @@ export function PingPongMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
       // where the ball is, and the rackets following it
       const fl = r.flight
       if (r.phase === 'serve-me') r.myY = Math.min(r.myY, SERVE_Y)
-      const held = r.phase === 'serve-me' ? { x: r.myX, y: r.myY + 0.03, z: 0.35 } : r.phase === 'serve-them' ? { x: r.opsX, y: r.oppY - 0.03, z: 0.35 } : null
+      const held = r.phase === 'serve-me' ? { x: r.myX, y: r.myY + SERVE_BALL.ahead, z: SERVE_BALL.z } : r.phase === 'serve-them' ? { x: r.opsX, y: r.oppY - 0.03, z: 0.35 } : null
       const ball = held ?? (fl ? ballAt(fl, t) : null)
       r.shown = ball ? { x: ball.x, y: ball.y } : null
       const comingToMe = fl?.by === 1 && r.phase === 'flight'
@@ -645,19 +637,20 @@ export function PingPongMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
           guideEl.current.style.opacity = String(t < fl.tb ? 0.55 : 0.55 * (1 - (t - fl.tb) / 120))
         } else guideEl.current.style.opacity = '0'
       }
-      // the camera slides after the ball (your bat between points), so a ball into the corner stays on screen;
-      // the hall behind moves less than the table, so it looks far away
-      const watched = ball ?? { x: r.myX, y: r.myY }
-      const aim = pointing.current ? 0 : (proj(watched.x, watched.y).px - VW / 2) * PAN
+      // the camera leads the ball: the moment the other player hits, it slides to the side the ball is
+      // coming to, so you see where to go; going away, it follows the ball. The hall behind moves less
+      // than the table, so it looks far away
+      const lead = r.phase === 'serve-me' || !ball ? 0 : (comingToMe && fl ? fl.to.x * NEAR_HALF : proj(ball.x, ball.y).px - VW / 2) * PAN
+      const aim = Math.max(-CAM_MAX, Math.min(CAM_MAX, lead))
       cam.current += (aim - cam.current) * (1 - Math.exp(-dt / CAM_EASE))
       worldEl.current?.setAttribute('transform', `translate(${(-cam.current).toFixed(2)} 0)`)
       hallEl.current?.setAttribute('transform', `translate(${(-cam.current * 0.35).toFixed(2)} 0)`)
       const swing = (since: number) => Math.max(0, 1 - (t - since) / 180)
       if (myPad.current) {
-        const p = proj(r.myX, r.myY - 0.02)
+        const p = proj(r.myX, r.myY, BAT_Z)
         // out to the side it leans like a backhand (left) or a forehand (right); upright in the middle
-        const tilt = Math.max(-1.2, Math.min(1.2, r.myX)) * 28
-        myPad.current.setAttribute('transform', `translate(${p.px} ${p.py + 6}) rotate(${tilt + (r.big ? -60 : -30) * swing(r.swingAt)}) scale(${(1.65 * p.s).toFixed(3)})`)
+        const tilt = Math.max(-1.2, Math.min(1.2, r.myX)) * 20
+        myPad.current.setAttribute('transform', `translate(${p.px} ${p.py}) rotate(${tilt + (r.big ? -60 : -30) * swing(r.swingAt)}) scale(${(1.65 * p.s).toFixed(3)})`)
       }
       if (opsPad.current) {
         const p = proj(r.opsX, r.oppY + 0.02)
@@ -758,7 +751,7 @@ export function PingPongMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
         {hint && (
           <div className="ppm-hint" aria-hidden="true">
             <span className="ppm-hint__arrow" />
-            <span>Slide to move your bat · push up to serve and hit · faster is harder, the angle aims, a curve spins</span>
+            <span>Your thumb holds the handle · push up to serve and hit · it goes the way you push, faster is harder, a curve spins</span>
           </div>
         )}
       </div>
@@ -998,38 +991,35 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: PPStat
   }
 
   return (
-    <main className="ppm ppm-results screen-in">
-      {iWon && <Confetti />}
-      <div className="ppm-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">
-          Match {st.match} · {seriesLabel(st.target).toLowerCase()}
-        </p>
-        <h1 className={`ppm-results__title${iWon ? ' ppm-results__title--win' : ''}`}>{iWon && !session.local ? 'You win' : `${seats[winner]?.name ?? 'Ops'} wins`}</h1>
-        <p className="ppm-results__line">
-          {g[0]} <span>—</span> {g[1]}
-        </p>
-        {history.length > 0 && <p className="ppm-results__games">{history.map((h) => `${h[0]}–${h[1]}`).join(' · ')}</p>}
-      </div>
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={me.seat === 0} value={g[0]} meta="Games" />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={me.seat === 1} value={g[1]} meta="Games" />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Table Tennis', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={!session.bot && (room.status === 'abandoned' || !opp?.online)}
-        onReady={() => {
-          sound('tap')
-          session.ready(me.id)
-        }}
-        onLeave={exit.now}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · {seriesLabel(st.target).toLowerCase()}</>}
+      title={iWon && !session.local ? 'You win' : `${seats[winner]?.name ?? 'Ops'} wins`}
+      line={history.length > 0 && history.map((h) => `${h[0]}–${h[1]}`).join(' · ')}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={me.seat === 0} value={g[0]} meta="Games" />
+            <ScoreCard p={seats[1]} you={me.seat === 1} value={g[1]} meta="Games" />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Table Tennis', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={!session.bot && (room.status === 'abandoned' || !opp?.online)}
+          onReady={() => {
+            sound('tap')
+            session.ready(me.id)
+          }}
+          onLeave={exit.now}
+        />
+      }
+    />
   )
 }

@@ -1,7 +1,7 @@
 import type { Lines } from '../../match/opsLines'
 import type { CSSProperties } from 'react'
 import type { OpsMood } from '../OpsFace'
-import { BLUSH, DROP, HEARTS, Head, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
+import { BLUSH, DROP, HEARTS, Head, InsideHead, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
 
 /*
  * Thanops (he): a purple titan with a ridged chin, and his gold gauntlet with its six stones. The
@@ -142,7 +142,7 @@ export function Thanops({ mood }: { mood: OpsMood }) {
   return (
     <Head fill={SKIN}>
       <clipPath id="opsf-titan-clip">
-        <rect x="9" y="10" width="76" height="84" />
+        <InsideHead />
       </clipPath>
       <g clipPath="url(#opsf-titan-clip)">
         {f.wash && <rect x="9" y="10" width="76" height="84" fill={f.wash} opacity={f.wash === '#000' ? 0.3 : 0.22} />}

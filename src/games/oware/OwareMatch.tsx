@@ -5,22 +5,22 @@ import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
-import { Confetti } from '../../match/Confetti'
 import { shareLink, shareMessage } from '../../match/share'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
+import { owareMoments } from '../../match/moments'
 import { useRivalry } from '../../match/useRivalry'
 import type { CardInput } from '../../match/shareCard'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
-import { OwareBoard, sowMs, useSowing } from './Board'
+import { useSowing } from './Board'
+import { OwareTable } from './Table'
 import { owareFeats } from './feats'
-import { TO_WIN, freshLive, legalMoves, play, sideOf, type Live } from './engine'
+import { TO_WIN, freshLive, play, sideOf, type Live } from './engine'
 import '../../styles/oware.css'
 
 const GAME = 'oware'
@@ -55,17 +55,18 @@ export function OwareMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
 
   const view = useSowing(
     live,
-    () => sound('tick'),
+    () => sound('seed'),
     () => sound('find'),
   )
   const over = !!live.result
   // let the last sowing play out, then hold the final board for a beat
-  const showResults = useHold(over, sowMs(live) + RESULT_MS)
+  const showResults = useHold(over && !view.busy, RESULT_MS)
   const abandoned = room.status === 'abandoned'
   const inMatch = !abandoned && !over
 
   useBeforeUnload(inMatch)
-  useScrollLock(inMatch)
+  // until the results: the board mustn't shift while its last move plays out
+  useScrollLock(over ? !showResults : !abandoned)
   const awaySecs = useOpponentAway(GAME, room.code, opp, inMatch)
 
   // online you sow on your turn; on one device whoever's turn it is; a watcher never sows
@@ -78,17 +79,17 @@ export function OwareMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
     session.move<Live>((cur) => play(cur, mover, pit)).catch(() => {})
   }
 
-  // a cheer (or not) when the game ends
+  // a cheer (or not) when the game ends, once the last seed is down
   const ended = useRef(over)
   useEffect(() => {
-    if (!live.result || ended.current) return
+    if (!live.result || view.busy || ended.current) return
     ended.current = true
     const w = live.result.winner
     sound((session.local || watching ? w !== -1 : w === me.seat) ? 'findBig' : w === -1 ? 'join' : 'end')
-  }, [live.result, me.seat, sound, session.local, watching])
+  }, [live.result, view.busy, me.seat, sound, session.local, watching])
 
   const card = (s: Seat, active: boolean, turn = false) => (
-    <ScoreCard p={seats[s]} you={mine(s)} active={active} turn={turn} value={live.captured[s]} meta={`${COLOUR[s]} · captured`} />
+    <ScoreCard p={seats[s]} you={mine(s)} active={active} turn={turn} value={view.stores[s]} meta={`${COLOUR[s]} · captured`} />
   )
   const scoreboard = (
     <>
@@ -107,10 +108,10 @@ export function OwareMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
 
   const name = (s: Seat) => seats[s]?.name ?? (s === me.seat ? 'You' : 'They')
   const turnName = name(live.turn)
-  const last = live.last
+  const last = view.last
   const starving = inMatch && onSide(live, (1 - live.turn) as Seat) === 0
 
-  const status = live.result
+  const status = live.result && !view.busy
     ? live.result.winner === -1
       ? 'It’s a draw'
       : mine(live.result.winner)
@@ -129,31 +130,35 @@ export function OwareMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
   // online your row sits along the bottom; on one device (or watching) seat 0 sits at the bottom, seat 1 across the table
   const bottom: Seat = session.local || watching ? 0 : me.seat
 
-  return (
-    <main className="owm screen-in">
-      <div className="mt-hud">
-        {card(0, session.local && inMatch && live.turn === 0, inMatch && live.turn === 0)}
-        <div className={`ow-goal${myTurn ? ' ow-goal--you' : ''}`}>
-          <span className="label">First to</span>
-          <strong>{TO_WIN}</strong>
-        </div>
-        {card(1, session.local && inMatch && live.turn === 1, inMatch && live.turn === 1)}
-      </div>
+  /** a player's strip, on their own side of the board */
+  const strip = (s: Seat, side: 'top' | 'bottom') => {
+    const turn = inMatch && (view.busy && last ? last.seat : live.turn) === s
+    return <div className={`ch-strip ch-strip--${side}${turn ? ' ch-strip--turn' : ''}`}>{card(s, session.local && turn, turn)}</div>
+  }
 
-      <p className={`ow-status${myTurn && !view.busy ? ' ow-status--you' : ''}${live.result ? ' ow-status--result' : ''}`} role="status">
-        {status}
+  return (
+    <main className="chm chm--room chm--day ow-yard">
+      {strip((1 - bottom) as Seat, 'top')}
+
+      <p className={`ch-status${mover !== null && !view.busy ? ' ch-status--you' : ''}`} role="status">
+        <span>{status}</span>
       </p>
 
-      <div className="ow-stage">
-        <OwareBoard live={live} view={view} bottom={bottom} active={mover} onSow={sow} />
-        <p className="ow-hint">
-          {live.result
-            ? reasonLine(live, name)
-            : mover !== null && !view.busy
-              ? `Tap a pit on your side to sow · ${legalMoves(live.pits, mover).length} to choose from`
-              : `${live.moves} move${live.moves === 1 ? '' : 's'} played`}
-        </p>
+      <div className="ch-stage">
+        <OwareTable live={live} view={view} bottom={bottom} active={mover} onSow={sow} />
       </div>
+
+      {strip(bottom, 'bottom')}
+
+      <p className="ch-ends ow-hint">
+        <span>
+          {live.result && !view.busy
+            ? reasonLine(live, name)
+            : mover !== null && !view.busy && live.moves < 4
+              ? 'Tap a pit on your side to sow it'
+              : `First to ${TO_WIN} seeds`}
+        </span>
+      </p>
 
       {awaySecs !== null && opp && (
         <AwayNote game={GAME} code={room.code} who={opp} secs={awaySecs} />
@@ -218,7 +223,7 @@ function Results({
   }, [session, me.isHost, imReady, oppReady, st.match])
 
   const names: [string, string] = [seats[0]?.name ?? 'Player 1', seats[1]?.name ?? 'Player 2']
-  const rivalry = useRivalry(GAME, room, me, seats, winner, st.match, owareFeats(live))
+  const rivalry = useRivalry(GAME, room, me, seats, winner, st.match, owareFeats(live), owareMoments(live))
   const scoreLine = `${s[0]} — ${s[1]}`
   const name = (k: Seat) => names[k]
   const card: CardInput = {
@@ -244,33 +249,33 @@ function Results({
   }
 
   return (
-    <main className="owm owm-results screen-in">
-      {iWon && <Confetti />}
-      <div className="owm-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">Match {st.match} · Oware</p>
-        <h1 className={`owm-results__title${iWon ? ' owm-results__title--win' : ''}`}>
-          {winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
-        </h1>
-        <p className="owm-results__line">{reasonLine(live, name)}</p>
-      </div>
-      <div className="mt-hud owm-results__cards">
-        <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} meta={`${COLOUR[0]} · seeds`} />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} meta={`${COLOUR[1]} · seeds`} />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Oware', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={oppGone}
-        onReady={readyUp}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · Oware</>}
+      title={winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
+      line={reasonLine(live, name)}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} meta={`${COLOUR[0]} · seeds`} />
+            <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} meta={`${COLOUR[1]} · seeds`} />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Oware', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={oppGone}
+          onReady={readyUp}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    />
   )
 }

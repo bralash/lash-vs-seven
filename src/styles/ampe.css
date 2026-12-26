@@ -143,10 +143,3 @@ html:has(.ampe-stage) .lobby > .topbar { position: relative; z-index: 2; }
 }
 
 /* results */
-.ampe-results { gap: 16px; padding-top: 8px; }
-.ampe-results__head { display: grid; justify-items: center; gap: 6px; text-align: center; }
-.ampe-results__title { margin: 0; font: 400 clamp(32px, 9vw, 48px)/1 var(--display); text-transform: uppercase; }
-.ampe-results__title--win { color: var(--lash); }
-.ampe-results__line { margin: 0; font: 400 clamp(28px, 8vw, 40px)/1 var(--display); }
-.ampe-results__line span { color: var(--dim); }
-.ampe-results__note { margin: 0; font: 500 13px/1.3 var(--mono); color: var(--strike); }

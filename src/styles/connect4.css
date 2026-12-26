@@ -1,53 +1,7 @@
-.c4m {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 14px;
-  width: min(560px, 100%);
-  margin: 0 auto;
-  padding-bottom: 32px;
-}
-.c4m > * { width: 100%; }
-
-/* ── Whose turn (centre of the HUD) ────────────────────── */
-.c4-turn {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 4px;
-  min-width: 84px;
-  padding: 6px 10px;
-  background: var(--board);
-  box-shadow: var(--shadow-sm);
-}
-.c4-turn .label { color: var(--paper-2); font-size: 10px; }
-.c4-turn--you { background: var(--hit); }
-.c4-turn--you .label { color: var(--ink); }
-.c4-turn--you .c4-mini { animation: pulse .6s ease-in-out infinite alternate; }
-.c4-mini { display: inline-block; width: 30px; height: 30px; }
-.c4-mini--draw { font-family: var(--display); font-size: 26px; line-height: 30px; text-align: center; color: var(--paper); }
-
-.c4-status {
-  min-height: 52px;
-  display: grid;
-  place-items: center;
-  padding: 8px 14px;
-  border: var(--edge) solid var(--ink);
-  background: var(--slot);
-  font-family: var(--display);
-  font-size: clamp(20px, 5vw, 28px);
-  text-transform: uppercase;
-  text-align: center;
-}
-.c4-status--you { background: var(--hit); }
-.c4-status--result { animation: stamp-in .35s var(--ease-snap) both; }
-
 /* ── Board ─────────────────────────────────────────────── */
-.c4-stage { display: grid; justify-items: center; }
 .c4 {
   --gap: clamp(5px, 1.6vw, 9px);
   --pad: clamp(8px, 2.4vw, 14px);
-  width: min(100% - 10px, max(260px, calc((100dvh - 340px) * 0.98)), 540px);
   display: grid;
   gap: 6px;
 }
@@ -114,7 +68,6 @@
 .c4-disc--0 { background: var(--lash); }
 .c4-disc--1 { background: var(--seven); }
 .c4-disc--ghost { width: 82%; opacity: .5; animation: none; }
-.c4-mini.c4-disc { width: 30px; border-width: 2.5px; }
 
 /* newest disc falls from above the board; one row ≈ 1.25 disc heights, then a small bounce */
 .c4-disc--drop {
@@ -148,38 +101,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .c4-disc--drop, .c4-hole--win .c4-disc { animation: none; }
-}
-
-/* ── Results ───────────────────────────────────────────── */
-.c4m-results { gap: 24px; padding-top: clamp(8px, 4vh, 40px); }
-.c4m-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.c4m-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
-.c4m-results__title--win {
-  justify-self: center;
-  width: auto;
-  padding: 0 .15em;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-  transform: rotate(-2deg);
-}
-.c4m-results__line { font-family: var(--display); font-size: clamp(24px, 5vw, 32px); }
-.c4m-results__line span { color: var(--dim); }
-.c4m-results__cards { align-items: center; }
-
-/* ── Full screen (iPad / desktop): let the board fill the height ── */
-html.is-fullscreen .c4m { width: min(1000px, 100%); }
-html.is-fullscreen .c4 { width: min(100% - 10px, max(260px, calc((100dvh - 300px) * 0.98)), 980px); }
-
-/* ── Phones during the match: pinned to one screen ─────── */
-@media (width < 900px) {
-  html.scroll-locked .c4m {
-    flex: 1;
-    min-height: 0;
-    padding-bottom: 0;
-    gap: 12px;
-    grid-template-rows: auto auto minmax(0, 1fr);
-  }
-  html.scroll-locked .c4-stage { align-self: center; }
-  html.scroll-locked .c4m .mt-score { padding-block: 6px 8px; }
 }

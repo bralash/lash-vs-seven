@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { GameMeta } from '../games/registry'
 import { useSound } from '../lib/sound'
 import { KEYS, load, save } from '../lib/storage'
@@ -9,8 +9,9 @@ import { useWear } from '../components/faces/wardrobe'
 import { LooksProvider, WearsProvider, looksFor, wearsFor } from '../match/looks'
 import { FlairsProvider, useMyFlair } from '../match/flair'
 import { UltEarn } from '../match/Ultimates'
-import { OPS_LOOK, useCrewLook } from '../components/OpsFace'
+import { OPS_LOOK, useCrewLook, type OpsMood, type OpsStyle } from '../components/OpsFace'
 import { OptionPicker, optionList, type MatchExit, type MatchOption, type Me } from './Lobby'
+import { Panel, Picture, Somebody } from './parts'
 import type { AnySeat, Room, Seat } from './rooms'
 import { floorOf, twistOf, winsNeeded } from '../tower/floors'
 import { TowerClock } from '../tower/TowerClock'
@@ -105,46 +106,51 @@ export function LocalSetup({
   }
 
   return (
-    <main className="lobby__main screen-in">
-      <div className="lobby__hero">
-        {vsBot && <PokeOps size={64} />}
-        <p className="label">{vsBot ? `You vs ${BOT_NAME}` : <>Pass &amp; play</>}</p>
-        <h1 className="lobby__title">{game.name}</h1>
-        <p className="hint">{vsBot ? `No friend handy? ${BOT_NAME} will play you` : 'One device · take turns · no room needed'}</p>
-      </div>
-
-      <form className="lobby__stack" onSubmit={start}>
-        {!vsBot && most > fewest && (
-          <OptionPicker
-            options={[{ label: 'Players', initial: String(fewest), choices: Array.from({ length: most - fewest + 1 }, (_, i) => ({ value: String(fewest + i), label: String(fewest + i) })) }]}
-            choices={[String(count)]}
-            onChange={([c]) => setCount(Number(c))}
-          />
+    <main className="lb screen-in">
+      <Panel game={game} kind="say">
+        <div className="lb-top__text">
+          <Picture slug={game.slug} />
+          <h1>{game.name}</h1>
+          <p>{vsBot ? `You against ${BOT_NAME}` : 'Take turns on one device'}</p>
+        </div>
+        {vsBot ? (
+          <span className="lb-who"><PokeOps paper={LEVEL_FACE[level]} /></span>
+        ) : (
+          <span className="lb-crowd">{SITTING.slice(0, count).map((look, i) => <Somebody key={look} look={look} mood={i % 2 ? 'smug' : 'hello'} />)}</span>
         )}
-        <div className={`local-names${seats > 2 ? ' local-names--many' : ''}`}>
+      </Panel>
+
+      <form className="lb-do" onSubmit={start}>
+        <div className={`lb-names${seats > 2 ? ' lb-names--many' : ''}`}>
           {Array.from({ length: seats }, (_, i) => (
-            <LocalName
-              key={i}
-              seat={i as AnySeat}
-              value={names[i]}
-              // against Ops a name is optional, so the keyboard stays out of the way
-              autoFocus={!vsBot && i === 0 && !names[0]}
-              label={vsBot ? 'Your name (optional)' : undefined}
-              onChange={(v) => setNames((n) => n.map((x, j) => (j === i ? v : x)))}
-            />
+            <label key={i} className="lb-field">
+              <span>{vsBot ? 'Your name' : seats > 2 ? i + 1 : `Player ${i + 1}`}</span>
+              <input
+                value={names[i]}
+                onChange={(e) => setNames((n) => n.map((x, j) => (j === i ? e.target.value : x)))}
+                placeholder={vsBot ? 'Optional' : seats > 2 ? `Player ${i + 1}` : 'Name'}
+                aria-label={vsBot ? 'Your name (optional)' : `Player ${i + 1}`}
+                maxLength={16}
+                autoComplete="off"
+                // against Ops a name is optional, so the keyboard stays out of the way
+                autoFocus={!vsBot && i === 0 && !names[0]}
+                spellCheck={false}
+              />
+            </label>
           ))}
         </div>
-        {vsBot && (
-          <OptionPicker
-            options={[{ label: `How hard ${BOT_NAME} plays`, initial: 'medium', choices: LEVELS }]}
-            choices={[level]}
-            onChange={([l]) => setLevel(l as Level)}
-          />
-        )}
-        <OptionPicker options={options} choices={choices} onChange={setChoices} />
-        <button type="submit" className="btn btn--primary btn--lg btn--block">
-          Start game <span className="keycap">↵</span>
-        </button>
+        <div className="lb-set">
+          {!vsBot && most > fewest && (
+            <OptionPicker
+              options={[{ label: 'Players', initial: String(fewest), choices: Array.from({ length: most - fewest + 1 }, (_, i) => ({ value: String(fewest + i), label: String(fewest + i) })) }]}
+              choices={[String(count)]}
+              onChange={([c]) => setCount(Number(c))}
+            />
+          )}
+          {vsBot && <OptionPicker options={[{ label: 'Level', initial: 'medium', choices: LEVELS }]} choices={[level]} onChange={([l]) => setLevel(l as Level)} />}
+          <OptionPicker options={options} choices={choices} onChange={setChoices} />
+        </div>
+        <button type="submit" className="soft-go lb-go lb-start">Start game</button>
         <button type="button" className="link-btn" onClick={onBack}>
           {game.modes === 'vs Ops' || game.modes === 'local' ? 'Back' : 'Play online instead'}
         </button>
@@ -153,26 +159,10 @@ export function LocalSetup({
   )
 }
 
-function LocalName({ seat, value, onChange, autoFocus, label }: { seat: AnySeat; value: string; onChange: (v: string) => void; autoFocus?: boolean; label?: string }) {
-  const id = useId()
-  return (
-    <div className={`field-card local-name local-name--${seat}`}>
-      <label className="label" htmlFor={id}>
-        {label ?? `Player ${seat + 1}`}
-      </label>
-      <input
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={`Player ${seat + 1}`}
-        maxLength={16}
-        autoComplete="off"
-        autoFocus={autoFocus}
-        spellCheck={false}
-      />
-    </div>
-  )
-}
+/** the harder she plays, the less she smiles */
+const LEVEL_FACE: Record<Level, OpsMood> = { easy: 'hello', medium: 'smug', hard: 'angry' }
+/** somebody for each place on the one device */
+const SITTING: OpsStyle[] = ['bot', 'cyclops', 'die', 'prime']
 
 /* ── The match itself, driven by an in-memory session ───────────────────── */
 

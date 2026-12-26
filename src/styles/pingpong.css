@@ -127,18 +127,10 @@ html:has(.ppm-stage) .topbar__title { color: #f6e7cf; text-shadow: 0 1px 3px rgb
 @keyframes ppm-swipe { 0% { translate: 0 14px; opacity: 0; } 30% { opacity: 1; } 100% { translate: 0 -14px; opacity: 0; } }
 
 /* results */
-.ppm-results { gap: 22px; padding-top: clamp(8px, 4vh, 40px); }
-.ppm-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.ppm-results__title { font-size: clamp(48px, 12vw, 100px); animation: stamp-in .5s var(--ease-snap) both; }
-.ppm-results__title--win { justify-self: center; width: auto; padding: 0 .15em; border: var(--edge) solid var(--ink); background: var(--hit); box-shadow: var(--shadow-lg); transform: rotate(-2deg); }
-.ppm-results__line { margin: 0; font-family: var(--display); font-size: clamp(24px, 5vw, 32px); }
-.ppm-results__line span { color: var(--dim); }
-.ppm-results__games { margin: 0; font: 500 13px var(--mono); letter-spacing: .08em; color: var(--ink-soft); }
 
 /* phones during the match: everything on one screen, the table takes what's left */
 @media (width < 900px) {
   html.scroll-locked .ppm { flex: 1; min-height: 0; padding-bottom: 0; gap: 10px; align-content: start; }
-  html.scroll-locked .ppm .mt-score { padding-block: 6px 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ppm-hint__arrow { animation: none; }

@@ -1,7 +1,9 @@
 import { onValue, ref, set } from 'firebase/database'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Smile } from '../components/Icons'
-import { OpsFace, hasOwnReactions, pickedCrewLook, type OpsMood, type OpsStyle } from '../components/OpsFace'
+import { PAPER } from '../components/crew/paper'
+import { PaperHead } from '../components/crew/paper/kit'
+import { hasOwnReactions, pickedCrewLook, type OpsMood, type OpsStyle } from '../components/OpsFace'
 import { myWear, type Wear } from '../components/faces/wardrobe'
 import { Portal } from '../components/Portal'
 import { db } from '../lib/firebase'
@@ -173,7 +175,7 @@ const myFace = (): FaceOf => ({ look: pickedCrewLook() ?? 'bot', wear: pickedCre
 
 /** A sticker's picture: its emoji, or for a face sticker that character pulling the face (the free robots have only five faces, so they show the emoji). */
 export function StickerArt({ s, who, size = 30 }: { s: Sticker; who?: FaceOf | null; size?: number }) {
-  if (s.face && who && hasOwnReactions(who.look)) return <OpsFace look={who.look} mood={s.face} size={size} wear={who.wear} />
+  if (s.face && who && hasOwnReactions(who.look)) return <PaperHead who={PAPER[who.look]} mood={s.face} size={size} wear={who.wear} />
   return (
     <span className="react__emoji" aria-hidden="true" style={size !== 30 ? { fontSize: size } : undefined}>
       {s.e}
@@ -276,7 +278,7 @@ export function ReactionButton({ onPick, me, faces = true }: { onPick: (k: React
   const tabs: { id: Tab; name: string; icon: React.ReactNode }[] = [
     ...(recents.length && packs.length ? [{ id: 'recent' as const, name: 'Recent', icon: '🕘' }] : []),
     { id: 'base', name: 'Classic', icon: '🔥' },
-    ...packs.map((p) => ({ id: p.id, name: p.name.replace(' pack', ''), icon: 'faces' in p && hasOwnReactions(face.look) ? <OpsFace look={face.look} mood="smug" size={22} wear={face.wear} /> : p.icon })),
+    ...packs.map((p) => ({ id: p.id, name: p.name.replace(' pack', ''), icon: 'faces' in p && hasOwnReactions(face.look) ? <PaperHead who={PAPER[face.look]} mood="smug" size={22} wear={face.wear} /> : p.icon })),
   ]
   const current = tabs.some((t) => t.id === tab) ? tab : 'base'
   const shown: readonly Sticker[] = current === 'recent' ? recents : (packs.find((p) => p.id === current)?.stickers ?? REACTIONS)
@@ -358,7 +360,7 @@ export function Pops({ pops, other }: { pops: Pop[]; other: string | null }) {
           <div key={p.id} className={`react__pop react__pop--${p.mine ? 'mine' : 'theirs'}${p.face ? ' react__pop--ops' : ''}`}>
             {p.face ? (
               <span className="react__face" aria-hidden="true">
-                <OpsFace look={p.look} mood={p.face} size={56} wear={p.wear} />
+                <PaperHead who={PAPER[p.look ?? 'screen']} mood={p.face} size={56} wear={p.wear} />
               </span>
             ) : (
               <span className="react__emoji" aria-hidden="true">{p.e}</span>

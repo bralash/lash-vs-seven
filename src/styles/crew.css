@@ -1,0 +1,122 @@
+/* The full-body crew (components/crew): how they breathe, stand and take things */
+.crew { display: block; width: 100%; height: auto; overflow: visible; --lx: 0; --ly: 0; }
+.crew g, .crew path { transform-box: view-box; }
+.crew .crew-blink { transform-box: fill-box; transform-origin: 50% 0; animation: crew-blink 4.6s infinite; }
+@keyframes crew-blink { 0%, 94%, 100% { transform: scaleY(0); } 96.5%, 97.5% { transform: scaleY(1); } }
+.crew .crew-brow { transform-origin: 0 0; transition: transform .25s; }
+
+.crew-chest { transform-origin: 150px 290px; animation: crew-breathe 2.4s ease-in-out infinite alternate; }
+.crew-head { transform-origin: 150px 180px; animation: crew-bob 2.4s ease-in-out infinite alternate; }
+@keyframes crew-breathe { to { transform: scale(1.02, 1.025); } }
+@keyframes crew-bob { to { transform: translateY(-5px) rotate(1.5deg); } }
+
+.crew--kratops .crew-chest, .crew--kratops .crew-head { animation-duration: 3.4s; }
+@keyframes crew-sway { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+
+/* Hulkops: leans on his knuckles, and every so often thumps the floor */
+.crew--hulkops .crew-chest { animation-duration: 2.8s; }
+.crew--hulkops .crew-fist--r { transform-origin: 240px 180px; }
+.crew--hulkops.crew--idle .crew-fist--r { animation: crew-pound 4.2s ease-in infinite; }
+@keyframes crew-pound { 0%, 62%, 82%, 100% { transform: none; } 74% { transform: translateY(-34px) rotate(-7deg); } 86% { transform: translateY(-5px); } }
+.crew--hulkops.crew--idle .crew-move { animation: crew-jolt 4.2s infinite; }
+@keyframes crew-jolt { 0%, 81%, 90%, 100% { transform: none; } 84% { transform: translateY(5px); } 87% { transform: translateY(-3px); } }
+.crew-thump { animation: crew-thump 4.2s infinite; }
+@keyframes crew-thump { 0%, 81%, 95%, 100% { opacity: 0; } 83%, 90% { opacity: 1; } }
+
+/* Trotrops: swings out of the door, circling a finger */
+.crew-lean { transform-origin: 78px 230px; animation: crew-lean 1.5s ease-in-out infinite alternate; }
+@keyframes crew-lean { from { transform: rotate(1deg); } to { transform: rotate(7deg); } }
+.crew-circle { animation: crew-circle .7s linear infinite; }
+@keyframes crew-circle { 0%, 100% { transform: translate(7px, 0); } 25% { transform: translate(0, 5px); } 50% { transform: translate(-7px, 0); } 75% { transform: translate(0, -5px); } }
+.crew-kick { transform-origin: 190px 286px; animation: crew-sway 1.5s ease-in-out infinite alternate-reverse; }
+
+/* moods, for everyone */
+.crew-move { transform-origin: 150px 336px; }
+.crew--win .crew-move { animation: crew-hop .4s cubic-bezier(.3, 0, .4, 1) infinite alternate; }
+.crew--trotrops.crew--win .crew-move { animation: none; }
+@keyframes crew-hop { from { transform: scale(1.03, .97); } to { transform: translateY(-15px) scale(.98, 1.03); } }
+.crew--shock .crew-move { animation: crew-jump .5s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes crew-jump { 0% { transform: scale(1.06, .9); } 45% { transform: translateY(-22px) scale(.95, 1.08); } }
+.crew--ouch .crew-move { animation: crew-ouch .5s ease-out; }
+@keyframes crew-ouch { 15% { transform: rotate(-9deg) scale(1.04, .94); } 45% { transform: rotate(6deg); } 70% { transform: rotate(-3deg); } }
+.crew--sulk .crew-head { animation: crew-droop 3s ease-in-out infinite alternate; }
+@keyframes crew-droop { from { transform: translateY(9px) rotate(5deg); } to { transform: translateY(12px) rotate(3deg); } }
+.crew-tear { animation: crew-tear 2.2s ease-in infinite; }
+@keyframes crew-tear { 0% { opacity: 0; } 20% { opacity: 1; } 90%, 100% { transform: translateY(46px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .crew *, .crew { animation: none !important; }
+}
+.crew .crew-pill { transform-box: fill-box; transform-origin: center; animation: crew-pill 4.6s infinite; }
+@keyframes crew-pill { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
+.crew-face { display: block; overflow: hidden; --lx: 0; --ly: 0; }
+.crew-gaze { transform: translate(calc(var(--lx) * 4px), calc(var(--ly) * 3px)); transition: transform .12s ease-out; }
+.crew-face .crew-pill { transform-box: fill-box; transform-origin: center; animation: crew-pill 4.6s infinite; }
+
+/* ── the paper crew: how each one stands and moves ── */
+.crew-gaze--big { transform: translate(calc(var(--lx) * 12px), calc(var(--ly) * 10px)); }
+/* Bot, Die and the winners wave */
+.crew-hail { transform-origin: 215px 210px; animation: crew-hail .8s ease-in-out infinite alternate; }
+@keyframes crew-hail { from { transform: rotate(-5deg); } to { transform: rotate(9deg); } }
+.crew-bulb { animation: crew-bulb 1.6s ease-in-out infinite; }
+@keyframes crew-bulb { 50% { opacity: .45; } }
+/* Die teeters on tiptoe, and rolls right over when it wins */
+.crew-tip { transform-origin: 150px 232px; animation: crew-tip 1.8s ease-in-out infinite alternate; }
+@keyframes crew-tip { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.crew--die.crew--win .crew-tip { transform-origin: 150px 152px; animation: crew-roll 1.6s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes crew-roll { 45%, 100% { transform: rotate(360deg); } }
+/* Spidops hangs from his thread, unless he's been knocked off it */
+.crew--spidops .crew-pose { transform-origin: 150px 178px; transform: rotate(180deg); }
+.crew--spidops:is(.crew--shock, .crew--sulk, .crew--ouch) .crew-pose { transform: translateY(26px); }
+.crew--spidops:is(.crew--shock, .crew--sulk, .crew--ouch) .crew-thread { display: none; }
+.crew--sulk .crew-hail { animation: none; }
+.crew--spidops .crew-move { transform-origin: 150px -60px; animation: crew-swing 2.6s ease-in-out infinite alternate; }
+@keyframes crew-swing { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+.crew--spidops:is(.crew--shock, .crew--sulk, .crew--ouch) .crew-move { animation: none; }
+.crew--spidops.crew--win .crew-move { animation-duration: .8s; }
+/* Ghops checks over his shoulder */
+.crew-peek { transform-origin: 150px 160px; animation: crew-peek 6s ease-in-out infinite; }
+@keyframes crew-peek { 0%, 52%, 100% { transform: none; } 58%, 68% { transform: translateX(-9px) rotate(-5deg); } 76%, 86% { transform: translateX(9px) rotate(5deg); } }
+/* Batops sinks into his collar, then looks out */
+.crew--batops.crew--idle .crew-head { animation: crew-hide 6s ease-in-out infinite; }
+@keyframes crew-hide { 0%, 40%, 92%, 100% { transform: none; } 50%, 82% { transform: translateY(16px); } }
+.crew-flap { transform-origin: 150px 180px; animation: crew-flap .5s ease-in-out infinite alternate; }
+@keyframes crew-flap { to { transform: scaleY(.9) translateY(-8px); } }
+/* Anansops rubs his hands and shifts his legs */
+.crew-scheme { animation: crew-scheme .5s ease-in-out infinite alternate; }
+@keyframes crew-scheme { to { transform: translateY(-5px); } }
+.crew-legs { transform-origin: 150px 212px; animation: crew-hail 1.4s ease-in-out infinite alternate; }
+.crew-stone { animation: crew-bulb 1.4s ease-in-out infinite; }
+.crew-glow { animation: crew-glow 2.4s ease-in-out infinite alternate; }
+@keyframes crew-glow { to { filter: brightness(1.18); } }
+.crew-face * { animation-name: none; }
+.crew-face .crew-pill { animation-name: crew-pill; }
+.crew-face .crew-blink, .crew-face .crew-tear { opacity: 0; }
+/* a page full of them, standing still */
+.crew--still * { animation-name: none; }
+.crew--still .crew-blink, .crew--still .crew-tear, .crew--still .crew-thump, .crew-face .crew-thump, .crew-face .crew-thread { opacity: 0; }
+
+/* ── the rest of the game's faces (faces.tsx) ── */
+.crew-beat, .crew-twinkle > path, .crew-dot, .crew-float, .crew-drip, .crew-rain { transform-box: fill-box !important; transform-origin: 50% 50%; }
+.crew-beat { animation: crew-beat .6s ease-in-out infinite; }
+@keyframes crew-beat { 30% { scale: 1.22; } 60% { scale: .95; } }
+.crew-twinkle { animation: crew-bulb .7s ease-in-out infinite; }
+.crew-dot { animation: crew-dot 1.2s ease-in-out infinite; }
+@keyframes crew-dot { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
+.crew-float { animation: crew-float 1.8s ease-in-out infinite; }
+.crew-float--late { animation-delay: -.9s; }
+@keyframes crew-float { 0% { translate: 0 8px; opacity: 0; } 35%, 65% { opacity: 1; } 100% { translate: 3px -14px; opacity: 0; } }
+.crew-drip { animation: crew-drip 1.8s ease-in infinite; }
+@keyframes crew-drip { 0% { translate: 0 -4px; opacity: 0; } 15%, 75% { opacity: 1; } 100% { translate: 0 20px; opacity: 0; } }
+.crew-rain { animation: crew-drip .7s linear infinite; }
+.crew-glance { animation: crew-glance 2s steps(1) infinite; }
+@keyframes crew-glance { 0% { transform: translateX(7px); } 50% { transform: translateX(-7px); } }
+.crew--x-think .crew-head { animation: crew-ponder 2.4s ease-in-out infinite alternate; }
+@keyframes crew-ponder { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
+.crew--x-nervous .crew-head { animation: crew-shiver .16s linear infinite alternate; }
+.crew--x:is(.crew--x-panic, .crew--x-salty, .crew--x-angry) .crew-head { animation: crew-shiver .1s linear infinite alternate; }
+@keyframes crew-shiver { from { transform: translateX(-1.6px); } to { transform: translateX(1.6px); } }
+.crew--x-giggle .crew-move { animation-duration: .18s; }
+.crew--x-hello .crew-move, .crew--x-love .crew-move { animation: none; }
+/* small heads hold still, but what's round them moves; a sideways look stays to one side */
+.crew-face .crew-glance { animation: none; transform: translateX(6px); }

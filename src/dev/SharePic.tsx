@@ -1,28 +1,49 @@
-import { OpsFace } from '../components/OpsFace'
-import { VsBlock } from '../components/VsBlock'
+import type { CSSProperties } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { LogoMark } from '../components/Logo'
+import { PAPER } from '../components/crew/paper'
+import { PaperFigure } from '../components/crew/paper/kit'
 
 /*
- * Dev-only (route: /dev/sharepic): the picture WhatsApp and others show with a link, 1200 × 630.
- * To redo public/share.jpg: open this page at that size in headless Chrome, screenshot it, save as JPEG.
- * The title stays inside the middle square, which is all that small previews show.
+ * Dev-only (route: /dev/sharepic): the pictures that carry the logo outside the app.
+ * - /dev/sharepic at 1200×630 → public/share.jpg, what WhatsApp and others show with a link.
+ *   The title stays inside the middle square, which is all that small previews show.
+ * - /dev/sharepic?icon at 180, 192 and 512 square → public/apple-touch-icon.png, icon-192.png, icon-512.png.
+ *   The card stays inside the middle 80%, since phones cut icons to their own shape.
+ * To redo one: open it at that size in headless Chrome and screenshot it.
  */
+const full: CSSProperties = { position: 'fixed', inset: 0, zIndex: 99, overflow: 'hidden', background: '#ffc93c' }
+
 export default function SharePic() {
-  const side = (colour: string, face: 'bot' | 'die') => (
-    <div style={{ display: 'grid', placeItems: 'center', background: colour }}>
-      <OpsFace look={face} mood="win" size={200} />
+  const [params] = useSearchParams()
+  if (params.has('icon')) {
+    return (
+      <main style={{ ...full, display: 'grid', placeItems: 'center' }}>
+        <style>{'.pic-icon { width: 74vmin; height: 74vmin }'}</style>
+        <LogoMark className="pic-icon" />
+      </main>
+    )
+  }
+  const side = (who: 'bot' | 'die', mood: 'win' | 'lose', colour: string, top: string, x: 'left' | 'right') => (
+    <div style={{ position: 'absolute', [x]: 26, bottom: 0, width: 262 }}>
+      <div style={{ marginBottom: -26, position: 'relative', zIndex: 1 }}><PaperFigure who={PAPER[who]} mood={mood} plain still /></div>
+      <div style={{ height: 22, background: top, clipPath: 'polygon(6% 0, 94% 0, 100% 100%, 0 100%)' }} />
+      <div style={{ height: 150, background: colour }} />
     </div>
   )
   return (
-    <main style={{ position: 'fixed', inset: 0, zIndex: 99, width: 1200, height: 630, display: 'grid', gridTemplateColumns: '270px 1fr 270px', background: 'var(--paper)', overflow: 'hidden' }}>
-      <style>{'*, *::before, *::after { animation: none !important; transition: none !important; }'}</style>
-      {side('var(--lash)', 'bot')}
-      <div style={{ display: 'grid', alignContent: 'center', justifyItems: 'center', gap: 22, borderInline: '8px solid var(--ink)', background: 'var(--grain) 0 0 / 18px 18px, var(--paper)', textTransform: 'uppercase' }}>
-        <b style={{ font: '400 138px/.9 var(--display)', color: 'var(--ink)' }}>Lash</b>
-        <VsBlock mood="idle" eyes size={104} />
-        <b style={{ font: '400 138px/.9 var(--display)', color: 'var(--ink)' }}>Seven</b>
-        <span style={{ marginTop: 14, padding: '10px 20px', background: 'var(--ink)', color: 'var(--paper)', font: '500 26px/1.2 var(--mono)', letterSpacing: '.03em' }}>Pick a game. Settle it.</span>
+    <main style={{ ...full, width: 1200, height: 630, color: '#1c1512', fontFamily: '"Bricolage Grotesque", sans-serif', textAlign: 'center' }}>
+      <style>{'*, *::before, *::after { animation: none !important; transition: none !important; } .pic-card { width: 270px; height: 270px }'}</style>
+      <svg viewBox="0 0 1200 630" style={{ position: 'absolute', inset: 0 }} fill="#fff" opacity=".2">
+        {Array.from({ length: 16 }, (_, i) => <path key={i} d="M600 210L1500 110V310Z" transform={`rotate(${i * 22.5} 600 210)`} />)}
+      </svg>
+      {side('bot', 'win', 'linear-gradient(94deg, #ff9466 52%, #f08555 52.200%)', '#ffc9b2', 'left')}
+      {side('die', 'lose', 'linear-gradient(94deg, #93aaff 52%, #8399ec 52.200%)', '#c9d4ff', 'right')}
+      <div style={{ position: 'relative', display: 'grid', justifyItems: 'center', paddingTop: 58 }}>
+        <LogoMark className="pic-card" />
+        <b style={{ marginTop: 26, font: '800 94px/1 "Bricolage Grotesque"', letterSpacing: '-.045em' }}>Lash vs Seven</b>
+        <span style={{ marginTop: 18, fontSize: 37, fontWeight: 700, letterSpacing: '-.025em' }}>Pick a game. Settle it.</span>
       </div>
-      {side('var(--seven)', 'die')}
     </main>
   )
 }

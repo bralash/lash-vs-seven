@@ -4,6 +4,9 @@
  * See docs/rivalry-plan.md.
  */
 
+import type { Wear } from '../components/faces/wardrobe'
+import type { OpsStyle } from '../components/OpsFace'
+
 export type Outcome = 'win' | 'loss' | 'draw'
 export interface Tally {
   w: number
@@ -22,6 +25,9 @@ export interface Rival {
   last?: string
   /** feats earned against each other, by feat id: how many matches each side earned it in */
   feats?: Record<string, FeatTally>
+  /** online: the character they had on last time, and its clothes (missing on older records) */
+  look?: OpsStyle
+  wear?: Wear
 }
 export interface FeatTally {
   me: number
@@ -44,6 +50,8 @@ export interface Group {
   streak: { who: string; n: number } | null
   updatedAt: number
   last?: string
+  /** online: each member's character last time */
+  looks?: Record<string, OpsStyle>
 }
 interface Store {
   rivals: Record<string, Rival>
@@ -95,6 +103,8 @@ export function recordResult(r: {
   outcome: Outcome
   matchId: string
   feats?: { me: string[]; them: string[] }
+  look?: OpsStyle
+  wear?: Wear
 }): Rival {
   const s = read()
   const prev = s.rivals[r.key]
@@ -116,6 +126,7 @@ export function recordResult(r: {
     updatedAt: Date.now(),
     last: r.game,
     ...(Object.keys(feats).length ? { feats } : {}),
+    ...(r.look ? { look: r.look, wear: r.wear ?? [] } : {}),
   }
   s.rivals[r.key] = next
   s.seen = [...s.seen, r.matchId].slice(-SEEN_MAX)
@@ -181,7 +192,7 @@ export function lastGame(r: Rival): string | undefined {
 export const groupKey = (members: string[], local: boolean) => `${local ? 'localgroup' : 'group'}:${[...members].sort().join('|')}`
 
 /** Count one finished match for a group. `winner` is the winning member's key, or null when level at the top. */
-export function recordGroup(r: { game: string; key: string; members: Record<string, string>; you?: string; winner: string | null; matchId: string }): Group {
+export function recordGroup(r: { game: string; key: string; members: Record<string, string>; you?: string; winner: string | null; matchId: string; looks?: Record<string, OpsStyle> }): Group {
   const s = read()
   const prev = s.groups[r.key]
   if (s.seen.includes(r.matchId) && prev) return prev
@@ -197,6 +208,7 @@ export function recordGroup(r: { game: string; key: string; members: Record<stri
     streak: r.winner ? { who: r.winner, n: base.streak?.who === r.winner ? base.streak.n + 1 : 1 } : null,
     updatedAt: Date.now(),
     last: r.game,
+    ...(r.looks ? { looks: { ...base.looks, ...r.looks } } : {}),
   }
   s.groups[r.key] = next
   s.seen = [...s.seen, r.matchId].slice(-SEEN_MAX)

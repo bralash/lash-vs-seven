@@ -1,24 +1,25 @@
 import * as THREE from 'three'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { createStage } from '../../../match/board3d/stage'
 import { kindOf, type Kind, type Last } from '../engine'
+import { TABLE, buildRoom } from './room'
 import { TALL, makeShapes } from './shapes'
 
 /*
- * The chess board as a real one, seen from above your own side. It only draws, animates and says what's
- * under a finger; Board.tsx owns the rules and the taps. Like the letter tiles (lib/tiles3d) it draws only
- * while something moves, drops detail if frames come slowly, and gives up (onFail: the flat board) if
- * that isn't enough or the phone takes the graphics away.
+ * The chess board as a real one, on a table in a room (room.ts) that fills the whole screen. The page says
+ * where the board itself goes: over the element the scene is put in (Board.tsx's). It only draws, animates and says what's
+ * under a finger; Board.tsx owns the rules and the taps. The camera and the drawing loop are the shared stage's.
  */
 
-/** px of canvas past the board all round, so shadows and tall pieces aren't cut off (matches chess.css) */
-const BLEED = 10
 const HALF = 4
 /** from the middle to the frame's outer edge */
 const EDGE = 4.5
 const LIFT = 0.45
+/** taken pieces stand in a row beside the board, on their taker's side */
+const ROW = 5.2
+const SMALL = 0.8
 
-const C = { light: '#dfe5de', dark: '#2f7678', frame: '#2b363c', line: '#a9bcbb', ivory: '#f0e3cb', black: '#0c0c0f', red: '#e33a2c', last: '#ffd23f', dot: '#10262a' }
+const C = { light: '#c9d0c6', dark: '#24696b', frame: '#2b363c', line: '#a9bcbb', ivory: '#f2ddb4', black: '#0c0c0f', red: '#e33a2c', last: '#ffd23f', dot: '#10262a' }
 
 export interface Position {
   board: string
@@ -26,6 +27,8 @@ export interface Position {
   turns: number
   last?: Last
   flipped: boolean
+  /** what White has taken, and Black (as they'd stand on the board: upper case is white) */
+  taken: [string, string]
   /** a king that has fallen (checkmated or resigned) */
   fallen?: number
 }
@@ -39,6 +42,8 @@ export interface Marks {
   /** the square the keyboard is on */
   focus: number | null
 }
+/** a piece touching down: a plain move, a capture, or a beaten king hitting the board */
+export type Landing = 'move' | 'take' | 'fall'
 export interface BoardScene {
   set(p: Position): void
   mark(m: Marks): void
@@ -60,80 +65,35 @@ interface Man {
   body: THREE.Mesh
   blob: THREE.Mesh
   v: string
+  /** -1 once it's been taken */
   sq: number
-  move: { x0: number; z0: number; x1: number; z1: number; y0: number; arc: number; at: number; dur: number; becomes?: string } | null
-  /** taken: shrinking away from this moment */
-  gone: number | null
+  move: { x0: number; z0: number; x1: number; z1: number; y0: number; arc: number; at: number; dur: number; becomes?: string; land?: Landing; off?: boolean } | null
   /** falling over from this moment */
   fall: number | null
 }
 
-const LEVELS = [{ px: 2, shadow: true }, { px: 1.5, shadow: true }, { px: 1.5, shadow: false }, { px: 1, shadow: false }]
-const SAMPLE = 30
-const SLOW_MS = 24
-const HOPELESS_MS = 50
+export async function createBoardScene(host: HTMLElement, onFail: () => void, onLand: (how: Landing) => void): Promise<BoardScene> {
+  const corners: THREE.Vector3[] = []
+  for (const x of [-EDGE, EDGE]) for (const z of [-EDGE, EDGE]) corners.push(new THREE.Vector3(x, 0, z))
+  for (const x of [-3.7, 3.7]) corners.push(new THREE.Vector3(x, TALL.k, -3.5))
+  // and the taken pieces' rows
+  for (const x of [-4.4, 4.4]) corners.push(new THREE.Vector3(x, TABLE, ROW + 0.35), new THREE.Vector3(x, 0.55, -ROW))
+  const stage = await createStage(host, onFail, { background: '#0b0705', fog: [24, 46], exposure: 1.15, environment: 0.22, from: [0, 1, 0.5], corners }, step)
+  const { calm, scene, keep, sheet, wake, fly } = stage
 
-export async function createBoardScene(host: HTMLElement, onFail: () => void): Promise<BoardScene> {
-  await document.fonts.load('60px "Bowlby One"').catch(() => {})
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const canvas = document.createElement('canvas')
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
-  canvas.className = 'ch3d__canvas'
-  canvas.setAttribute('aria-hidden', 'true')
-  host.append(canvas)
-  let level = 0
-  renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[0].px))
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFShadowMap
-  const lost = (e: Event) => {
-    e.preventDefault()
-    onFail()
-  }
-  canvas.addEventListener('webglcontextlost', lost)
-
-  const trash: { dispose(): void }[] = []
-  const keep = <T extends { dispose(): void }>(x: T) => (trash.push(x), x)
-
-  const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(27, 1, 0.5, 60)
-
-  // a room to reflect, so the black pieces shine and their edges show
-  const pmrem = new THREE.PMREMGenerator(renderer)
-  const room = new RoomEnvironment()
-  scene.environment = keep(pmrem.fromScene(room, 0.04)).texture
-  scene.environmentIntensity = 0.3
-  room.dispose()
-  pmrem.dispose()
   // over the left shoulder, so shadows fall away to the right like the rest of the site
-  const sun = new THREE.DirectionalLight('#fff1dc', 1.75)
-  sun.position.set(-5, 10, 2.5)
-  sun.castShadow = true
-  sun.shadow.mapSize.setScalar(2048)
-  Object.assign(sun.shadow.camera, { left: -6.5, right: 6.5, top: 6.5, bottom: -6.5, near: 2, far: 22 })
-  sun.shadow.normalBias = 0.025
-  sun.shadow.radius = 4
-  scene.add(sun)
-  scene.add(new THREE.HemisphereLight('#ffffff', '#6f7d7a', 0.3))
+  // one warm light hung over the table: bright on the board, gone by the walls
+  stage.addSun('#ffdcab', 3.5, [-5, 14, 2.5], 0.6, 0.95)
+  scene.add(new THREE.HemisphereLight('#c9d6ff', '#5a3a22', 0.35))
+  buildRoom(scene, keep, stage.anisotropy)
 
   /* ── the board ── */
   const slab = new THREE.Mesh(keep(new RoundedBoxGeometry(EDGE * 2, 0.5, EDGE * 2, 4, 0.09)), keep(new THREE.MeshStandardMaterial({ color: C.frame, roughness: 0.6 })))
   slab.position.y = -0.262
   slab.receiveShadow = true
   scene.add(slab)
-  const table = new THREE.Mesh(keep(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2)), keep(new THREE.ShadowMaterial({ opacity: 0.32 })))
-  table.position.y = -0.5
-  table.receiveShadow = true
   slab.castShadow = true
-  scene.add(table)
 
-  const sheet = (px: number) => {
-    const c = document.createElement('canvas')
-    c.width = c.height = px
-    const t = keep(new THREE.CanvasTexture(c))
-    t.colorSpace = THREE.SRGBColorSpace
-    t.anisotropy = renderer.capabilities.getMaxAnisotropy()
-    return { g: c.getContext('2d')!, t }
-  }
   const squares = sheet(1024)
   {
     const { g } = squares
@@ -230,7 +190,7 @@ export async function createBoardScene(host: HTMLElement, onFail: () => void): P
   /* ── the pieces ── */
   const shapes = makeShapes()
   Object.values(shapes).forEach(keep)
-  const ivory = keep(new THREE.MeshStandardMaterial({ color: C.ivory, roughness: 0.48, vertexColors: true }))
+  const ivory = keep(new THREE.MeshStandardMaterial({ color: C.ivory, roughness: 0.42, vertexColors: true }))
   const black = keep(new THREE.MeshStandardMaterial({ color: C.black, roughness: 0.27, vertexColors: true, envMapIntensity: 2.4 }))
   const alarm = keep(new THREE.MeshStandardMaterial({ color: C.red, roughness: 0.4, vertexColors: true }))
   // a soft dark patch where a piece meets the board
@@ -273,45 +233,31 @@ export async function createBoardScene(host: HTMLElement, onFail: () => void): P
     const { x, z } = place(sq)
     g.position.set(x, 0, z)
     scene.add(g)
-    const man: Man = { g, body, blob, v, sq, move: null, gone: null, fall: null }
+    const man: Man = { g, body, blob, v, sq, move: null, fall: null }
     men.push(man)
     return man
   }
-  const on = (sq: number) => men.find((m) => m.sq === sq && m.gone === null)
-  const slide = (m: Man, sq: number, arc: number, dur: number, becomes?: string) => {
+  const on = (sq: number) => men.find((m) => m.sq === sq)
+  const slide = (m: Man, sq: number, arc: number, dur: number, becomes?: string, land?: Landing) => {
     m.sq = sq
     const { x, z } = place(sq)
-    m.move = { x0: m.g.position.x, z0: m.g.position.z, x1: x, z1: z, y0: m.body.position.y, arc, at: performance.now(), dur: calm ? 1 : dur, becomes }
+    m.move = { x0: m.g.position.x, z0: m.g.position.z, x1: x, z1: z, y0: m.body.position.y, arc, at: performance.now(), dur: calm ? 1 : dur, becomes, land }
+    wake()
+  }
+  /** the next free place in a taker's row (White's row is on White's side of the board) */
+  const rowPlace = (byWhite: boolean, n: number) => ({ x: -4.15 + n * 0.59, z: byWhite === flipped ? -ROW : ROW })
+  const inRow = (byWhite: boolean) => men.filter((m) => m.sq === -1 && isWhite(m.v) !== byWhite).length
+  /** carried off the board, to stand beside it */
+  const takeOff = (m: Man, wait: number) => {
+    const { x, z } = rowPlace(!isWhite(m.v), inRow(!isWhite(m.v)))
+    m.sq = -1
+    m.move = { x0: m.g.position.x, z0: m.g.position.z, x1: x, z1: z, y0: 0, arc: 2, at: performance.now() + wait, dur: calm ? 1 : 520, off: true }
     wake()
   }
 
-  /* ── drawing ── */
-  let raf = 0
-  let drawn = 0
-  let last = 0
-  let spent = 0
-  let counted = 0
-  let ms = 0
-  let finished = false
-  /** a run of slow frames: less detail, and when there's none left to drop, the flat board */
-  const cope = (dt: number) => {
-    if (dt > 250) return // the phone was busy elsewhere
-    spent += dt
-    if (++counted < SAMPLE) return
-    ms = spent / counted
-    spent = counted = 0
-    // a phone saving its battery draws 30 a second whatever's on screen: less detail wouldn't change that
-    if (ms < SLOW_MS || (ms > 31 && ms < 36)) return
-    if (level === LEVELS.length - 1) return ms > HOPELESS_MS ? onFail() : undefined
-    level++
-    renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[level].px))
-    sun.castShadow = LEVELS[level].shadow
-    fit()
-  }
-  const tick = (now: number) => {
-    if (last) cope(now - last)
-    if (finished) return
-    last = now
+  /* ── moving ── */
+  let thudded = false
+  function step(now: number) {
     let busy = false
     for (const m of [...men]) {
       const a = m.move
@@ -321,20 +267,17 @@ export async function createBoardScene(host: HTMLElement, onFail: () => void): P
         m.g.position.x = a.x0 + (a.x1 - a.x0) * e
         m.g.position.z = a.z0 + (a.z1 - a.z0) * e
         m.body.position.y = a.y0 * (1 - e) + a.arc * 4 * k * (1 - k)
+        if (a.off) {
+          m.g.position.y = TABLE * e
+          m.g.scale.setScalar(1 + (SMALL - 1) * e)
+        }
         if (k === 1) {
           m.move = null
+          if (a.land) onLand(a.land)
           if (a.becomes) {
             m.v = a.becomes
             m.body.geometry = shapes[kindOf(a.becomes)]
           }
-        } else busy = true
-      }
-      if (m.gone !== null) {
-        const k = Math.min(1, Math.max(0, (now - m.gone) / (calm ? 1 : 190)))
-        m.g.scale.setScalar(Math.max(0.001, 1 - k * k))
-        if (k === 1) {
-          scene.remove(m.g)
-          men = men.filter((x) => x !== m)
         } else busy = true
       }
       if (m.fall !== null) {
@@ -344,79 +287,18 @@ export async function createBoardScene(host: HTMLElement, onFail: () => void): P
         m.body.rotation.z = (-Math.PI / 2 + 0.13) * e
         m.body.position.y = 0.3 * e
         m.body.position.x = -0.45 * e
+        if (k >= 0.75 && !thudded) {
+          thudded = true
+          onLand('fall')
+        }
         if (k === 1) m.fall = null
         else busy = true
       }
     }
-    renderer.render(scene, camera)
-    drawn++
-    raf = busy ? requestAnimationFrame(tick) : 0
+    return busy
   }
-  function wake() {
-    if (raf || finished) return
-    last = 0
-    raf = requestAnimationFrame(tick)
-  }
-
-  /* ── the camera: high over your own side, backing off until the whole board fits ── */
-  const from = new THREE.Vector3(0, 1, 0.4).normalize()
-  const corners: THREE.Vector3[] = []
-  for (const x of [-EDGE, EDGE]) for (const z of [-EDGE, EDGE]) corners.push(new THREE.Vector3(x, 0, z))
-  for (const x of [-3.7, 3.7]) corners.push(new THREE.Vector3(x, TALL.k, -3.5))
-  corners.push(new THREE.Vector3(0, -0.45, EDGE))
-  const fit = () => {
-    const w = canvas.clientWidth
-    const h = canvas.clientHeight
-    if (!w || !h) return
-    renderer.setSize(w, h, false)
-    camera.aspect = w / h
-    camera.updateProjectionMatrix()
-    const aim = new THREE.Vector3()
-    const v = new THREE.Vector3()
-    const look = (d: number) => {
-      camera.position.copy(aim).addScaledVector(from, d)
-      camera.lookAt(aim)
-      camera.updateMatrixWorld()
-    }
-    const reach = () => {
-      let x = 0
-      let lo = 9
-      let hi = -9
-      for (const c of corners) {
-        v.copy(c).project(camera)
-        x = Math.max(x, Math.abs(v.x))
-        lo = Math.min(lo, v.y)
-        hi = Math.max(hi, v.y)
-      }
-      return { x, lo, hi }
-    }
-    const mx = 1 - (2 * BLEED) / w
-    const my = 1 - (2 * BLEED) / h
-    let d = 9
-    for (; d < 60; d += 0.15) {
-      look(d)
-      // slide the view up or down so the board sits in the middle
-      for (let k = 0; k < 3; k++) {
-        const r = reach()
-        aim.z -= ((r.lo + r.hi) / 2) * d * 0.3
-        look(d)
-      }
-      const r = reach()
-      if (r.x <= mx && r.hi <= my && r.lo >= -my) break
-    }
-    // at once: a resized canvas is blank until it's drawn again
-    renderer.render(scene, camera)
-    wake()
-  }
-  const ro = new ResizeObserver(fit)
-  ro.observe(canvas)
 
   /* ── fingers ── */
-  const ray = new THREE.Raycaster()
-  const point = (x: number, y: number) => {
-    const r = canvas.getBoundingClientRect()
-    ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), camera)
-  }
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
   const spot = new THREE.Vector3()
   const box = new THREE.Box3()
@@ -432,14 +314,15 @@ export async function createBoardScene(host: HTMLElement, onFail: () => void): P
 
   return {
     set(p) {
-      const key = `${p.board}${p.flipped}`
+      const key = `${p.board}${p.flipped}${p.taken}`
+      const first = turns === -1
       const step = p.last && p.turns === turns + 1 && p.flipped === flipped ? p.last : undefined
       const mover = step && on(step.from)
       if (step && mover) {
         if (step.tookAt !== undefined) {
           const taken = on(step.tookAt)
           // it goes as the other piece arrives
-          if (taken) taken.gone = performance.now() + (held?.m === mover ? 0 : 150)
+          if (taken) takeOff(taken, held?.m === mover ? 0 : 130)
         }
         const a = place(step.from)
         const b = place(step.to)
@@ -448,9 +331,9 @@ export async function createBoardScene(host: HTMLElement, onFail: () => void): P
         const byHand = mover.body.position.y > 0.05
         held = null
         // knights jump; the rest are carried just clear of the board
-        slide(mover, step.to, byHand ? 0 : kindOf(mover.v) === 'n' ? 1.1 : 0.16, byHand ? 130 : 210 + far * 24, becomes)
+        slide(mover, step.to, byHand ? 0 : kindOf(mover.v) === 'n' ? 1.1 : 0.16, byHand ? 130 : 260 + far * 30, becomes, step.tookAt === undefined ? 'move' : 'take')
         const rook = step.rook && on(step.rook[0])
-        if (rook) slide(rook, step.rook![1], 1.2, 380)
+        if (rook) slide(rook, step.rook![1], 1.2, 460, undefined, 'move')
       } else if (key !== known) {
         men.forEach((m) => scene.remove(m.g))
         men = []
@@ -460,11 +343,31 @@ export async function createBoardScene(host: HTMLElement, onFail: () => void): P
           letter(flipped)
         }
         ;[...p.board].forEach((v, i) => v !== '.' && add(v, i))
+        p.taken.forEach((row, k) =>
+          [...row].forEach((v, n) => {
+            const m = add(v, 0)
+            const at = rowPlace(k === 0, n)
+            m.sq = -1
+            m.g.position.set(at.x, TABLE, at.z)
+            m.g.scale.setScalar(SMALL)
+          }),
+        )
+        thudded = false
+        stage.sit(1200)
       }
       known = key
       turns = p.turns
       const king = p.fallen === undefined ? undefined : on(p.fallen)
-      if (king && king.fall === null && king.body.rotation.z === 0) king.fall = performance.now() + (step ? 520 : 0)
+      if (king && king.fall === null && king.body.rotation.z === 0) {
+        const wait = step ? 900 : 250
+        king.fall = performance.now() + wait
+        // come down beside it as it goes
+        const { x, z } = place(king.sq)
+        const side = x > 0 ? -1 : 1
+        fly({ p: new THREE.Vector3(x + side * 3.4, 3.3, z + 6), a: new THREE.Vector3(x + 0.35, 0.25, z) }, 1500, wait - 450)
+      }
+      // the first look: down from the end of the table to your own seat
+      if (first) stage.enter([9, 5.5, 15], [0, 0, -1], 2300)
       wake()
     },
     mark(m) {
@@ -502,26 +405,30 @@ export async function createBoardScene(host: HTMLElement, onFail: () => void): P
         b.rotation.y = Math.atan2(z.x - a.x, z.z - a.z)
         b.scale.z = Math.hypot(z.x - a.x, z.z - a.z)
       })
+      if (m.check && m.check.king !== checked) {
+        const { x, z } = place(m.check.king)
+        stage.leanTo(x, z, 250)
+      }
       checked = m.check?.king ?? null
       tint()
       wake()
     },
     pick(x, y) {
-      point(x, y)
+      const ray = stage.point(x, y)
       let piece = -1
       let near = Infinity
       for (const m of men) {
-        if (m.gone !== null) continue
+        if (m.sq < 0) continue
         // a slim box round each piece: its head can be taken hold of, not the air beside it
         const { x: px, z: pz } = place(m.sq)
         const k = kindOf(m.v) as Kind
         box.min.set(px - 0.24, 0, pz - 0.24)
         box.max.set(px + 0.24, TALL[k], pz + 0.24)
-        if (!ray.ray.intersectBox(box, hit)) continue
-        const d = hit.distanceTo(ray.ray.origin)
+        if (!ray.intersectBox(box, hit)) continue
+        const d = hit.distanceTo(ray.origin)
         if (d < near) (near = d), (piece = m.sq)
       }
-      if (!ray.ray.intersectPlane(ground, spot)) return { piece, floor: -1, centred: false }
+      if (!ray.intersectPlane(ground, spot)) return { piece, floor: -1, centred: false }
       const floor = squareOf(spot.x, spot.z)
       if (floor < 0) return { piece, floor, centred: false }
       const c = place(floor)
@@ -530,8 +437,8 @@ export async function createBoardScene(host: HTMLElement, onFail: () => void): P
     grab(i, x, y) {
       const m = on(i)
       if (!m) return
-      point(x, y)
-      ray.ray.intersectPlane(ground, spot)
+      const ray = stage.point(x, y)
+      ray.intersectPlane(ground, spot)
       m.move = null
       held = { m, dx: m.g.position.x - spot.x, dz: m.g.position.z - spot.z }
       m.body.position.y = LIFT
@@ -539,8 +446,8 @@ export async function createBoardScene(host: HTMLElement, onFail: () => void): P
     },
     drag(x, y) {
       if (!held) return -1
-      point(x, y)
-      if (!ray.ray.intersectPlane(ground, spot)) return -1
+      const ray = stage.point(x, y)
+      if (!ray.intersectPlane(ground, spot)) return -1
       const lim = EDGE + 0.2
       const px = THREE.MathUtils.clamp(spot.x + held.dx, -lim, lim)
       const pz = THREE.MathUtils.clamp(spot.z + held.dz, -lim, lim)
@@ -556,21 +463,9 @@ export async function createBoardScene(host: HTMLElement, onFail: () => void): P
     },
     where(i) {
       const { x, z } = place(i)
-      spot.set(x, 0, z).project(camera)
-      const r = canvas.getBoundingClientRect()
-      return { x: r.left + ((spot.x + 1) / 2) * r.width, y: r.top + ((1 - spot.y) / 2) * r.height }
+      return stage.onPage(spot.set(x, 0, z))
     },
-    stats: () => ({ drawn, level, ms }),
-    dispose() {
-      finished = true // nothing may start drawing again
-      cancelAnimationFrame(raf)
-      ro.disconnect()
-      canvas.removeEventListener('webglcontextlost', lost)
-      trash.forEach((x) => x.dispose())
-      sun.shadow.map?.dispose()
-      renderer.dispose()
-      renderer.forceContextLoss()
-      canvas.remove()
-    },
+    stats: stage.stats,
+    dispose: stage.dispose,
   }
 }

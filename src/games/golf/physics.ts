@@ -3,6 +3,9 @@
  * a polygon walled all round, with more walls, round bumpers, sand (slows the ball), water (back to
  * where you shot from, +1) and at most one moving blocker, a bar that slides to and fro.
  *
+ * The 3D trial's holes can have more: several movers, spinners, pushes (wind, slopes), ice and pipes.
+ * A hole without them plays exactly as it did before they were added.
+ *
  * Fixed 1/240 s steps, so the same shot from the same spot (and the same blocker phase) plays out the
  * same on every phone; the shooter's end position is kept anyway, so any drift doesn't last.
  */
@@ -21,6 +24,10 @@ export const BAR = 0.016
 export const MAX_SPEED = 2.6
 const DRAG = 1.0
 const SAND_DRAG = 5.5
+const ICE_DRAG = 0.3
+/** seconds a ball spends in a pipe, and how fast it can come out */
+const PIPE_TIME = 0.55
+const PIPE_OUT: [number, number] = [0.5, 1.05]
 const WALL_BOUNCE = 0.78
 const BUMPER_BOUNCE = 1.0
 /** extra speed a bumper gives the ball, away from it */
@@ -49,6 +56,45 @@ export interface Mover {
   angle?: number
   /** seconds there and back */
   period: number
+  /** where in its swing it starts (seconds) */
+  offset?: number
+  /** half its thickness, if not BAR; with a len of 0 it's a round thing this big */
+  half?: number
+  /** drives from a to b at a steady speed, then starts again from a (both ends out of sight) */
+  oneWay?: boolean
+  /** what it looks like in 3D */
+  skin?: 'bar' | 'crab' | 'devil' | 'trotro' | 'wall' | 'keeper' | 'snowball'
+}
+
+/** arms turning about a middle */
+export interface Spinner {
+  at: Pt
+  /** tip to tip */
+  len: number
+  /** how many bars cross at the middle */
+  arms: 1 | 2
+  /** seconds a turn; negative turns the other way */
+  period: number
+  half?: number
+  skin?: 'windmill' | 'flipper' | 'log'
+}
+
+/** ground that carries the ball along: a slope, or wind that comes in gusts */
+export interface Push {
+  area: Area
+  /** course widths a second, each second; more than 1 moves a ball that has stopped */
+  by: Pt
+  /** seconds from one gust to the next (it blows half the time); none = always */
+  gust?: number
+}
+
+/** in at one end, out at the other */
+export interface Pipe {
+  from: Pt
+  to: Pt
+  /** the way it comes out */
+  out: number
+  r: number
 }
 
 export interface Hole {
@@ -67,6 +113,12 @@ export interface Hole {
   sand?: Area[]
   water?: Area[]
   mover?: Mover
+  /* only the 3D trial's holes have these */
+  movers?: Mover[]
+  spinners?: Spinner[]
+  pushes?: Push[]
+  ice?: Area[]
+  pipes?: Pipe[]
 }
 
 export interface Shot {
@@ -83,6 +135,8 @@ export type Ev =
   | { t: number; k: 'lip' }
   | { t: number; k: 'in' }
   | { t: number; k: 'splash' }
+  /** into a pipe, and when it comes out */
+  | { t: number; k: 'pipe'; until: number }
 
 export interface Outcome {
   /** the ball's x, y at each screen frame */
@@ -112,6 +166,22 @@ function barVel(m: Mover, t: number): Pt {
   const dk = 0.5 * w * Math.sin(w * t)
   return [(m.b[0] - m.a[0]) * dk, (m.b[1] - m.a[1]) * dk]
 }
+
+/** Where a mover's bar is at time t, one-way ones included. */
+export function moverAt(m: Mover, t: number): [Pt, Pt, Pt] {
+  const at = t + (m.offset ?? 0)
+  if (!m.oneWay) return barAt(m, at)
+  const k = (((at / m.period) % 1) + 1) % 1
+  const cx = m.a[0] + (m.b[0] - m.a[0]) * k
+  const cy = m.a[1] + (m.b[1] - m.a[1]) * k
+  const hx = (Math.cos(m.angle ?? 0) * m.len) / 2
+  const hy = (Math.sin(m.angle ?? 0) * m.len) / 2
+  return [[cx - hx, cy - hy], [cx + hx, cy + hy], [cx, cy]]
+}
+const moverVel = (m: Mover, t: number): Pt => (m.oneWay ? [(m.b[0] - m.a[0]) / m.period, (m.b[1] - m.a[1]) / m.period] : barVel(m, t + (m.offset ?? 0)))
+export const spinAt = (s: Spinner, t: number) => (2 * Math.PI * t) / s.period
+/** how hard a push blows at time t, 0–1 */
+export const gustAt = (p: Push, t: number) => (p.gust ? Math.max(0, Math.sin((2 * Math.PI * t) / p.gust)) : 1)
 
 export const inArea = (a: Area, x: number, y: number, grow = 0) =>
   a.length === 4 ? x > a[0] - grow && x < a[0] + a[2] + grow && y > a[1] - grow && y < a[1] + a[3] + grow : Math.hypot(x - a[0], y - a[1]) < a[2] + grow
@@ -155,6 +225,12 @@ const segsOf = (h: Hole) => {
   return s
 }
 
+/** somewhere a mover or a spinner will come by: a ball can't stop there for good */
+const inTheWay = (h: Hole, x: number, y: number) =>
+  (h.movers ?? []).some((m) => Math.hypot(...sub(nearest([m.a[0], m.a[1], m.b[0], m.b[1]], x, y), x, y)) < R + (m.half ?? BAR) + (m.angle ? m.len / 2 : 0)) ||
+  (h.spinners ?? []).some((s) => Math.hypot(x - s.at[0], y - s.at[1]) < s.len / 2 + R + (s.half ?? BAR))
+const sub = (p: Pt, x: number, y: number): Pt => [p[0] - x, p[1] - y]
+
 /** Play a shot out from `from`. */
 export function simulate(h: Hole, from: Pt, shot: Shot, keepFrames = true): Outcome {
   let [x, y] = from
@@ -169,16 +245,27 @@ export function simulate(h: Hole, from: Pt, shot: Shot, keepFrames = true): Outc
   let t = 0
   let n = 0
   let overCup = false
+  const alive = !!(h.movers || h.spinners || h.pushes || h.ice || h.pipes)
 
   while (t < MAX_TIME) {
     t += STEP
     n++
+    if (alive)
+      for (const p of h.pushes ?? [])
+        if (inArea(p.area, x, y)) {
+          const k = gustAt(p, shot.phase + t) * STEP
+          vx += p.by[0] * k
+          vy += p.by[1] * k
+        }
     const s = Math.hypot(vx, vy)
-    if (s === 0) break
-    const sandy = h.sand?.some((a) => inArea(a, x, y)) ?? false
-    const ns = Math.max(0, s - (sandy ? SAND_DRAG : DRAG) * STEP)
-    vx *= ns / s
-    vy *= ns / s
+    if (s === 0 && !(alive && inTheWay(h, x, y))) break
+    if (s > 0) {
+      const sandy = h.sand?.some((a) => inArea(a, x, y)) ?? false
+      const icy = alive && !sandy && (h.ice?.some((a) => inArea(a, x, y)) ?? false)
+      const ns = Math.max(0, s - (sandy ? SAND_DRAG : icy ? ICE_DRAG : DRAG) * STEP)
+      vx *= ns / s
+      vy *= ns / s
+    }
     x += vx * STEP
     y += vy * STEP
 
@@ -245,6 +332,67 @@ export function simulate(h: Hole, from: Pt, shot: Shot, keepFrames = true): Outc
           const v = Math.hypot(vx, vy)
           if (v > MAX_SPEED) (vx *= MAX_SPEED / v), (vy *= MAX_SPEED / v)
         }
+      }
+    }
+    if (alive) {
+      // everything else that moves: a bar, and how fast the bit of it that was touched is going
+      const hit = (a: Pt, b: Pt, half: number, vel: (q: Pt) => Pt, along: Pt | null) => {
+        const [qx, qy] = nearest([a[0], a[1], b[0], b[1]], x, y)
+        const dx = x - qx
+        const dy = y - qy
+        const d = Math.hypot(dx, dy)
+        const min = R + half
+        if (d >= min || d === 0) return
+        const [ox, oy] = [x, y]
+        let nx = dx / d
+        let ny = dy / d
+        x = qx + nx * min
+        y = qy + ny * min
+        if (along && segs.some((w) => Math.hypot(...sub(nearest(w, x, y), x, y)) < R + WALL - 0.002)) {
+          // caught between it and a wall: it squirts out sideways
+          const side = dx * -along[1] + dy * along[0] < 0 ? -1 : 1
+          nx = -along[1] * side
+          ny = along[0] * side
+          const k = min - ((ox - qx) * nx + (oy - qy) * ny)
+          x = ox + nx * k
+          y = oy + ny * k
+        }
+        const [wx, wy] = vel([qx, qy])
+        const into = (vx - wx) * nx + (vy - wy) * ny
+        if (into >= 0) return
+        events.push({ t, k: 'wall', speed: -into })
+        vx -= (1 + WALL_BOUNCE) * into * nx
+        vy -= (1 + WALL_BOUNCE) * into * ny
+        const v = Math.hypot(vx, vy)
+        if (v > MAX_SPEED) (vx *= MAX_SPEED / v), (vy *= MAX_SPEED / v)
+      }
+      const pt = shot.phase + t
+      for (const m of h.movers ?? []) {
+        const [a, b] = moverAt(m, pt)
+        const l = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) || 1
+        hit(a, b, m.half ?? BAR, () => moverVel(m, pt), [(m.b[0] - m.a[0]) / l, (m.b[1] - m.a[1]) / l])
+      }
+      for (const sp of h.spinners ?? []) {
+        const w = (2 * Math.PI) / sp.period
+        for (let i = 0; i < sp.arms; i++) {
+          const a = spinAt(sp, pt) + (i * Math.PI) / 2
+          const [ex, ey] = [(Math.cos(a) * sp.len) / 2, (Math.sin(a) * sp.len) / 2]
+          hit([sp.at[0] - ex, sp.at[1] - ey], [sp.at[0] + ex, sp.at[1] + ey], sp.half ?? BAR, (q) => [-w * (q[1] - sp.at[1]), w * (q[0] - sp.at[0])], null)
+        }
+      }
+      const pipe = h.pipes?.find((p) => Math.hypot(x - p.from[0], y - p.from[1]) < p.r)
+      if (pipe) {
+        const v = Math.max(PIPE_OUT[0], Math.min(PIPE_OUT[1], Math.hypot(vx, vy) * 0.6))
+        events.push({ t, k: 'pipe', until: t + PIPE_TIME })
+        const steps = Math.round(PIPE_TIME / STEP)
+        for (let i = 1; i <= steps; i++) {
+          n++
+          if (keepFrames && n % STEPS_PER_FRAME === 0) frames.push([x + ((pipe.to[0] - x) * i) / steps, y + ((pipe.to[1] - y) * i) / steps])
+        }
+        t += steps * STEP
+        ;[x, y] = pipe.to
+        vx = Math.cos(pipe.out) * v
+        vy = Math.sin(pipe.out) * v
       }
     }
     // water: back where it came from

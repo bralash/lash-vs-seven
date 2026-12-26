@@ -1,0 +1,125 @@
+/* The dressing room: the Locker and the Shop share one stage. Sits on .home's look. */
+.dress .topbar__side { min-width: 0; }
+.dress-title { font-size: 26px; line-height: 1; }
+.dress-chips { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px 0 9px; border-radius: 99px; background: #ffe9a8; color: inherit; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.dress-chips b { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dress-chips:active { transform: scale(.96); }
+.dress-pile { display: flex; }
+.dress-chips__to { padding-left: 10px; border-left: 1px solid #dcbf6c; }
+
+.dress-room { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 32px; align-items: start; }
+.dress-top { display: contents; }
+.dress-stage {
+  grid-row: 1 / span 2; position: sticky; top: 16px;
+  display: flex; flex-direction: column; height: calc(100svh - 110px); min-height: 520px; max-height: 720px;
+  padding: 26px; border-radius: 44px; background: var(--stage); transition: background .35s;
+}
+.dress-star { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: end; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dress-star:focus-visible { border-radius: 24px; }
+.dress-fig { position: relative; display: block; height: 100%; aspect-ratio: 300 / 360; animation: dress-in .55s var(--spring); }
+.dress-star:active .dress-fig { scale: .97; }
+@keyframes dress-in { from { transform: translateY(26px) scale(.86); opacity: 0; } }
+/* where the head is, for things to be thrown at */
+.dress-face { position: absolute; pointer-events: none; }
+.dress-say { display: grid; justify-items: center; gap: 8px; padding-top: 18px; text-align: center; }
+.home .dress-say h2 { margin: 0; font-size: 34px; line-height: 1; }
+.dress-say p { margin: 0; max-width: 32ch; font-size: 16px; line-height: 1.35; text-wrap: pretty; }
+.dress-say small { font-size: 14px; opacity: .72; }
+.dress-say .home-pill { background: #fffaec; border-color: transparent; }
+.dress-go { display: inline-flex; align-items: center; gap: 7px; min-height: 50px; padding: 0 24px; border: 0; border-radius: 99px; background: var(--ink); color: #fffaec; font: 700 17px var(--display); letter-spacing: -.01em; cursor: pointer; }
+.dress-go:active { transform: scale(.96); }
+.dress-go:disabled { opacity: .6; }
+.dress-ask, .dress-short { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; }
+.dress-price { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px 8px 10px; border-radius: 99px; background: #fffaec; font-size: 18px; font-weight: 700; }
+.dress-note { font-weight: 600; }
+.dress-six { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px; line-height: 1; }
+
+/* the shelves: a paper picture and a name each; a white card slides under the one that's open and its picture pops up */
+.home-bar.dress-bar { width: 100%; margin-bottom: 18px; padding: 5px; border-radius: 28px; }
+.home-bar.dress-bar::before { inset: 5px auto 5px 5px; width: calc((100% - 10px) / 6); border-radius: 23px; background: #fff; }
+.dress-bar button { display: grid; justify-items: center; align-content: end; gap: 3px; height: 70px; padding: 0 0 8px; font-size: 14px; line-height: 1.2; }
+.dress-bar button[aria-selected="true"] { color: var(--ink); font-weight: 700; }
+.dress-tab { display: grid; place-items: center; width: 36px; height: 36px; transition: transform .45s var(--spring); transform-origin: 50% 100%; }
+.dress-tab svg { display: block; width: 100%; height: 100%; }
+.dress-bar button[aria-selected="true"] .dress-tab { transform: translateY(-5px) scale(1.24); }
+.dress-bar button:active .dress-tab { transform: scale(.9); }
+.dress-dot { position: absolute; top: 7px; left: calc(50% + 15px); width: 10px; height: 10px; border: 2px solid #f3e8d0; box-sizing: content-box; border-radius: 50%; background: #ff5a1f; }
+
+.dress-shelf { grid-column: 2; }
+.dress-shelf h3 { margin: 18px 0 10px; font: 700 19px/1.1 var(--display); letter-spacing: -.025em; text-transform: none; }
+.dress-shelf > div:first-child h3 { margin-top: 0; }
+.dress-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.dress-grid--crew { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.dress-grid li { display: grid; }
+.dress-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 38px 10px 14px;
+  border: 1px solid var(--hair); border-radius: 26px; background: #fffdf6; color: inherit; font: inherit; text-align: center; cursor: pointer;
+  transition: transform .4s var(--spring);
+}
+.dress-tile:active { transform: scale(.97); }
+.dress-tile[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ink); }
+.dress-tile b { font-size: 16px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; }
+.dress-art { flex: 1; display: grid; place-items: center; min-height: 76px; }
+.dress-grid--crew .dress-tile { height: 236px; padding: 12px 14px 0; border: 0; border-radius: 32px; overflow: hidden; align-items: flex-start; text-align: left; }
+.dress-grid--crew b { order: -1; font-size: 21px; font-weight: 800; letter-spacing: -.04em; }
+.dress-grid--crew .dress-art { position: absolute; left: 50%; bottom: 6px; width: 160px; translate: -50% 0; min-height: 0; display: block; }
+.dress-tag { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 99px; background: #f3e8d0; font-size: 13px; font-weight: 700; line-height: 1.2; }
+.dress-grid--crew .dress-tag { top: auto; bottom: 10px; background: #fffaec; }
+.dress-tag--on, .dress-grid--crew .dress-tag--on { background: var(--ink); color: #fffaec; }
+.dress-pack { display: grid; grid-template-columns: repeat(2, auto); gap: 6px 10px; line-height: 1; }
+.dress-flair { width: 100%; max-width: 190px; }
+.dress-more { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 56px; margin-top: 14px; border: 2px dashed #d9caa9; border-radius: 26px; color: inherit; font-weight: 600; text-decoration: none; }
+.dress-more svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.dress-none { margin: 12px 0; color: var(--mute); }
+.dress-foot { display: grid; justify-items: center; gap: 10px; margin-top: 30px; color: var(--mute); text-align: center; }
+.dress-foot p { margin: 0; }
+@media (hover: hover) { .dress-tile:hover { transform: translateY(-3px); } .dress-more:hover { border-color: var(--ink); } }
+
+.dress .player-code { margin: 0; font: 600 14px var(--display); letter-spacing: 0; text-transform: none; color: var(--mute); }
+.dress .player-code b { padding: 3px 10px; border: 0; border-radius: 99px; background: #f3e8d0; letter-spacing: .06em; }
+
+/* phones and small tablets: the stage lies down and stays in view, with the shelf moving under it */
+@media (width <= 860px) {
+  .dress-title { font-size: 22px; }
+  .dress-room { display: block; }
+  .dress-top { position: sticky; top: 0; z-index: 5; display: block; margin: 0 calc(var(--gutter) * -1); padding: 4px var(--gutter) 10px; background: #fffaec; box-shadow: 0 0 0 2px #fffaec; }
+  .dress-stage { position: static; flex-direction: row; align-items: stretch; gap: 8px; height: clamp(196px, 33svh, 300px); min-height: 0; padding: 14px 16px 12px 8px; border-radius: 32px; }
+  .dress-star { flex: 0 0 50%; min-width: 0; }
+  /* as big as fits; the shape behind them may run past the edge, they don't */
+  .dress-fig { flex: none; width: 112%; height: auto; max-width: calc((clamp(196px, 33svh, 300px) - 26px) / 1.2); }
+  .dress-say { flex: 1; min-width: 0; align-content: center; justify-items: start; gap: 7px; padding: 0; text-align: left; }
+  .home .dress-say h2 { font-size: clamp(22px, 6.6vw, 30px); }
+  .dress-say p { font-size: 14.5px; line-height: 1.3; }
+  .dress-say small { font-size: 13px; }
+  .dress-ask, .dress-short, .dress-six { justify-content: flex-start; }
+  .dress-go { min-height: 46px; padding: 0 18px; font-size: 16px; }
+  .dress-short { gap: 6px 8px; }
+  .dress-price { padding: 6px 11px 6px 7px; font-size: 16px; }
+  .dress-note { font-size: 14px; white-space: nowrap; }
+  /* a pack's six stickers and your score card need the room its description had */
+  .dress-say--stickers.dress-say--try p, .dress-say--flair p, .dress-say--flair small { display: none; }
+  .dress-six { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 10px; }
+  .dress-six svg { max-width: 32px; height: auto; }
+  .home-bar.dress-bar { margin: 8px 0 0; }
+  .dress-bar button { height: 62px; padding-bottom: 6px; gap: 2px; font-size: clamp(11.5px, 3.35vw, 14px); letter-spacing: -.03em; }
+  .dress-tab { width: 32px; height: 32px; }
+  .dress-shelf { padding-top: 4px; }
+  .dress-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  .dress-grid--stickers, .dress-grid--flair { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .dress-grid--crew { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .dress-tile { border-radius: 22px; padding: 36px 8px 12px; }
+  .dress-tile b { font-size: 14.5px; }
+  .dress-grid--crew .dress-tile { height: 206px; padding: 12px 12px 0; border-radius: 28px; }
+  .dress-grid--crew b { font-size: 18px; }
+  .dress-grid--crew .dress-art { width: 134px; }
+}
+@media (width <= 480px) { .dress-six { zoom: .84; } }
+@media (width <= 360px) {
+  .dress-stage { padding-right: 10px; }
+  .dress-star { flex-basis: 46%; }
+  .dress-say p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  .dress-six { zoom: .74; }
+  .home .dress-say h2 { font-size: 20px; }
+  .dress-grid--crew { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dress-chips__to { display: none; } .dress-chips { padding-right: 14px; } }
+@media (prefers-reduced-motion: reduce) { .dress-fig { animation: none; } }

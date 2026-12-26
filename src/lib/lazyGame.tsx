@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ComponentType } from 'react'
 import { Link } from 'react-router-dom'
+import { Note, Wait } from '../lobby/parts'
 
 const RELOADED = 'lvs_reloaded'
 
@@ -25,7 +26,7 @@ export function game<K extends string>(load: () => Promise<Record<K, ComponentTy
   const Game: ComponentType = lazy<ComponentType>(() => load().then((m) => ({ default: m[name] }), freshCopy))
   return {
     element: (
-      <Suspense fallback={<main className="lobby__main opening" aria-busy="true"><p className="hint">Opening…</p></main>}>
+      <Suspense fallback={<div className="page home"><Wait>Opening…</Wait></div>}>
         <Game />
       </Suspense>
     ),
@@ -35,11 +36,10 @@ export function game<K extends string>(load: () => Promise<Record<K, ComponentTy
 
 function DidNotOpen() {
   return (
-    <main className="page lobby__main screen-in" style={{ paddingTop: '18vh' }}>
-      <h1 className="lobby__title" style={{ fontSize: 'clamp(40px, 9vw, 80px)' }}>That didn’t open</h1>
-      <p>Check your connection, then try again.</p>
-      <button type="button" className="btn btn--primary" onClick={() => location.reload()}>Try again</button>
-      <Link to="/" className="btn">All games</Link>
-    </main>
+    <div className="page home">
+      <Note title="That didn’t open" mood="sorry" actions={<><button type="button" className="soft-go" onClick={() => location.reload()}>Try again</button><Link to="/" className="lb-soft lb-soft--big">All games</Link></>}>
+        <p>Check your connection, then try again.</p>
+      </Note>
+    </div>
   )
 }

@@ -4,8 +4,8 @@ export const ROWS = 6
 export const COLS = 7
 /** Board as a 42-char string, row by row from the top: '.' empty, '0' seat 0, '1' seat 1. */
 export const EMPTY = '.'.repeat(ROWS * COLS)
-/** Pause on a finished game before the next board is dealt. */
-export const RESULT_MS = 2200
+/** Pause on a finished game before the next board is dealt: the last disc lands, then the four light up. */
+export const RESULT_MS = 3000
 
 export const idx = (r: number, c: number) => r * COLS + c
 

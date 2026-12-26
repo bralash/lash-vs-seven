@@ -1,0 +1,62 @@
+/* ── Stakes (/stakes), on .home's look: a paper slip for every debt, with a stub you both tick ── */
+.sk { display: grid; gap: 22px; width: min(760px, 100%); margin: 0 auto; padding-bottom: 48px; }
+
+/* where you stand */
+.sk-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; min-height: 178px; padding: 20px 10px 0 24px; border-radius: 36px; background: #d9efdc; overflow: hidden; }
+.sk-top > div { align-self: center; flex: 1; min-width: 0; padding-bottom: 20px; }
+.home .sk-top h2 { margin: 0; font-size: clamp(29px, 8.4vw, 46px); font-weight: 800; line-height: 1; letter-spacing: -.045em; text-wrap: balance; }
+.home .sk-top h2:has(span) { font-size: clamp(22px, 7vw, 46px); line-height: 1.04; }
+.sk-top h2 span { display: block; white-space: nowrap; }
+.sk-top p { margin: 9px 0 0; font-size: 16px; line-height: 1.35; color: #3f5a46; text-wrap: pretty; }
+.sk-top .soft-go { margin-top: 16px; text-decoration: none; }
+.sk-top__you { flex: none; width: clamp(118px, 34vw, 190px); margin-bottom: -26px; }
+.sk-top__you svg { display: block; width: 100%; }
+
+.home .sk-title { margin: 0 0 10px 4px; font-size: 22px; }
+.sk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+
+/* the slip: what's owed on top; the stub below the perforation is where it's ticked off */
+.sk-slip { --stub: #f8efd9; position: relative; display: flex; flex-direction: column; filter: drop-shadow(0 1px 0 #e3d6bb); }
+/* a bite out of each side, where the two halves meet */
+.sk-slip__top { flex: 1; display: flex; align-items: center; gap: 14px; padding: 14px 18px 14px 14px; border-radius: 26px 26px 0 0; background: #fff; mask: radial-gradient(circle 9px at 0 100%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 100%, #0000 98%, #000) right / 51% 100% no-repeat; }
+.sk-slip__stub { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; padding: 10px 12px 10px 18px; border-radius: 0 0 26px 26px; background: var(--stub); mask: radial-gradient(circle 9px at 0 0, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 0, #0000 98%, #000) right / 51% 100% no-repeat; }
+.sk-slip__stub::before { content: ""; position: absolute; inset: -1px 16px auto; border-top: 2px dashed #1c151233; }
+.sk-slip--owe { --stub: #ffd9d3; }
+.sk-slip--owed { --stub: #d9efdc; }
+.sk-slip--call { --stub: #ffe39a; }
+.sk-slip__face { flex: none; display: flex; align-items: flex-end; justify-content: center; width: 64px; height: 64px; border-radius: 20px; overflow: hidden; }
+.sk-slip__text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.sk-slip__text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.sk-slip__text strong { font-size: clamp(27px, 7.6vw, 34px); font-weight: 800; line-height: 1.04; letter-spacing: -.045em; overflow-wrap: anywhere; text-wrap: balance; }
+.sk-slip__text small { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 14px; line-height: 1.25; color: var(--mute); }
+.sk-slip .home-icon { flex: none; width: 24px; height: 24px; padding: 2px; border-radius: 8px; }
+
+.sk-ticks { min-width: 0; display: grid; gap: 3px; }
+.sk-ticks__row { display: flex; flex-wrap: wrap; gap: 3px 14px; }
+.sk-ticks small { font-size: 13.5px; line-height: 1.25; color: #1c1512c4; text-wrap: balance; }
+.sk-tick { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.sk-tick svg { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #fffdf6; box-shadow: inset 0 0 0 2px #1c15122e; fill: none; stroke: #fffdf6; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; transition: background .2s, box-shadow .2s; }
+.sk-tick path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.sk-tick[data-on] svg { background: #1c7a48; box-shadow: none; }
+.sk-tick[data-on] path { stroke-dashoffset: 0; transition: stroke-dashoffset .3s .08s ease-out; }
+.sk-slip .soft-go, .sk-undo { flex: none; min-height: 46px; padding: 0 20px; font-size: 16px; }
+.sk-undo { padding: 0 16px; border: 0; border-radius: 99px; background: #fffdf6b3; color: inherit; font: 600 16px var(--display); letter-spacing: -.01em; cursor: pointer; transition: background .15s; }
+.sk-undo:hover { background: #fffdf6; }
+
+/* settled: the stamp comes down, then the slip goes */
+.sk-slip--done { --stub: #d9efdc; animation: sk-go .35s 1.85s ease-in both; }
+.sk-stamp { position: absolute; right: 16px; top: 16px; padding: 3px 14px 6px; border: 4px solid #1c7a48; border-radius: 14px; background: #ffffffd9; color: #1c7a48; font-size: 27px; font-weight: 800; letter-spacing: -.04em; rotate: -9deg; animation: sk-stamp .32s cubic-bezier(.3, 0, .6, 1) both; }
+@keyframes sk-stamp { from { opacity: 0; scale: 2.3; } 70% { opacity: 1; scale: .93; } to { scale: 1; } }
+@keyframes sk-go { to { opacity: 0; translate: 0 -10px; scale: .95; } }
+
+.sk-note { margin: 0; font-size: 14.5px; line-height: 1.4; text-align: center; color: var(--mute); text-wrap: balance; }
+
+@media (width <= 360px) {
+  .sk-top { padding-left: 18px; }
+  .sk-top__you { width: 100px; }
+  .sk-slip__top { gap: 11px; padding-inline: 11px 14px; }
+  .sk-slip__face { width: 54px; height: 54px; border-radius: 17px; }
+  .sk-slip__stub { padding-left: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .sk-stamp, .sk-slip--done { animation: none; } .sk-tick[data-on] path { transition: none; } }
+.sk-tick .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

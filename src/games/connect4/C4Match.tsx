@@ -1,30 +1,30 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSound } from '../../lib/sound'
 import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
-import { Confetti } from '../../match/Confetti'
 import { shareLink, shareMessage } from '../../match/share'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { useRivalry } from '../../match/useRivalry'
 import { c4Moments } from '../../match/moments'
 import type { CardInput } from '../../match/shareCard'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
-import { C4Board, Disc } from './Board'
+import { C4Board } from './Board'
 import { RESULT_MS, dropRow, freshLive, next, play, type Live } from './engine'
 import { connect4Feats } from './feats'
 import '../../styles/connect4.css'
 
 const GAME = 'connect4'
+/** a disc that never reports landing (the page was asleep) stops being waited for */
+const LAND_MS = 1600
 const COLOUR = ['Orange', 'Blue'] as const
 /** "Single game" / "Best of 3" from the number of wins needed */
 export const seriesLabel = (target: number) => (target === 1 ? 'Single game' : `Best of ${target * 2 - 1}`)
@@ -53,23 +53,31 @@ export function C4Match({ room, me, exit }: { room: Room; me: Me; exit: MatchExi
   const mine = (s: Seat) => !session.local && !watching && s === me.seat
   const seats = playersBySeat(room)
   const opp = seats[me.seat === 0 ? 1 : 0]
-  const score = (s: Seat) => live.scores[`s${s}`]
+  // the disc is still falling when its result is already known: nobody's told until it lands
+  const newest = `${st.match}:${live.game}:${live.last}`
+  const [landed, setLanded] = useState(newest)
+  useEffect(() => {
+    if (landed === newest) return
+    const t = setTimeout(() => setLanded(newest), LAND_MS)
+    return () => clearTimeout(t)
+  }, [landed, newest])
+  const result = landed === newest ? live.result : undefined
+  const score = (s: Seat) => live.scores[`s${s}`] - (live.result && !result && live.result.winner === s ? 1 : 0)
 
-  const seriesOver = score(0) >= st.target || score(1) >= st.target
+  const seriesOver = live.scores.s0 >= st.target || live.scores.s1 >= st.target
   // the deciding board (and its strike) stays up for a beat before the results take over
   const showResults = useHold(seriesOver, RESULT_MS)
   const abandoned = room.status === 'abandoned'
   const inMatch = !abandoned && !seriesOver
 
   useBeforeUnload(inMatch)
-  useScrollLock(inMatch)
+  useScrollLock(seriesOver ? !showResults : !abandoned)
   const awaySecs = useOpponentAway(GAME, room.code, opp, inMatch)
 
   const myTurn = inMatch && !watching && !live.result && live.turn === me.seat
 
   const drop = (col: number) => {
     if (!myTurn || dropRow(live.board, col) < 0) return
-    sound('tap')
     session.move<Live>((cur) => play(cur, me.seat, col)).catch(() => {})
   }
 
@@ -83,17 +91,15 @@ export function C4Match({ room, me, exit }: { room: Room; me: Me; exit: MatchExi
     return () => clearTimeout(t)
   }, [session, live.result, live.game, seriesOver, abandoned])
 
-  // sounds: opponent's move, and how each game ends
-  const seenRef = useRef({ last: live.last, game: live.game, result: !!live.result })
+  // how each game ends (the discs make their own noise)
+  const seenRef = useRef(!!result)
   useEffect(() => {
-    const seen = seenRef.current
-    if (live.last !== seen.last && live.last >= 0 && !session.local && (watching || live.board[live.last] !== String(me.seat))) sound('tick')
-    if (live.result && !seen.result) {
-      const w = live.result.winner
+    if (result && !seenRef.current) {
+      const w = result.winner
       sound((session.local || watching ? w !== -1 : w === me.seat) ? 'findBig' : w === -1 ? 'join' : 'end')
     }
-    seenRef.current = { last: live.last, game: live.game, result: !!live.result }
-  }, [live.last, live.game, live.result, live.board, me.seat, sound, session.local, watching])
+    seenRef.current = !!result
+  }, [result, me.seat, sound, session.local, watching])
 
   const scoreboard = (
     <>
@@ -111,35 +117,40 @@ export function C4Match({ room, me, exit }: { room: Room; me: Me; exit: MatchExi
   }
 
   const mover = seats[live.turn]
-  const status = live.result
-    ? seriesOver && live.result.winner !== -1
-      ? mine(live.result.winner)
-        ? 'You win the match'
-        : `${seats[live.result.winner]?.name ?? 'They'} wins the match`
-      : live.result.winner === -1
-      ? `Draw — game ${live.game + 1} next`
-      : `${mine(live.result.winner) ? 'You take' : `${seats[live.result.winner]?.name ?? 'They'} takes`} game ${live.game}`
-    : myTurn && !session.local
-      ? 'Your turn'
-      : `${mover?.name ?? 'Opponent'}’s turn`
+  const who = (w: Seat) => seats[w]?.name ?? 'They'
+  const status = result
+    ? result.winner === -1
+      ? `Draw · game ${live.game + 1} next`
+      : `${mine(result.winner) ? 'You' : who(result.winner)} ${mine(result.winner) ? 'win' : 'wins'} ${seriesOver ? 'the match' : `game ${live.game}`}`
+    : live.result
+      ? ' '
+      : myTurn && !session.local
+        ? 'Your turn'
+        : `${mover?.name ?? 'Opponent'}’s turn`
+
+  const strip = (s: Seat) => {
+    const turn = inMatch && !live.result && live.turn === s
+    return (
+      <div className={`ch-strip${turn ? ' ch-strip--turn' : ''}`}>
+        <ScoreCard p={seats[s]} you={mine(s)} active={session.local && turn} turn={turn} value={score(s)} meta={st.target === 1 ? COLOUR[s] : `first to ${st.target}`} />
+      </div>
+    )
+  }
 
   return (
-    <main className="c4m screen-in">
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={mine(0)} active={session.local && !live.result && live.turn === 0} turn={!live.result && live.turn === 0} value={score(0)} meta={`${COLOUR[0]} · first to ${st.target}`} />
-        <div className={`c4-turn${myTurn ? ' c4-turn--you' : ''}`} aria-live="polite">
-          <span className="label">Game {live.game}</span>
-          <Disc seat={live.result ? (live.result.winner === -1 ? null : live.result.winner) : live.turn} />
-        </div>
-        <ScoreCard p={seats[1]} you={mine(1)} active={session.local && !live.result && live.turn === 1} turn={!live.result && live.turn === 1} value={score(1)} meta={`${COLOUR[1]} · first to ${st.target}`} />
+    <main className="chm chm--room chm--day duo c4-shop">
+      <div className="duo-cards">
+        {strip(0)}
+        {st.target > 1 && <span className="duo-game">Game {live.game}</span>}
+        {strip(1)}
       </div>
 
-      <p className={`c4-status${myTurn ? ' c4-status--you' : ''}${live.result ? ' c4-status--result' : ''}`} role="status">
-        {status}
+      <p className={`ch-status duo-say${myTurn ? ' ch-status--you' : ''}${result && result.winner !== -1 ? ` c4-say--${result.winner}` : ''}`} role="status">
+        {status.trim() && <span key={status}>{status}</span>}
       </p>
 
-      <div className="c4-stage">
-        <C4Board live={live} mySeat={me.seat} myTurn={myTurn} onDrop={drop} />
+      <div className="ch-stage">
+        <C4Board live={live} match={st.match} mySeat={me.seat} myTurn={myTurn} onDrop={drop} onLand={() => setLanded(newest)} />
       </div>
 
       {awaySecs !== null && opp && (
@@ -219,37 +230,32 @@ function Results({
   }
 
   return (
-    <main className="c4m c4m-results screen-in">
-      {iWon && <Confetti />}
-      <div className="c4m-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">
-          Match {st.match} · {seriesLabel(st.target).toLowerCase()}
-        </p>
-        <h1 className={`c4m-results__title${iWon ? ' c4m-results__title--win' : ''}`}>
-          {iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
-        </h1>
-        <p className="c4m-results__line">
-          {s[0]} <span>—</span> {s[1]}
-        </p>
-      </div>
-      <div className="mt-hud c4m-results__cards">
-        <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} meta={COLOUR[0]} />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} meta={COLOUR[1]} />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Connect Four', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={oppGone}
-        onReady={readyUp}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · {seriesLabel(st.target).toLowerCase()}</>}
+      title={iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} meta={COLOUR[0]} />
+            <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} meta={COLOUR[1]} />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Connect Four', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={oppGone}
+          onReady={readyUp}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    />
   )
 }

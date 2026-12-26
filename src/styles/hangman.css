@@ -277,19 +277,6 @@
 .hm-warn { padding: 8px 12px; border: 2px solid var(--strike); background: #ffe3dd; font-weight: 500; }
 
 /* ── Results ───────────────────────────────────────────── */
-.hmm-results { gap: 20px; padding-top: clamp(8px, 4vh, 40px); }
-.hmm-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.hmm-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
-.hmm-results__title--win {
-  justify-self: center;
-  width: auto;
-  padding: 0 .15em;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-  transform: rotate(-2deg);
-}
-.hmm-results__cards { align-items: center; }
 .hm-rounds { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .hm-rounds__row {
   display: grid;
@@ -306,7 +293,6 @@
 .hm-rounds__row--0 { border-left-color: var(--lash); }
 .hm-rounds__row--1 { border-left-color: var(--seven); }
 .hm-rounds__row strong { font-family: var(--display); font-weight: 400; font-size: 20px; letter-spacing: .06em; }
-.hmm-results__tie { max-width: 34ch; text-wrap: balance; color: var(--ink-soft); }
 .hm-rounds__note { text-align: right; color: var(--ink-soft); }
 
 @media (prefers-reduced-motion: reduce) {

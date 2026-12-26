@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 import type { BaseMood, ReactMood } from '../OpsFace'
 
 /*
@@ -9,15 +9,24 @@ import type { BaseMood, ReactMood } from '../OpsFace'
 
 export const INK = 'var(--ink)'
 
-/** The square head every style shares: hard offset shadow, thick ink edge. */
+/** Faces inside this are drawn soft: round heads and no hard shadow (the new pages); elsewhere they stay square. */
+export const SoftFaces = createContext(false)
+
+/** The head every style shares: thick ink edge, and either round (soft) or square with a hard offset shadow. */
 export function Head({ fill, y = 8, children }: { fill: string; y?: number; children?: ReactNode }) {
+  const soft = useContext(SoftFaces)
   return (
     <>
-      <rect x="13" y={y + 6} width="80" height={88 - y} fill={INK} />
-      <rect x="7" y={y} width="80" height={88 - y} fill={fill} stroke={INK} strokeWidth="4" />
+      {!soft && <rect x="13" y={y + 6} width="80" height={88 - y} fill={INK} />}
+      <rect x="7" y={y} width="80" height={88 - y} rx={soft ? 25 : 0} fill={fill} stroke={INK} strokeWidth="4" />
       {children}
     </>
   )
+}
+
+/** The inside of the head, for a face's clipPath: whatever's drawn in it stops at the edge, round or square. */
+export function InsideHead() {
+  return <rect x="9" y="10" width="76" height="84" rx={useContext(SoftFaces) ? 23 : 0} />
 }
 
 /** A sweat drop on the top-right corner of the head. */

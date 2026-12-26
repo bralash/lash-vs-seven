@@ -147,19 +147,6 @@
 @keyframes ld-pop { from { transform: scale(.4); opacity: 0; } }
 
 /* ── Results ───────────────────────────────────────────── */
-.ldm-results { gap: 20px; padding-top: clamp(8px, 4vh, 40px); }
-.ldm-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.ldm-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
-.ldm-results__title--win {
-  justify-self: center;
-  width: auto;
-  padding: 0 .15em;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-}
-.ldm-results__line { font-family: var(--display); font-size: clamp(20px, 4.6vw, 28px); text-transform: uppercase; }
-.ldm-results__cards { align-items: center; }
 
 /* ── Full screen (iPad / desktop): let the board fill the height ── */
 html.is-fullscreen .ldm { width: min(1000px, 100%); }
@@ -185,7 +172,6 @@ html.is-fullscreen .ld-board { width: min(100% - 10px, max(260px, calc(100dvh - 
     padding-bottom: 8px;
   }
   html.scroll-locked .ld-board { width: min(calc(100cqw - 10px), calc(100cqh - 10px), 900px); }
-  html.scroll-locked .ldm .mt-score { padding-block: 6px 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,6 @@
 import type { Lines } from '../../match/opsLines'
 import type { OpsMood } from '../OpsFace'
-import { BLUSH, DROP, HEARTS, Head, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
+import { BLUSH, DROP, HEARTS, Head, InsideHead, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
 
 /*
  * Yaa Asantewops (she), after Nana Yaa Asantewaa, the queen mother of Ejisu who led the Asante
@@ -17,7 +17,6 @@ const GOLD = '#f2c94c'
 const GOLD_DK = '#c9971c'
 const GREEN = '#1f8a4c'
 const RED = '#d23a2c'
-const WOOD = '#9a5b2e'
 
 type Own = { /** her gold hoops sway while she thinks */ sway?: boolean; /** the Golden Stool shines beside her */ stool?: boolean; /** her headwrap's come loose */ loose?: boolean }
 
@@ -33,11 +32,6 @@ function stool(fill: string, trim: string) {
       <path d="M9 13q11 6 22 0" stroke={trim} strokeWidth="1.5" fill="none" />
     </g>
   )
-}
-
-/** Her wooden stool, for her throw. */
-export function StoolArt() {
-  return stool(WOOD, '#d9955a')
 }
 
 /** The Golden Stool, bells hanging off its sides, with rays behind it, for her War of the Golden Stool (match/Ultimates.tsx). */
@@ -133,7 +127,7 @@ export function Asantewops({ mood }: { mood: OpsMood }) {
     <>
       <Head fill={SKIN}>
         <clipPath id="opsf-queen-clip">
-          <rect x="9" y="10" width="76" height="84" />
+          <InsideHead />
         </clipPath>
         <g clipPath="url(#opsf-queen-clip)">
           {/* gold beads round her neck */}

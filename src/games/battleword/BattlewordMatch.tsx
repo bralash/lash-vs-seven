@@ -7,11 +7,9 @@ import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { VsBlock } from '../../components/VsBlock'
 import { AwayNote } from '../../match/AwayNote'
 import { BOT_NAME, BOT_SEAT } from '../../match/bot'
-import { Confetti } from '../../match/Confetti'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useOpsLevel, useSession, useVsOps } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
@@ -444,14 +442,29 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Battle
   const title = winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${names[winner]} wins`
 
   return (
-    <main className="bwm bwm-results screen-in">
-      {iWon && <Confetti />}
-      <div className="bwm-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">Match {st.match} · Battleword</p>
-        <h1 className={`bwm-results__title${iWon ? ' bwm-results__title--win' : ''}`}>{title}</h1>
-        <p className="hint">{endLine(live, (s) => names[s], noYou ? null : me.seat)}</p>
-      </div>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · Battleword</>}
+      title={title}
+      line={endLine(live, (s) => names[s], noYou ? null : me.seat)}
+      cast={([0, 1] as Seat[]).map((k) => <ScoreCard key={k} p={seats[k]} you={!noYou && me.seat === k} value={triesOf(live, k).length} meta={triesOf(live, k).length === 1 ? 'guess' : 'guesses'} />)}
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Battleword', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={oppGone}
+          onReady={() => (sound('tap'), session.ready(me.id))}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    >
       <div className="bw-boards bw-boards--results">
         {([0, 1] as Seat[]).map((s) => (
           <div key={s} className={`bw-board bw-board--${s}`}>
@@ -465,18 +478,6 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Battle
         ))}
       </div>
       {honest[0] && honest[1] && !session.local && <p className="hint bw-check">✓ Both words match what was locked in, and every colour was right</p>}
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Battleword', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={oppGone}
-        onReady={() => (sound('tap'), session.ready(me.id))}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    </EndScene>
   )
 }

@@ -10,6 +10,8 @@ import type { Seat } from '../../lobby/rooms'
  */
 export const N = 8
 export const RESULT_MS = 2600
+/** …longer when a king falls: the view comes down beside it */
+export const FALL_MS = 4600
 /** turns in a row (both players') without a capture or a pawn move before it's a draw */
 export const QUIET_LIMIT = 100
 

@@ -5,13 +5,11 @@ import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
-import { Confetti } from '../../match/Confetti'
 import { shareLink, shareMessage } from '../../match/share'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { useRivalry } from '../../match/useRivalry'
 import type { CardInput } from '../../match/shareCard'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
@@ -233,16 +231,29 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Quorid
   }
 
   return (
-    <main className="qrm qrm-results screen-in">
-      {iWon && <Confetti />}
-      <div className="qrm-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">Match {st.match} · Quoridor</p>
-        <h1 className={`qrm-results__title${iWon ? ' qrm-results__title--win' : ''}`}>
-          {winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${names[winner]} wins`}
-        </h1>
-        {line && <p className="qrm-results__line">{line}</p>}
-      </div>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · Quoridor</>}
+      title={winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${names[winner]} wins`}
+      line={line}
+      cast={([0, 1] as const).map((k) => <ScoreCard key={k} p={seats[k]} you={!noYou && me.seat === k} value={moves[k]} meta={moves[k] === 1 ? 'step' : 'steps'} />)}
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Quoridor', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={oppGone}
+          onReady={() => (sound('tap'), session.ready(me.id))}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    >
       <table className="qr-stats">
         <thead>
           <tr>
@@ -266,18 +277,6 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Quorid
           </tr>
         </tbody>
       </table>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Quoridor', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={oppGone}
-        onReady={() => (sound('tap'), session.ready(me.id))}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    </EndScene>
   )
 }

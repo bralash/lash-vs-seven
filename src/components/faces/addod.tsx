@@ -1,6 +1,6 @@
 import type { Lines } from '../../match/opsLines'
 import type { OpsMood } from '../OpsFace'
-import { BLUSH, DROP, HEARTS, Head, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
+import { BLUSH, DROP, HEARTS, Head, InsideHead, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
 
 /*
  * Addo D (he), after Nana Addo Dankwa Akufo-Addo, president of Ghana 2017–2025. A clean bald head,
@@ -18,19 +18,6 @@ const TIE = '#f2c94c'
 const FRAME = '#15120f'
 
 type Own = { /** looking over the top of his glasses */ over?: boolean; /** the V for victory */ vee?: boolean; /** glasses crooked and cracked */ cracked?: boolean }
-
-/** A Free SHS textbook (a 40×40 box), for his throw. */
-export function BookArt() {
-  return (
-    <g stroke={INK} strokeWidth="2.2" strokeLinejoin="round">
-      <path d="M7 10h24v24H7z" fill="#fbf7ee" />
-      <path d="M5 8h24v24H5z" fill="#1f8a4c" />
-      <path d="M9 8v24" stroke={TIE} strokeWidth="2" />
-      <text x="19.5" y="24" textAnchor="middle" fontSize="8" fontWeight="800" fontFamily="system-ui, sans-serif" fill="#fbf7ee" stroke="none">SHS</text>
-      <path d="M29 12h2M29 18h2M29 24h2M29 30h2" stroke="#c9c2b0" strokeWidth="1.2" />
-    </g>
-  )
-}
 
 /** A classroom chalkboard with FREE SHS chalked on it, for his Free SHS (match/Ultimates.tsx). */
 export function ChalkboardArt({ width }: { width: number }) {
@@ -116,7 +103,7 @@ export function AddoD({ mood }: { mood: OpsMood }) {
     <>
       <Head fill={SKIN}>
         <clipPath id="opsf-addo-clip">
-          <rect x="9" y="10" width="76" height="84" />
+          <InsideHead />
         </clipPath>
         <g clipPath="url(#opsf-addo-clip)">
           {/* a shine on his bald head */}

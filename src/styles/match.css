@@ -248,7 +248,6 @@ html.scroll-locked .mt-banner.mt-banner--self {
 @keyframes go-out { to { opacity: 0; transform: scale(1.06); } }
 
 /* ── Actions ───────────────────────────────────────────── */
-.mt-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
 
 /* ── Confetti ──────────────────────────────────────────── */
 .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 30; }
@@ -356,20 +355,6 @@ html.scroll-locked .mt-banner.mt-banner--self {
 }
 
 /* ── Match ended early ─────────────────────────────────── */
-.mt-ended {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 28px;
-  width: min(560px, 100%);
-  margin: 0 auto;
-  padding: clamp(16px, 6vh, 64px) 0 32px;
-}
-.mt-ended > * { width: 100%; }
-.mt-ended__head { display: grid; justify-items: center; gap: 12px; text-align: center; }
-.mt-ended__head p:last-child { max-width: 38ch; color: var(--ink-soft); }
-.mt-ended__title { font-size: clamp(44px, 10vw, 84px); animation: stamp-in .5s var(--ease-snap) both; }
-.mt-ended__scores { align-items: center; order: 0; } /* undo the in-round "scores first" ordering */
 .mt-ended__vs { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
 
 /* ── Share result card ─────────────────────────────────── */
@@ -523,6 +508,13 @@ html.scroll-locked .mt-banner.mt-banner--self {
 @keyframes ops-freeze { 0%, 70% { filter: saturate(.15) brightness(1.45) drop-shadow(0 0 4px #7fd3ff); translate: 1px 0; } 35% { translate: -1px 0; } 100% { filter: none; translate: 0 0; } }
 .mt-score__ops--kenkey svg { animation: ops-thud .9s var(--ease-snap, ease-out); transform-origin: bottom center; }
 @keyframes ops-thud { 15% { translate: 0 5px; scale: 1.08 .86; } 40% { translate: 0 -2px; scale: .97 1.04; } 100% { translate: 0 0; scale: 1 1; } }
+/* the egg runs down slowly, the tilapia slaps, the ball bounces off, fufu sticks */
+.throw__splat--egg, .throw__splat--fufu { inset: -5px; animation: pie-slide 1.4s ease-in forwards; }
+.mt-score__ops--egg svg { animation: ops-thud .7s var(--ease-snap, ease-out); transform-origin: bottom center; }
+.mt-score__ops--tilapia svg { animation: ops-slap .6s ease-out 2; }
+.mt-score__ops--ball svg { animation: ops-header .8s ease-out; transform-origin: bottom center; }
+@keyframes ops-header { 12% { rotate: -20deg; translate: -4px 2px; } 40% { rotate: 8deg; } 65% { rotate: -4deg; } }
+.mt-score__ops--fufu svg { animation: ops-thud .9s var(--ease-snap, ease-out); transform-origin: bottom center; }
 @keyframes splat {
   0% { transform: scale(.3); opacity: 1; }
   15% { transform: scale(1.1); }
@@ -704,7 +696,7 @@ html.scroll-locked .mt-banner.mt-banner--self {
 .mt-score__ops--coins svg { animation: ops-jangle .8s steps(8); }
 @keyframes ops-jangle { 0%, 100% { translate: 0 0; } 25% { translate: -2px 1px; rotate: -4deg; } 50% { translate: 2px -1px; rotate: 4deg; } 75% { translate: -1px 0; rotate: -2deg; } }
 .throw__splat--coins { inset: -10px; }
-.throw__coins ellipse { animation: coin-bounce .9s ease-out both; animation-delay: calc(var(--i) * 40ms); }
+.throw__coin { animation: coin-bounce .9s ease-out both; animation-delay: calc(var(--i) * 40ms); }
 @keyframes coin-bounce { 0% { translate: 0 0; opacity: 1; } 40% { translate: 0 -6px; } 100% { translate: 0 8px; opacity: 0; } }
 
 /* Trotrops' taunt: he bangs the side of the tro (their card) */

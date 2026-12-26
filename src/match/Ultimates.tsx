@@ -276,7 +276,7 @@ function findBoard(): { board: Element; pieces: Element[] } | null {
   const root = document.querySelector('main') ?? document.body
   let best: { board: Element; pieces: Element[] } | null = null
   for (const el of root.querySelectorAll('*')) {
-    if (el.children.length < 2 || el.closest('.mt-score, .topbar, .react, .throw, .ult, .mt-banner, button')) continue
+    if (el.children.length < 2 || el.closest('.mt-score, .end-stage, .topbar, .react, .throw, .ult, .mt-banner, button')) continue
     const pieces = piecesOf(el)
     if (pieces.length >= 4 && pieces.length > (best?.pieces.length ?? 0)) best = { board: el, pieces }
   }

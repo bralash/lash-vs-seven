@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { VsBlock } from '../components/VsBlock'
+import { PAPER } from '../components/crew/paper'
+import { PaperHead } from '../components/crew/paper/kit'
+import type { Wear } from '../components/faces/wardrobe'
 import { HowToPlay, type RulesDemo } from '../components/HowToPlay'
 import { ArrowLeft, Copy, Exit, Maximize, Minimize } from '../components/Icons'
 import { TopBar } from '../components/TopBar'
@@ -36,11 +38,15 @@ import { LocalGame, LocalSetup, loadLocal, saveLocal, type LocalMatch } from './
 import { towerMatch } from '../tower/start'
 import { floorOf, gameAt } from '../tower/floors'
 import { settleFloor } from '../tower/tower'
+import { useEndUp } from '../match/stage'
 import { OpsReactions } from '../match/OpsReactions'
 import { Reactions } from '../match/Reactions'
 import { SelfOffline } from '../match/SelfOffline'
 import { BOT_NAME, type Brain, type OpsSense } from '../match/bot'
-import { OpsFace } from '../components/OpsFace'
+import type { OpsStyle } from '../components/OpsFace'
+import { ICONS } from '../pages/home/icons'
+import { usePageColour } from '../lib/pageColour'
+import { Note, Panel, Picture, Somebody, useMyself, Wait } from './parts'
 import { StakePanel } from './StakePanel'
 import { LooksProvider, WearsProvider, looksFor, wearsFor } from '../match/looks'
 import { LocalSessionProvider, WATCH_SESSION } from '../match/session'
@@ -51,7 +57,6 @@ import { ThrowLayer, throwsIn } from '../match/Throws'
 import { UltEarn, UltLayer } from '../match/Ultimates'
 import { VoiceNotes } from '../match/Voice'
 import { useRoom } from './useRoom'
-import '../styles/lobby.css'
 import { touchProfile } from '../lib/profile'
 import { playedGame } from '../lib/recent'
 
@@ -136,7 +141,7 @@ const FAILURE_COPY: Record<JoinFailure, string> = {
 
 type Invite =
   | { state: 'checking' }
-  | { state: 'ok'; hostName: string; rejoin: boolean }
+  | { state: 'ok'; hostName: string; rejoin: boolean; look?: OpsStyle; wear?: Wear }
   /** `watch`: the match can be watched instead (it's started, or full), and who's hosting it */
   | { state: 'bad'; error: JoinFailure; watch?: string }
 
@@ -156,6 +161,9 @@ interface LeaveGuard {
   leave: () => void
 }
 
+/** games played in a 3D place that fills the screen: the colour at its edges, for the phone's own bars */
+const PLACES: Record<string, string> = { chess: '#0b0705', oware: '#a8683f', checkers: '#a98f6f', battleship: '#1d6d92', connect4: '#7a4a28' }
+
 export function Lobby({ game, renderGame, initialState, option, bot, sense, rulesDemo }: Props) {
   const [params, setParams] = useSearchParams()
   const urlCode = normalizeCode(params.get('room') ?? '')
@@ -170,6 +178,8 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
   const [showRules, setShowRules] = useState(false)
   const [guard, setGuard] = useState<LeaveGuard | null>(null)
   const [asking, setAsking] = useState(false)
+  // a match on screen keeps the match look; everything before it is the lobby's
+  const [live, setLive] = useState(false)
   const leaving = useRef(false)
   const bufferedFor = useRef<string | null>(null)
 
@@ -289,8 +299,8 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
       const me = res.room.players?.[playerId()]
       // Already seated (e.g. page refresh) — go straight back in, unless they chose to leave.
       if (me && !hasLeft(game.slug, urlCode)) return setInRoom(urlCode)
-      const host = Object.values(res.room.players ?? {}).find((p) => p.seat === 0)
-      setInvite({ state: 'ok', hostName: host?.name ?? 'Someone', rejoin: !!me })
+      const host = seatedPlayers(res.room)[0]
+      setInvite({ state: 'ok', hostName: host?.name ?? 'Someone', rejoin: !!me, look: host ? looksFor(res.room)[host.id] : undefined, wear: host ? wearsFor(res.room)[host.id] : undefined })
     })
     return () => {
       alive = false
@@ -365,7 +375,7 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
     guard.leave()
     if (toTower) {
       if (blocker.state === 'blocked') blocker.reset()
-      navigate('/tower')
+      navigate('/hills')
       return
     }
     // Heading somewhere else (link, logo): let that navigation through.
@@ -387,6 +397,14 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
 
   const inMatch = guard?.kind === 'match' || guard?.kind === 'local'
   const fullscreen = useFullscreen(inMatch && !!game.fullscreen)
+
+  // …and the end of a match is back in the lobby's
+  const ended = useEndUp()
+  const soft = (!local && !live) || ended
+  // a match is played on the game's own colour (styles/play.css)
+  const ground = ICONS[game.slug]?.bg ?? '#fff0c4'
+  usePageColour(soft ? '#fffaec' : PLACES[game.slug] ?? ground)
+  useLayoutEffect(() => document.documentElement.style.setProperty('--ground', ground), [ground])
 
   let screen: ReactNode
   if (local) {
@@ -420,7 +438,7 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
         onTowerExit={() => {
           leaving.current = true
           endLocal()
-          navigate('/tower')
+          navigate('/hills')
         }}
       />
     )
@@ -441,37 +459,20 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
   } else if (auth !== 'ready') {
     screen =
       auth === 'failed' ? (
-        <main className="lobby__main screen-in">
-          <div className="lobby__hero">
-            <h1 className="lobby__title">Can’t connect</h1>
-            <p>{FAILURE_COPY.offline}</p>
-            {canLocal && <p className="hint">You can still play on this phone.</p>}
-          </div>
-          {canLocal && bot && (
-            <button type="button" className="btn btn--primary btn--block" onClick={() => setSetup('bot')}>
-              Play {BOT_NAME}
-            </button>
-          )}
-          {canLocal && game.modes !== 'vs Ops' && game.modes !== 'online + Ops' && (
-            <button type="button" className="btn btn--block" onClick={() => setSetup('local')}>
-              Pass &amp; play
-            </button>
-          )}
-          <button type="button" className={canLocal ? 'btn btn--block' : 'btn btn--primary'} onClick={() => setAuthTry((n) => n + 1)}>
-            Try again
-          </button>
-        </main>
+        <Note title="Can’t connect" mood="sorry" actions={
+          <>
+            {canLocal && bot && <button type="button" className="soft-go" onClick={() => setSetup('bot')}>Play {BOT_NAME}</button>}
+            {canLocal && game.modes !== 'vs Ops' && game.modes !== 'online + Ops' && <button type="button" className="lb-soft lb-soft--big" onClick={() => setSetup('local')}>Pass &amp; play</button>}
+            <button type="button" className={canLocal ? 'lb-soft lb-soft--big' : 'soft-go'} onClick={() => setAuthTry((n) => n + 1)}>Try again</button>
+          </>
+        }>
+          <p>{FAILURE_COPY.offline}{canLocal && ' You can still play on this phone.'}</p>
+        </Note>
       ) : (
-        <main className="lobby__main" aria-busy="true">
-          <p className="hint">Connecting…</p>
-        </main>
+        <Wait>Connecting…</Wait>
       )
   } else if (opening && !inRoom) {
-    screen = (
-      <main className="lobby__main" aria-busy="true">
-        <p className="hint">Opening a room for {challenge}…</p>
-      </main>
-    )
+    screen = <Wait>Opening a room for {challenge}…</Wait>
   } else if (inRoom) {
     screen = (
       <WaitingRoom
@@ -479,6 +480,7 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
         code={inRoom}
         onExit={exitRoom}
         onGuard={setGuard}
+        onLive={setLive}
         onRequestLeave={() => setAsking(true)}
         backRef={roomBack}
         renderGame={renderGame}
@@ -489,7 +491,7 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
       />
     )
   } else if (watching) {
-    screen = <WatchRoom game={game} code={watching.code} name={watching.name} onExit={exitRoom} onNames={setWatchNames} renderGame={renderGame} sense={sense} />
+    screen = <WatchRoom game={game} code={watching.code} name={watching.name} onExit={exitRoom} onNames={setWatchNames} onLive={setLive} renderGame={renderGame} sense={sense} />
   } else if (urlCode && invite) {
     screen = <InviteScreen game={game} code={urlCode} invite={invite} onJoined={enterRoom} onWatch={enterWatch} onDismiss={exitRoom} />
   } else {
@@ -505,14 +507,14 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
   }
 
   return (
-    <div className="page lobby">
+    <div className={`page lobby home${soft ? '' : ' play'}`}>
       <TopBar
         left={
           inMatch ? (
             // mid-match the only way out is the Leave button, so there's no back arrow to mis-tap
             <span className="topbar__title">
               {game.name}
-              <span className="hide-sm">{local ? (local.tower ? ` · Tower floor ${local.tower.floor}` : local.bot ? ` · vs ${BOT_NAME}` : ' · Pass & play') : ` · Room ${inRoom}`}</span>
+              <span className="hide-sm">{local ? (local.tower ? ` · Paper Hills ${local.tower.floor}` : local.bot ? ` · vs ${BOT_NAME}` : ' · Pass & play') : ` · Room ${inRoom}`}</span>
             </span>
           ) : (
             <>
@@ -535,10 +537,15 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
                   <ArrowLeft />
                 </Link>
               )}
-              <span className="topbar__title">
-                {game.name}
-                {watching && <span className="hide-sm"> · Watching</span>}
-              </span>
+              {soft && !ended ? (
+                // the start and setup screens say it big right underneath
+                (inRoom || watching) && <span className="lb-soft-title">{game.name}</span>
+              ) : (
+                <span className="topbar__title">
+                  {game.name}
+                  {watching && <span className="hide-sm"> · Watching</span>}
+                </span>
+              )}
             </>
           )
         }
@@ -607,32 +614,12 @@ function useSavedName() {
   return { name, setName, commit }
 }
 
-function NameField({
-  value,
-  onChange,
-  autoFocus,
-  placeholder = "Player 1",
-}: {
-  value: string
-  onChange: (v: string) => void
-  autoFocus?: boolean
-  placeholder?: string
-}) {
-  const id = useId()
+function NameField({ value, onChange, autoFocus, placeholder = 'Player 1', label = 'Your name' }: { value: string; onChange: (v: string) => void; autoFocus?: boolean; placeholder?: string; label?: string }) {
   return (
-    <div className="field-card">
-      <label className="label" htmlFor={id}>Your name</label>
-      <input
-        id={id}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        maxLength={16}
-        autoComplete="nickname"
-        autoFocus={autoFocus}
-        spellCheck={false}
-      />
-    </div>
+    <label className="lb-field">
+      <span>{label}</span>
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={16} autoComplete="nickname" autoFocus={autoFocus} spellCheck={false} />
+    </label>
   )
 }
 
@@ -698,91 +685,69 @@ function StartScreen({
     onEnter(code)
   }
 
+  const me = useMyself()
+  const online = game.modes !== 'vs Ops' && game.modes !== 'local'
   return (
-    <main className="lobby__main screen-in">
-      <div className="lobby__hero">
-        <h1 className="lobby__title">{game.name}</h1>
-        {game.tagline && <p className="hint">{game.tagline}</p>}
+    <main className="lb screen-in">
+      <Panel game={game} kind="say">
+        <div className="lb-top__text">
+          <Picture slug={game.slug} />
+          <h1>{game.name}</h1>
+          {game.tagline && <p>{game.tagline}</p>}
+        </div>
+        <Somebody {...me} mood="hello" />
+      </Panel>
+
+      <div className="lb-do">
+        {/* a game played only against Ops, or only on one device, for now: no rooms */}
+        {game.modes === 'vs Ops' && onBot && <button type="button" className="soft-go lb-go" onClick={onBot}>Play {BOT_NAME}</button>}
+        {game.modes === 'local' && onLocal && <button type="button" className="soft-go lb-go" onClick={onLocal}>Pass &amp; play</button>}
+        {!online && <p className="lb-hint">Playing a friend online comes next</p>}
+
+        {online && (
+          <>
+            <form className="lb-do" onSubmit={onCreate}>
+              <NameField value={name} onChange={setName} autoFocus={!name} />
+              <button type="submit" className="soft-go lb-go" disabled={busy !== null}>{busy === 'create' ? 'Opening a room…' : 'Invite a friend'}</button>
+            </form>
+            <form onSubmit={onJoin}>
+              <div className="lb-field lb-field--code">
+                <input
+                  value={code}
+                  onChange={(e) => setCode(normalizeCode(e.target.value))}
+                  placeholder="Got a room code?"
+                  aria-label={`Room code, ${CODE_LENGTH} letters`}
+                  inputMode="text"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <button type="submit" className="lb-soft" disabled={busy !== null}>{busy === 'join' ? 'Joining…' : 'Join'}</button>
+              </div>
+            </form>
+            <p className="lb-error" role="alert">{error}</p>
+            {onWatch && watchable && watchable === code && (
+              <button type="button" className="lb-soft lb-soft--big" onClick={() => onWatch(watchable, commit())}>Watch instead</button>
+            )}
+            {(onLocal || onBot) && (
+              <div className="lb-doors">
+                {onBot && (
+                  <button type="button" className="lb-door lb-door--ops" onClick={onBot}>
+                    <div>Play {BOT_NAME}<small>On your own</small></div>
+                    <span aria-hidden="true"><PaperHead who={PAPER.screen} mood="smug" size={54} /></span>
+                  </button>
+                )}
+                {onLocal && (
+                  <button type="button" className="lb-door lb-door--two" onClick={onLocal}>
+                    <div>Pass &amp; play<small>One phone</small></div>
+                    <span aria-hidden="true"><PaperHead who={PAPER.cyclops} size={38} /><PaperHead who={PAPER.die} mood="smug" size={42} /></span>
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </div>
-
-      {/* a game played only against Ops: no rooms, just her */}
-      {game.modes === 'vs Ops' && onBot && (
-        <div className="lobby__stack">
-          <button type="button" className="btn btn--primary btn--lg btn--block lobby__ops" onClick={onBot}>
-            <OpsFace size={34} /> Play {BOT_NAME} <span className="keycap">↵</span>
-          </button>
-          <p className="hint lobby__center">Against Ops for now · playing a friend online comes next</p>
-        </div>
-      )}
-
-      {/* a game on one device for now: no rooms yet */}
-      {game.modes === 'local' && onLocal && (
-        <div className="lobby__stack">
-          <button type="button" className="btn btn--primary btn--lg btn--block" onClick={onLocal}>
-            Pass &amp; play <span className="keycap">↵</span>
-          </button>
-          <p className="hint lobby__center">On one device for now · playing a friend online comes next</p>
-        </div>
-      )}
-
-      {game.modes !== 'vs Ops' && game.modes !== 'local' && (
-        <>
-          <form className="lobby__stack" onSubmit={onCreate}>
-            <NameField value={name} onChange={setName} autoFocus={!name} />
-            <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={busy !== null}>
-              {busy === 'create' ? 'Creating…' : 'Create room'} <span className="keycap">↵</span>
-            </button>
-          </form>
-
-          <div className="divider" role="separator"><span>or join a friend</span></div>
-
-          <form className="join-row" onSubmit={onJoin}>
-            <label className="code-field">
-              <span className="label">Room code</span>
-              <input
-                value={code}
-                onChange={(e) => setCode(normalizeCode(e.target.value))}
-                placeholder="ABCD"
-                inputMode="text"
-                autoCapitalize="characters"
-                autoComplete="off"
-                spellCheck={false}
-                aria-describedby="code-hint"
-              />
-            </label>
-            <button type="submit" className="btn" disabled={busy !== null}>
-              {busy === 'join' ? 'Joining…' : 'Join'}
-            </button>
-            <span id="code-hint" className="visually-hidden">{CODE_LENGTH} letters</span>
-          </form>
-
-          <p className="lobby__error error-text" role="alert">{error}</p>
-          {onWatch && watchable && watchable === code && (
-            <button type="button" className="btn btn--block" onClick={() => onWatch(watchable, commit())}>
-              <span aria-hidden="true">👁</span> Watch instead
-            </button>
-          )}
-
-        </>
-      )}
-
-      {(onLocal || onBot) && game.modes !== 'local' && game.modes !== 'vs Ops' && (
-        <>
-          <div className="divider" role="separator"><span>{onLocal ? 'or on one device' : 'or on your own'}</span></div>
-          <div className={onBot && onLocal ? 'lobby__solo' : undefined}>
-            {onLocal && (
-              <button type="button" className="btn btn--block lobby__local" onClick={onLocal}>
-                Pass &amp; play
-              </button>
-            )}
-            {onBot && (
-              <button type="button" className="btn btn--block lobby__local lobby__ops" onClick={onBot}>
-                <OpsFace size={28} /> Play {BOT_NAME}
-              </button>
-            )}
-          </div>
-        </>
-      )}
     </main>
   )
 }
@@ -807,6 +772,7 @@ function InviteScreen({
   const { name, setName, commit } = useSavedName()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<JoinFailure | 'name' | null>(null)
+  const me = useMyself()
   const { play } = useSound()
 
   const onJoin = async (e: FormEvent) => {
@@ -830,11 +796,7 @@ function InviteScreen({
   }
 
   if (invite.state === 'checking') {
-    return (
-      <main className="lobby__main screen-in" aria-busy="true">
-        <p className="hint">Checking room {code}…</p>
-      </main>
-    )
+    return <Wait>Checking room {code}…</Wait>
   }
 
   // the match has started (or the room is full) but can be watched
@@ -851,22 +813,22 @@ function InviteScreen({
       onWatch(code, n)
     }
     return (
-      <main className="lobby__main screen-in">
-        <div className="lobby__hero">
-          <p className="hint">{invite.error === 'full' ? `Room ${code} is full` : `${invite.watch}’s match in room ${code} has started`}</p>
-          <h1 className="lobby__title">Watch the match?</h1>
-        </div>
-        <form className="lobby__stack" onSubmit={watch}>
+      <main className="lb screen-in">
+        <Panel game={game} kind="say">
+          <div className="lb-top__text">
+            <Picture slug={game.slug} />
+            <h1>Watch the match?</h1>
+            <p>{invite.error === 'full' ? `Room ${code} is full` : `${invite.watch}’s ${game.name} match has started`}</p>
+          </div>
+          <Somebody {...me} mood="wow" />
+        </Panel>
+        <form className="lb-do" onSubmit={watch}>
           <NameField value={name} onChange={setName} autoFocus={!name} placeholder="Watcher" />
-          <p className="hint lobby__center">The players will see you’re watching</p>
-          <button type="submit" className="btn btn--primary btn--lg btn--block">
-            <span aria-hidden="true">👁</span> Watch <span className="keycap">↵</span>
-          </button>
-          <button type="button" className="link-btn" onClick={onDismiss}>
-            Start your own room
-          </button>
+          <button type="submit" className="soft-go lb-go">Watch</button>
+          <p className="lb-error" role="alert">{error === 'name' ? 'Add your name first.' : ''}</p>
+          <p className="lb-hint">The players will see you’re watching</p>
+          <button type="button" className="link-btn" onClick={onDismiss}>Start your own room</button>
         </form>
-        <p className="lobby__error error-text" role="alert">{error === 'name' ? 'Add your name first.' : ''}</p>
       </main>
     )
   }
@@ -876,43 +838,30 @@ function InviteScreen({
     // They were in this match — "Can't join" would read like someone shut them out.
     const theirOwn = ['youLeft', 'youDropped', 'oppLeft', 'oppDropped'].includes(failure)
     return (
-      <main className="lobby__main screen-in">
-        <div className="lobby__hero">
-          {theirOwn && <p className="label">Room {code}</p>}
-          <h1 className="lobby__title">{theirOwn ? 'Match over' : 'Can’t join'}</h1>
-          <p>{FAILURE_COPY[failure]}</p>
-        </div>
-        <button type="button" className="btn btn--primary" onClick={onDismiss}>
-          {theirOwn ? 'Start a new room' : 'Start your own room'}
-        </button>
-      </main>
+      <Note title={theirOwn ? 'Match over' : 'Can’t join'} mood={theirOwn ? 'draw' : 'sorry'} actions={<button type="button" className="soft-go" onClick={onDismiss}>{theirOwn ? 'Start a new room' : 'Start your own room'}</button>}>
+        <p>{FAILURE_COPY[failure]}</p>
+      </Note>
     )
   }
 
-  // ok — show the challenge
+  // ok: the challenge, from whoever sent it
+  const rejoin = invite.state === 'ok' && invite.rejoin
+  const from = invite.state === 'ok' ? invite : null
   return (
-    <main className="lobby__main screen-in">
-      <div className="lobby__hero">
-        {invite.state === 'ok' && invite.rejoin ? (
-          <>
-            <p className="hint">You left room {code}</p>
-            <h1 className="lobby__title">Rejoin the match?</h1>
-          </>
-        ) : (
-          <>
-            <p className="hint">{invite.state === 'ok' && `${invite.hostName} challenged you to ${game.name}`}</p>
-            <h1 className="lobby__title">You’ve been challenged</h1>
-          </>
-        )}
-      </div>
-      <form className="lobby__stack" onSubmit={onJoin}>
-        <NameField value={name} onChange={setName} autoFocus placeholder="Player 2" />
-        <p className="hint lobby__center">Joining room {code}</p>
-        <button type="submit" className="btn btn--primary btn--lg btn--block" disabled={busy}>
-          {busy ? 'Joining…' : invite.state === 'ok' && invite.rejoin ? 'Rejoin match' : 'Join match'} <span className="keycap">↵</span>
-        </button>
+    <main className="lb screen-in">
+      <Panel game={game} kind="say">
+        <div className="lb-top__text">
+          <Picture slug={game.slug} />
+          <h1>{rejoin ? 'Rejoin the match?' : `${from?.hostName ?? 'Someone'} wants to play`}</h1>
+          <p>{rejoin ? `You left ${game.name}, room ${code}` : `${game.name} · room ${code}`}</p>
+        </div>
+        {rejoin ? <Somebody {...me} mood="hello" /> : <Somebody look={from?.look ?? 'bot'} wear={from?.wear} mood="hello" />}
+      </Panel>
+      <form className="lb-do" onSubmit={onJoin}>
+        <NameField value={name} onChange={setName} autoFocus={!name} placeholder="Player 2" />
+        <button type="submit" className="soft-go lb-go" disabled={busy}>{busy ? 'Joining…' : rejoin ? 'Rejoin' : 'I’m in'}</button>
+        <p className="lb-error" role="alert">{error === 'name' ? 'Add your name first.' : ''}</p>
       </form>
-      <p className="lobby__error error-text" role="alert">{error === 'name' ? 'Add your name first.' : ''}</p>
     </main>
   )
 }
@@ -924,6 +873,7 @@ function WaitingRoom({
   code,
   onExit,
   onGuard,
+  onLive,
   onRequestLeave,
   backRef,
   renderGame,
@@ -936,6 +886,8 @@ function WaitingRoom({
   code: string
   onExit: () => void
   onGuard: (g: LeaveGuard | null) => void
+  /** the match is on screen (not the room it starts from) */
+  onLive: (on: boolean) => void
   onRequestLeave: () => void
   /** set to what the top bar's back arrow should do here */
   backRef: { current: (() => void) | null }
@@ -998,6 +950,12 @@ function WaitingRoom({
   }, [snapshot, pid, onGuard, game.slug])
   useEffect(() => () => onGuard(null), [onGuard])
 
+  const inPlay = !!snapshot?.players?.[pid] && snapshot.status !== 'waiting' && !(snapshot.status === 'playing' && snapshot.out?.[pid])
+  useLayoutEffect(() => {
+    onLive(inPlay)
+    return () => onLive(false)
+  }, [inPlay, onLive])
+
   // A match that carried on without someone: if the host is out, the first player still in takes
   // over; and if two people went at once and only one is left, it's over after all.
   const playing = snapshot?.status === 'playing' ? snapshot : null
@@ -1017,17 +975,13 @@ function WaitingRoom({
   }, [lastOne, outIds, game.slug, code])
 
   if (live.status === 'loading') {
-    return <main className="lobby__main" aria-busy="true"><p className="hint">Opening room {code}…</p></main>
+    return <Wait>Opening room {code}…</Wait>
   }
   if (live.status !== 'ready' || !live.room.players?.[pid]) {
     return (
-      <main className="lobby__main screen-in">
-        <div className="lobby__hero">
-          <h1 className="lobby__title">Room closed</h1>
-          <p>{live.status === 'error' ? FAILURE_COPY.offline : 'The host left, so this room is gone.'}</p>
-        </div>
-        <button type="button" className="btn btn--primary" onClick={onExit}>Back to lobby</button>
-      </main>
+      <Note title="Room closed" mood="lose" actions={<button type="button" className="soft-go" onClick={onExit}>Back to {game.name}</button>}>
+        <p>{live.status === 'error' ? FAILURE_COPY.offline : 'The host left, so this room is gone.'}</p>
+      </Note>
     )
   }
 
@@ -1043,17 +997,9 @@ function WaitingRoom({
   if (room.status === 'playing' && room.out?.[pid]) {
     const dropped = room.out[pid] === 'dropped'
     return (
-      <main className="lobby__main screen-in">
-        <div className="lobby__hero">
-          <VsBlock mood="left" eyes size={64} />
-          <p className="label">Room {code}</p>
-          <h1 className="lobby__title">{dropped ? 'You dropped out' : 'You left'}</h1>
-          <p>{dropped ? 'You lost connection, so the match carried on without you.' : 'The match is carrying on without you.'}</p>
-        </div>
-        <button type="button" className="btn btn--primary" onClick={leave}>
-          Back to lobby
-        </button>
-      </main>
+      <Note title={dropped ? 'You dropped out' : 'You left'} mood="pity" actions={<button type="button" className="soft-go" onClick={leave}>Back to {game.name}</button>}>
+        <p>{dropped ? 'You lost connection, so the match carried on without you.' : 'The match is carrying on without you.'}</p>
+      </Note>
     )
   }
 
@@ -1118,83 +1064,38 @@ function WaitingRoom({
   }
 
   return (
-    <main className="lobby__main lobby__main--wide lobby__room screen-in">
-      <div className="lobby__hero">
-        <VsBlock mood={ready ? 'idle' : 'wait'} eyes size={64} />
-        <p className="label">Room code</p>
-        <div className="code-tiles" aria-label={`Room code ${code.split('').join(' ')}`}>
-          {code.split('').map((ch, i) => (
-            <span key={i} style={{ animationDelay: `${i * 90}ms` }} aria-hidden="true">{ch}</span>
-          ))}
+    <main className="lb screen-in">
+      <Panel game={game} kind="room">
+        <Code code={code} />
+        <Seats room={room} pid={pid} fewest={fewest} expecting={challengeFor} />
+        <div className="lb-share">
+          <button type="button" className={`lb-soft${copied ? ' lb-soft--done' : ''}`} onClick={copy} aria-live="polite">{copied ? 'Link copied' : <><Copy /> Copy link</>}</button>
+          {'share' in navigator && <button type="button" className="lb-soft" onClick={share}>Share</button>}
         </div>
-      </div>
+      </Panel>
 
-      <div className="invite-actions">
-        <button type="button" className={`btn btn--primary${copied ? ' btn--done' : ''}`} onClick={copy} aria-live="polite">
-          {copied ? (
-            <>
-              <span aria-hidden="true">✓</span> Link copied
-            </>
-          ) : (
-            <>
-              <Copy /> Copy link
-            </>
-          )}
-        </button>
-        {'share' in navigator && (
-          <button type="button" className="btn" onClick={share}>Share</button>
-        )}
-      </div>
-
-      <ul className={`seats${many ? ' seats--many' : ''}`} aria-label="Players">
-        {seats.map((p, i) => (
-          <li key={i} className={`seat seat--${i}${p ? '' : ' seat--empty'}`}>
-            {p ? (
-              <>
-                <span className="seat__tag">Player {i + 1}</span>
-                <span className="seat__name">{p.name}</span>
-                <span className="seat__meta">
-                  <span className={`dot${p.online ? ' dot--on' : ''}`} aria-hidden="true" />
-                  {p.online ? 'Online' : 'Away'}
-                  {p.id === room.hostId && <span className="stamp">Host</span>}
-                  {room.stake && p.id !== room.hostId && room.stakeOk?.[p.id] === room.stake.text && <span className="stamp stamp--live">In</span>}
-                  {p.id === pid && <span className="seat__you">You</span>}
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="seat__tag">Player {i + 1}</span>
-                <span className="seat__name">Waiting<span className="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></span>
-                <span className="seat__meta">{many && i >= fewest ? 'Optional · ' : ''}Send the link to {challengeFor ?? 'a friend'}</span>
-              </>
+      <div className="lb-do" aria-live="polite">
+        {isHost && (options.length > 0 || game.watch) && (
+          <div className="lb-set">
+            <OptionPicker options={options} choices={choices} onChange={setChoices} />
+            {game.watch && (
+              <OptionPicker
+                options={[{ label: 'Watchers', initial: 'on', choices: [{ value: 'on', label: 'Can watch' }, { value: 'off', label: 'Off' }] }]}
+                choices={[room.noWatch ? 'off' : 'on']}
+                onChange={([v]) => setNoWatch(game.slug, code, v === 'off').catch(() => {})}
+              />
             )}
-          </li>
-        ))}
-      </ul>
-
-      <div className="lobby__stack" aria-live="polite">
-        {isHost && <OptionPicker options={options} choices={choices} onChange={setChoices} />}
-        {isHost && game.watch && (
-          <div className="lobby-option">
-            <span className="label">Watchers</span>
-            <div className="seg" role="group" aria-label="Watchers">
-              {[false, true].map((off) => (
-                <button key={String(off)} type="button" className="seg__btn" aria-pressed={!!room.noWatch === off} onClick={() => setNoWatch(game.slug, code, off).catch(() => {})}>
-                  {off ? 'Off' : 'Can watch'}
-                </button>
-              ))}
-            </div>
           </div>
         )}
         <StakePanel room={room} />
         {isHost ? (
-          <button type="button" className="btn btn--primary btn--lg btn--block" disabled={!ready || !agreed || starting} onClick={start}>
-            {starting ? 'Starting…' : !ready ? 'Waiting for opponent' : !agreed ? 'Waiting for everyone to agree' : many ? `Start with ${seated} players` : 'Start match'} <span className="keycap">↵</span>
+          <button type="button" className="soft-go lb-go lb-start" disabled={!ready || !agreed || starting} onClick={start}>
+            {starting ? 'Starting…' : !ready ? `Waiting for ${challengeFor ?? 'a friend'}` : !agreed ? 'Waiting for everyone to agree' : many ? `Start with ${seated} players` : 'Start match'}
           </button>
         ) : (
-          <p className="hint lobby__center">Waiting for {seats[0]?.name ?? 'the host'} to start…</p>
+          <p className="lb-hint">Waiting for {seats[0]?.name ?? 'the host'} to start…</p>
         )}
-        {many && isHost && ready && seated < seats.length && <p className="hint lobby__center">Up to {seats.length} can play — start now or wait for more.</p>}
+        {many && isHost && ready && seated < seats.length && <p className="lb-hint">Up to {seats.length} can play. Start now or wait for more.</p>}
         {/* a host with a guest waiting gets a confirm; otherwise leaving costs nobody anything */}
         <button type="button" className="link-btn" onClick={isHost && seated > 1 ? onRequestLeave : leave}>
           {isHost ? 'Close room' : 'Leave room'}
@@ -1207,6 +1108,42 @@ function WaitingRoom({
   )
 }
 
+/** the room's code, on four bits of paper */
+const Code = ({ code }: { code: string }) => (
+  <div className="lb-code" role="img" aria-label={`Room code ${code.split('').join(' ')}`}>
+    Room
+    <div aria-hidden="true">{code.split('').map((ch, i) => <span key={i} style={{ animationDelay: `${i * 70}ms` }}>{ch}</span>)}</div>
+  </div>
+)
+
+/** Everybody in the room as their character, side by side. An empty place is a shadow until someone hops in. */
+function Seats({ room, pid, fewest, expecting }: { room: Room; pid: string; fewest: number; /** who the room was opened for */ expecting?: string | null }) {
+  const seats = seatedPlayers(room)
+  const looks = looksFor(room)
+  const wears = wearsFor(room)
+  const all = seats.filter(Boolean).length >= fewest
+  const firstFree = seats.findIndex((p) => !p)
+  return (
+    <ul className={`lb-seats${seats.length > 2 ? ' lb-seats--many' : ''}`} aria-label="Players">
+      {seats.map((p, i) =>
+        p ? (
+          <li key={p.id} className={`lb-seat${p.online ? '' : ' lb-seat--away'}`}>
+            <Somebody look={looks[p.id]} wear={wears[p.id]} mood={!p.online ? 'sleep' : !all ? 'wait' : i ? 'hello' : 'smug'} />
+            <b>{p.name}</b>
+            <small>{[!p.online && 'Away', p.id === pid && 'You', p.id === room.hostId && 'Host', room.stake && p.id !== room.hostId && room.stakeOk?.[p.id] === room.stake.text && 'In'].filter(Boolean).join(' · ')}</small>
+          </li>
+        ) : (
+          <li key={i} className="lb-seat lb-seat--empty">
+            <Somebody look={(['bot', 'cyclops', 'die', 'cyclops'] as const)[i]} mood="idle" />
+            <b>{i === firstFree && expecting ? expecting : 'Waiting…'}</b>
+            <small>{i >= fewest ? 'Optional' : ''}</small>
+          </li>
+        ),
+      )}
+    </ul>
+  )
+}
+
 /* ── Watching someone else's match ──────────────────────────────────────── */
 
 function WatchRoom({
@@ -1215,6 +1152,7 @@ function WatchRoom({
   name,
   onExit,
   onNames,
+  onLive,
   renderGame,
   sense,
 }: {
@@ -1224,6 +1162,7 @@ function WatchRoom({
   onExit: () => void
   /** the players' names, for the top bar's reactions and voice notes */
   onNames: (names: Record<string, string> | undefined) => void
+  onLive: (on: boolean) => void
   renderGame: Props['renderGame']
   sense?: OpsSense
 }) {
@@ -1239,36 +1178,37 @@ function WatchRoom({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [namesKey, onNames])
   useEffect(() => () => onNames(undefined), [onNames])
+  const inPlay = !!room && !room.noWatch && room.status !== 'waiting'
+  useLayoutEffect(() => {
+    onLive(inPlay)
+    return () => onLive(false)
+  }, [inPlay, onLive])
 
   if (live.status === 'loading') {
-    return <main className="lobby__main" aria-busy="true"><p className="hint">Opening room {code}…</p></main>
+    return <Wait>Opening room {code}…</Wait>
   }
   // gone, or the host turned watching off
   if (!room || room.noWatch) {
     return (
-      <main className="lobby__main screen-in">
-        <div className="lobby__hero">
-          <h1 className="lobby__title">{room ? 'Watching is off' : 'Room closed'}</h1>
-          <p>{room ? 'The host turned watching off for this room.' : live.status === 'error' ? FAILURE_COPY.offline : 'This room is gone.'}</p>
-        </div>
-        <button type="button" className="btn btn--primary" onClick={onExit}>Back to lobby</button>
-      </main>
+      <Note title={room ? 'Watching is off' : 'Room closed'} mood="lose" actions={<button type="button" className="soft-go" onClick={onExit}>Back to {game.name}</button>}>
+        <p>{room ? 'The host turned watching off for this room.' : live.status === 'error' ? FAILURE_COPY.offline : 'This room is gone.'}</p>
+      </Note>
     )
   }
 
   const spectators = <Spectators game={game.slug} code={code} pid={pid} watchers={room.watchers} />
 
   if (room.status === 'waiting') {
-    const seats = seatedPlayers(room).filter(Boolean)
     return (
-      <main className="lobby__main screen-in">
-        <div className="lobby__hero">
-          <VsBlock mood="wait" eyes size={64} />
-          <p className="label">Watching room {code}</p>
-          <h1 className="lobby__title">{seats.map((p) => p!.name).join(' vs ')}</h1>
-          <p className="hint">Waiting for {seats[0]?.name ?? 'the host'} to start…</p>
+      <main className="lb screen-in">
+        <Panel game={game} kind="room">
+          <Code code={code} />
+          <Seats room={room} pid={pid} fewest={game.players?.[0] ?? 2} />
+        </Panel>
+        <div className="lb-do">
+          <p className="lb-hint">You’re watching. Waiting for {seatedPlayers(room)[0]?.name ?? 'the host'} to start…</p>
+          <button type="button" className="link-btn" onClick={onExit}>Stop watching</button>
         </div>
-        <button type="button" className="link-btn" onClick={onExit}>Stop watching</button>
         {spectators}
       </main>
     )

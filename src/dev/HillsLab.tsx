@@ -1,18 +1,18 @@
 import { useMemo, useState } from 'react'
 import { useCrewLook } from '../components/OpsFace'
 import { floorsFor, TOP } from '../tower/floors'
-import { TowerMap } from '../tower/TowerMap'
+import { HillsMap } from '../tower/HillsMap'
 import { Hearts } from '../tower/TowerSheet'
 import '../styles/tower.css'
 
 /*
- * Dev-only sandbox (route: /dev/towermap): the Tower page's road map (tower/TowerMap.tsx) with
- * controls for the floor you're on, hearts, champion, season, and the width of the screen.
+ * Dev-only sandbox (route: /dev/hills): Paper Hills' map (tower/HillsMap.tsx) with
+ * controls for the hill you're on, hearts, champion, season, and the width of the screen.
  */
 
 const WIDTHS = [375, 390, 768, 1200]
 
-export default function TowerMapLab() {
+export default function HillsLab() {
   const [season, setSeason] = useState(681)
   const floors = useMemo(() => floorsFor(season), [season])
   const [at, setAt] = useState(4)
@@ -23,10 +23,10 @@ export default function TowerMapLab() {
   const got = useMemo(() => Object.fromEntries(Array.from({ length: at - 1 }, (_, i) => [String(i + 1), true as const])), [at])
 
   return (
-    <div className="page tm-lab">
+    <div className="page home tm-lab">
       <div className="tm-controls">
         <label>
-          At floor <b>{at}</b>
+          At hill <b>{at}</b>
           <input type="range" min={1} max={TOP} value={at} onChange={(e) => setAt(Number(e.target.value))} />
         </label>
         <span className="tm-controls__group">
@@ -58,17 +58,9 @@ export default function TowerMapLab() {
         </label>
       </div>
 
-      <div className="tm-frame" style={{ width: `min(${width}px, 100%)` }}>
-        <header className="tm-head">
-          <h1 className="tm-title">Ops’ Tower</h1>
-          <div className="tm-status">
-            <span>
-              Floor <b>{champ ? TOP : at}</b>/{TOP}
-            </span>
-            <Hearts n={hearts} size={18} />
-          </div>
-        </header>
-        <TowerMap key={`${season}:${width}`} floors={floors} climb={{ at: champ ? TOP : at, champ, got }} me={me} onPlay={(f) => alert(`Play floor ${f.n}: ${f.gameName}`)} />
+      <div style={{ width: `min(${width}px, 100%)` }}>
+        <Hearts n={hearts} size={18} />
+        <HillsMap key={`${season}:${width}`} floors={floors} climb={{ at: champ ? TOP : at, champ, got }} me={me} onPlay={(f) => alert(`Play hill ${f.n}: ${f.gameName}`)} />
       </div>
     </div>
   )

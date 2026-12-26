@@ -58,7 +58,7 @@ export function GiftSheet() {
 
   const thanks = (id: string, g: Gift) => {
     play('tap')
-    fly(btn.current, document.querySelector('.corner__tile--chips'), g.n)
+    fly(btn.current, document.querySelector('.home-tile--chips'), g.n)
     setClosing(id)
     if (uid) set(ref(db, `wallets/${uid}/gifts/${id}/seen`), true).catch(() => {})
     setTimeout(() => setClosing((c) => (c === id ? null : c)), 1500)

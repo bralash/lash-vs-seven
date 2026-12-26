@@ -1,6 +1,6 @@
 import type { Lines } from '../../match/opsLines'
 import type { OpsMood } from '../OpsFace'
-import { BLUSH, DROP, HEARTS, Head, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
+import { BLUSH, DROP, HEARTS, Head, InsideHead, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, type Faces } from './parts'
 
 /*
  * Anansops (he), after Kwaku Ananse, the spider of the Akan tales who tricked the Sky God out of
@@ -16,17 +16,6 @@ const IRIS = '#e0a526'
 const GOLD = '#f2c94c'
 
 type Own = { /** the front legs rub together */ scheme?: boolean; /** the little eyes glint gold */ glint?: boolean; /** caught in his own web */ tangled?: boolean }
-
-/** A ball of sticky gum, dripping (a 40×40 box), for his throw. */
-export function GumArt() {
-  return (
-    <>
-      <path d="M9 21q0-12 11-12q12 0 12 11q0 5-3 8q0 5-2 5q-2 0-2-3q-3 2-6 2q0 6-2 6q-3 0-2-7q-6-3-6-10z" fill="#d9902a" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M14 17q2-4 6-5" stroke="#ffe0a3" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-      <circle cx="25" cy="22" r="1.6" fill="#ffe0a3" />
-    </>
-  )
-}
 
 /** The clay pot of all the world's wisdom, for his Web of Tales (match/Ultimates.tsx). */
 export function PotArt({ size }: { size: number }) {
@@ -111,7 +100,7 @@ export function Anansops({ mood }: { mood: OpsMood }) {
       </g>
       <Head fill={BODY}>
         <clipPath id="opsf-anansi-clip">
-          <rect x="9" y="10" width="76" height="84" />
+          <InsideHead />
         </clipPath>
         <g clipPath="url(#opsf-anansi-clip)">
           {/* fine hairs at the corners, like a spider's */}

@@ -100,21 +100,6 @@
 }
 
 /* ── Results ───────────────────────────────────────────── */
-.dbm-results { gap: 24px; padding-top: clamp(8px, 4vh, 40px); }
-.dbm-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.dbm-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
-.dbm-results__title--win {
-  justify-self: center;
-  width: auto;
-  padding: 0 .15em;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-  transform: rotate(-2deg);
-}
-.dbm-results__line { font-family: var(--display); font-size: clamp(24px, 5vw, 32px); }
-.dbm-results__line span { color: var(--dim); }
-.dbm-results__cards { align-items: center; }
 
 /* ── Phones during the match: pinned to one screen ─────── */
 @media (width < 900px) {
@@ -126,5 +111,4 @@
     grid-template-rows: auto auto minmax(0, 1fr);
   }
   html.scroll-locked .db-stage { align-self: center; }
-  html.scroll-locked .dbm .mt-score { padding-block: 6px 8px; }
 }

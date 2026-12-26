@@ -7,15 +7,13 @@ import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, roomPath, type Room, type Seat } from '../../lobby/rooms'
-import { Confetti } from '../../match/Confetti'
 import { Countdown } from '../../match/Countdown'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
 import { ResultActions } from '../../match/ResultActions'
-import { VsBlock } from '../../components/VsBlock'
-import { RivalryLine } from '../../match/RivalryLine'
 import { useRivalry } from '../../match/useRivalry'
 import type { CardInput } from '../../match/shareCard'
 import type { Seated } from '../../match/types'
@@ -459,35 +457,33 @@ function Results({
   }
 
   return (
-    <main className="sum sum-results screen-in">
-      {iWon && <Confetti />}
-      <div className="sum-results__head">
-        {winner !== -1 && <VsBlock mood="win" side={winner} eyes size={64} />}
-        <p className="label">
-          Match {st.match} · {DIFFICULTY_LABEL[st.difficulty]}
-        </p>
-        <h1 className={`sum-results__title${iWon ? ' sum-results__title--win' : ''}`}>
-          {winner === -1 ? 'Draw' : iWon && !session.local ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
-        </h1>
-        <p className="sum-results__line">{headline}</p>
-      </div>
-      <div className="mt-hud sum-results__cards">
-        <ScoreCard p={seats[0]} you={!session.local && me.seat === 0} value={values[0]} meta={metas[0]} />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={!session.local && me.seat === 1} value={values[1]} meta={metas[1]} />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Sudoku', GAME, names, winner, brag)}
-        again="New puzzle"
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={oppGone}
-        onReady={readyUp}
-        onLeave={exit.now}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · {DIFFICULTY_LABEL[st.difficulty]}</>}
+      title={winner === -1 ? 'Draw' : iWon && !session.local ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
+      line={headline}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={!session.local && me.seat === 0} value={values[0]} meta={metas[0]} />
+            <ScoreCard p={seats[1]} you={!session.local && me.seat === 1} value={values[1]} meta={metas[1]} />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Sudoku', GAME, names, winner, brag)}
+          again="New puzzle"
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={oppGone}
+          onReady={readyUp}
+          onLeave={exit.now}
+        />
+      }
+    />
   )
 }

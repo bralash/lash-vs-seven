@@ -5,12 +5,10 @@ import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room } from '../../lobby/rooms'
-import { Confetti } from '../../match/Confetti'
 import { Countdown } from '../../match/Countdown'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
@@ -336,37 +334,34 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: DotRus
   const headline = winner === -1 ? 'Draw' : iWon ? 'You win' : `${names[winner]} wins`
 
   return (
-    <main className="dr dr-results screen-in">
-      {iWon && <Confetti />}
-      <div className="dr-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">
-          Game {st.match} · {st.moves} moves each
-        </p>
-        <h1 className={`dr-results__title${iWon ? ' dr-results__title--win' : ''}`}>{headline}</h1>
-        <p className="dr-results__line">
-          {scores[0]} <span>—</span> {scores[1]}
-        </p>
-      </div>
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={me.seat === 0} value={scores[0]} meta={note(0)} />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={me.seat === 1} value={scores[1]} meta={note(1)} />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Dot Rush', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={!session.bot && (room.status === 'abandoned' || !opp?.online)}
-        onReady={() => {
-          sound('tap')
-          session.ready(me.id)
-        }}
-        onLeave={exit.now}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Game {st.match} · {st.moves} moves each</>}
+      title={headline}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={me.seat === 0} value={scores[0]} meta={note(0)} />
+            <ScoreCard p={seats[1]} you={me.seat === 1} value={scores[1]} meta={note(1)} />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Dot Rush', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={!session.bot && (room.status === 'abandoned' || !opp?.online)}
+          onReady={() => {
+            sound('tap')
+            session.ready(me.id)
+          }}
+          onLeave={exit.now}
+        />
+      }
+    />
   )
 }

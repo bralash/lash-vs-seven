@@ -1,16 +1,26 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { PAPER } from '../components/crew/paper'
+import { PaperFigure, PaperHead } from '../components/crew/paper/kit'
+import { useWear, type Wear } from '../components/faces/wardrobe'
+import { ArrowLeft } from '../components/Icons'
+import { CREW_STYLES, useCrewLook, type OpsStyle } from '../components/OpsFace'
+import { TopBar } from '../components/TopBar'
 import { gameBySlug } from '../games/registry'
+import { usePageColour } from '../lib/pageColour'
 import { useSound } from '../lib/sound'
 import { featById } from '../match/feats'
 import { groupLead, lastGame, listGroups, listRivals, standingLine, standings, type Group, type Rival, type Tally } from '../match/rivalry'
+import '../styles/homepage.css'
+import '../styles/rivals.css'
+import { GameIcon } from './home/icons'
 
 const gameName = (slug: string) => gameBySlug(slug)?.name ?? slug
 /** a rematch in a game that's been retired is played in the one that took its place */
 const playNow = (slug: string | undefined) => (slug && gameBySlug(slug)?.replacedBy) || slug
 const playable = (slug: string | undefined) => !!slug && gameBySlug(slug)?.status === 'live'
 
-function ago(t: number) {
+export function ago(t: number) {
   const mins = Math.round((Date.now() - t) / 60_000)
   if (mins < 1) return 'just now'
   if (mins < 60) return `${mins}m ago`
@@ -64,173 +74,222 @@ export function rivalsSummary(): { count: number; latest: string } | null {
   return { count: rest.length + 1, latest: `${me === 'You' ? them : `${me} vs ${them}`} ${w}–${l}` }
 }
 
+/* ── who's who, in paper ── */
+
+interface Person { name: string; look: OpsStyle; wear?: Wear; /** matches won against the others here */ won: number; you?: boolean }
+
+const ROBOTS = CREW_STYLES.filter((s) => !s.price).map((s) => s.id)
+/** someone whose character we haven't seen gets a free robot, always the same one, that nobody beside them is */
+export function stand(key: string, taken: OpsStyle[]): OpsStyle {
+  const free = ROBOTS.filter((l) => !taken.includes(l))
+  const from = free.length ? free : ROBOTS
+  let h = 0
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return from[h % from.length]
+}
+
+/** An entry, whoever's in it, as one shape the page can draw. */
+interface Card {
+  key: string
+  people: Person[]
+  name: string
+  lead: string
+  /** the same, where their name is right beside it */
+  short: string
+  streak: string | null
+  last?: string
+  at: number
+  local: boolean
+  /** each game's record, most played first */
+  games: { slug: string; score: string; note: string | null }[]
+  feats: { id: string; line: string }[]
+  /** who a challenge is for (null in pass & play) */
+  who: string | null
+}
+
+function cardOf(e: Entry, my: { look: OpsStyle; wear?: Wear }): Card {
+  if (e.kind === 'rival') {
+    const { r } = e
+    const { local, me, them } = sides(r)
+    const mine = local ? stand(me, []) : my.look
+    const theirs = r.look ?? stand(local ? them : r.key, [mine])
+    const s = r.streak && r.streak.n >= 2 ? r.streak : null
+    return {
+      key: r.key,
+      people: [
+        { name: me, look: mine, wear: local ? undefined : my.wear, won: r.total.w, you: !local },
+        { name: them, look: theirs, wear: r.look && r.wear, won: r.total.l },
+      ],
+      name: local ? `${me} vs ${them}` : them,
+      lead: leadLine(r.total, me, them),
+      short: !local && r.total.l > r.total.w ? 'They lead' : leadLine(r.total, me, them),
+      streak: s && `${s.who === 'me' ? me : them} won ${s.n} in a row`,
+      last: lastGame(r),
+      at: r.updatedAt,
+      local,
+      games: Object.entries(r.byGame)
+        .sort(([, x], [, y]) => y.w + y.l + y.d - (x.w + x.l + x.d))
+        .map(([slug, t]) => ({ slug, score: `${t.w}–${t.l}`, note: t.d ? `${t.d} drawn` : null })),
+      feats: Object.entries(r.feats ?? {})
+        .filter(([id]) => featById(id))
+        .map(([id, t]) => ({ id, line: [t.me && `${me} ×${t.me}`, t.them && `${them} ×${t.them}`].filter(Boolean).join(', ') })),
+      who: local ? null : r.name,
+    }
+  }
+  const { g } = e
+  const local = g.key.startsWith('localgroup:')
+  const table = standings(g.wins, g.members, g.you)
+  const taken: OpsStyle[] = local ? [] : [my.look]
+  const people = table.map(([k, name, won]): Person => {
+    if (!local && k === g.you) return { name, won, look: my.look, wear: my.wear, you: true }
+    const look = g.looks?.[k] ?? stand(k, taken)
+    taken.push(look)
+    return { name, won, look }
+  })
+  const s = g.streak && g.streak.n >= 2 ? g.streak : null
+  const others = Object.entries(g.members).filter(([k]) => k !== g.you).map(([, n]) => n)
+  return {
+    key: g.key,
+    people,
+    // most wins first, like the score beside it
+    name: `${people.slice(0, -1).map((p) => p.name).join(', ')} & ${people.at(-1)!.name}`,
+    lead: groupLead(table),
+    short: groupLead(table).replace(' the group', ''),
+    streak: s && `${s.who === g.you ? 'You' : g.members[s.who]} won ${s.n} in a row`,
+    last: lastGroupGame(g),
+    at: g.updatedAt,
+    local,
+    games: Object.entries(g.byGame)
+      .sort(([, x], [, y]) => y.played - x.played)
+      .map(([slug, t]) => ({ slug, score: `${t.played} played`, note: standingLine(standings(t.wins, g.members, g.you)) })),
+    feats: [],
+    who: local ? null : `${others.slice(0, -1).join(', ')} & ${others.at(-1)}`,
+  }
+}
+
 /**
- * "Your rivals" (/rivals): everyone you've finished a match against, with a one-tap rematch.
- * People you play in a three or four are one card for the group, not a card each.
+ * Rivals (/rivals): everyone you've finished a match against, with a one-tap rematch. The latest stand
+ * at the top; the rest are a row each that opens to show the record in every game. People you play in a
+ * three or four are one entry for the group, not one each.
  */
-export function Rivals() {
+export function RivalsPage() {
   const [entries] = useState<Entry[]>(allEntries)
   const [open, setOpen] = useState<string | null>(null)
   const navigate = useNavigate()
   const { play } = useSound()
-
-  if (!entries.length) return (
-      <div className="rivals__empty">
-        <p className="hint">Finish a match against someone and they show up here, with a one-tap rematch.</p>
-        <Link to="/" className="btn btn--primary" onClick={() => play('tap')}>Pick a game</Link>
-      </div>
-    )
+  const picked = useCrewLook()
+  const wear = useWear()
+  usePageColour('#fffaec')
+  const [top, ...rest] = entries.map((e) => cardOf(e, { look: picked ?? 'bot', wear: picked ? wear : undefined }))
 
   // online: the lobby opens a room straight away and names who it's for; pass & play: just the game
   const go = (slug: string, who: string | null) => {
     play('tap')
     navigate(`/${slug}`, who ? { state: { challenge: who } } : undefined)
   }
-  const challenge = (slug: string, r: Rival & { key: string }, local: boolean) => go(slug, local ? null : r.name)
 
   return (
-    <section className="rivals" aria-label="Your rivals">
-      <ul className="rivals__list">
-        {entries.map((e, i) => {
-          if (e.kind === 'group') return <GroupCard key={e.g.key} g={e.g} first={i === 0} open={open === e.g.key} onToggle={() => setOpen(open === e.g.key ? null : e.g.key)} onGo={go} />
-          const r = e.r
-          const { local, me, them } = sides(r)
-          const { w, l, d } = r.total
-          const last = lastGame(r)
-          const next = playNow(last)
-          const streak = r.streak && r.streak.n >= 2 ? `${r.streak.who === 'me' ? me : them} won ${r.streak.n} in a row` : null
-          const games = Object.entries(r.byGame).sort((x, y) => y[1].w + y[1].l + y[1].d - (x[1].w + x[1].l + x[1].d))
-          const isOpen = open === r.key
-          const feats = Object.entries(r.feats ?? {}).filter(([id]) => featById(id))
-          return (
-            <li key={r.key} className={`rival${isOpen ? ' rival--open' : ''}`}>
-              <button
-                type="button"
-                className="rival__main"
-                aria-expanded={isOpen}
-                onClick={() => setOpen(isOpen ? null : r.key)}
-              >
-                <span className="rival__name">
-                  {local ? (
-                    <>
-                      {me} <span className="rival__vs">vs</span> {them}
-                    </>
-                  ) : (
-                    them
-                  )}
-                </span>
-                <span className="rival__score" aria-label={`${w} wins, ${l} losses${d ? `, ${d} draws` : ''}`}>
-                  {w}
-                  <i>–</i>
-                  {l}
-                </span>
-                <span className="rival__meta">
-                  <b>{leadLine(r.total, me, them)}</b>
-                  {streak && <span>{streak}</span>}
-                  {last && <span>{gameName(last)} · {ago(r.updatedAt)}</span>}
-                  {local && <span>Pass & play</span>}
-                </span>
-              </button>
-              {playable(next) && (
-                <button type="button" className={`btn rival__go${i === 0 ? ' btn--primary' : ''}`} onClick={() => challenge(next!, r, local)}>
-                  {local ? 'Play' : 'Challenge'}
-                </button>
-              )}
-              {isOpen && (
-                <ul className="rival__games" aria-label={`Record against ${them}, by game`}>
-                  {games.map(([slug, t]) => (
-                    <li key={slug}>
-                      <button
-                        type="button"
-                        className="rival__game"
-                        disabled={!playable(slug)}
-                        onClick={() => challenge(slug, r, local)}
-                        aria-label={`${gameName(slug)}: ${t.w}–${t.l}${t.d ? `, ${t.d} drawn` : ''}. ${local ? 'Play' : 'Challenge'} in ${gameName(slug)}`}
-                      >
-                        <span>{gameName(slug)}</span>
-                        <b>
-                          {t.w}–{t.l}
-                          {t.d ? <small> ({t.d} drawn)</small> : null}
-                        </b>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {isOpen && feats.length > 0 && (
-                <ul className="rival__feats" aria-label={`Feats against each other`}>
-                  {feats.map(([id, t]) => {
-                    const def = featById(id)!
-                    return (
-                      <li key={id} className="rival__feat" title={def.blurb}>
-                        <b>{def.name}</b>
-                        <span>
-                          {[t.me && `${me} ×${t.me}`, t.them && `${them} ×${t.them}`].filter(Boolean).join(' · ')}
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </li>
-          )
-        })}
-      </ul>
+    <div className="page home">
+      <TopBar left={<><Link to="/" className="icon-btn" aria-label="All games"><ArrowLeft /></Link><h1 className="soft-title">Rivals</h1></>} />
+      <main className="rv">
+        {!top && (
+          <section className="rv-none">
+            <div>
+              <h2>Nobody yet</h2>
+              <p>Finish a match with a friend and they’ll be here for a rematch.</p>
+              <Link to="/" className="soft-go" onClick={() => play('tap')}>Pick a game</Link>
+            </div>
+            <span aria-hidden="true"><PaperFigure who={PAPER[picked ?? 'bot']} wear={picked ? wear : undefined} mood="wait" plain /></span>
+          </section>
+        )}
+        {top && <Latest c={top} onGo={go} />}
+        {top && <More c={top} onGo={go} />}
+        {rest.length > 0 && (
+          <ul className="rv-list" aria-label="Your other rivals" style={{ marginTop: 12 }}>
+            {rest.map((c) => <Row key={c.key} c={c} open={open === c.key} onToggle={() => setOpen(open === c.key ? null : c.key)} onGo={go} />)}
+          </ul>
+        )}
+      </main>
+    </div>
+  )
+}
+
+type Go = (slug: string, who: string | null) => void
+
+/** how somebody takes the score */
+const feeling = (p: Person, all: Person[]) => {
+  const best = Math.max(...all.map((x) => x.won)), least = Math.min(...all.map((x) => x.won))
+  return best === least ? 'idle' : p.won === best ? 'win' : p.won === least ? 'salty' : 'idle'
+}
+
+function Latest({ c, onGo }: { c: Card; onGo: Go }) {
+  const next = playNow(c.last)
+  const pair = c.people.length === 2
+  return (
+    <section className="rv-top" aria-label={`Latest: ${c.name}`}>
+      <div className={`rv-stand${pair ? '' : ' rv-stand--many'}`}>
+        {c.people.map((p, i) => (
+          <Fragment key={i}>
+            {pair && i === 1 && <div className="rv-top__score" aria-label={`${c.people[0].won} to ${p.won}`}>{c.people[0].won}–{p.won}</div>}
+            <div className="rv-who">
+              <PaperFigure who={PAPER[p.look]} wear={p.wear} mood={feeling(p, c.people)} plain />
+              <b>{p.name}</b>
+              {!pair && <span>{p.won}</span>}
+            </div>
+          </Fragment>
+        ))}
+      </div>
+      <h2>{c.lead}</h2>
+      <p>{[c.streak, c.last && `${gameName(c.last)}, ${ago(c.at)}`, c.local && 'Pass & play'].filter(Boolean).join(' · ')}</p>
+      {playable(next) && <button type="button" className="soft-go" onClick={() => onGo(next!, c.who)}>{c.local ? 'Play again' : 'Rematch'}{next === c.last ? '' : ` in ${gameName(next!)}`}</button>}
     </section>
   )
 }
 
-/** A group of three or four: matches won by each, most first, and the record in each game when opened. */
-function GroupCard({ g, first, open, onToggle, onGo }: { g: Group & { key: string }; first: boolean; open: boolean; onToggle: () => void; onGo: (slug: string, who: string | null) => void }) {
-  const local = g.key.startsWith('localgroup:')
-  const table = standings(g.wins, g.members, g.you)
-  const last = lastGroupGame(g)
-  const next = playNow(last)
-  const s = g.streak && g.streak.n >= 2 ? g.streak : null
-  const streaker = s && (s.who === g.you ? 'You' : g.members[s.who])
-  const others = Object.entries(g.members).filter(([k]) => k !== g.you).map(([, n]) => n)
-  const who = local ? null : `${others.slice(0, -1).join(', ')} & ${others.at(-1)}`
-  const games = Object.entries(g.byGame).sort((x, y) => y[1].played - x[1].played)
+function Row({ c, open, onToggle, onGo }: { c: Card; open: boolean; onToggle: () => void; onGo: Go }) {
+  const next = playNow(c.last)
+  const faces = c.people.filter((p) => !p.you).slice(0, 2)
   return (
-    <li className={`rival rival--group${open ? ' rival--open' : ''}`}>
-      <button type="button" className="rival__main" aria-expanded={open} onClick={onToggle}>
-        <span className="rival__name">{groupName(g)}</span>
-        <span className="rival__score" aria-label={`Wins: ${standingLine(table)}`}>
-          {table.map(([k, , w], j) => (
-            <span key={k}>
-              {j > 0 && <i>–</i>}
-              {w}
-            </span>
-          ))}
-        </span>
-        <span className="rival__meta">
-          <b>{groupLead(table)}</b>
-          <span>{standingLine(table)}</span>
-          {s && <span>{streaker} won {s.n} in a row</span>}
-          {last && <span>{gameName(last)} · {ago(g.updatedAt)}</span>}
-          <span>{local ? 'Pass & play · ' : ''}{Object.keys(g.members).length} players</span>
-        </span>
-      </button>
-      {playable(next) && (
-        <button type="button" className={`btn rival__go${first ? ' btn--primary' : ''}`} onClick={() => onGo(next!, who)}>
-          {local ? 'Play' : 'Challenge'}
+    <li className="rv-row">
+      <div className="rv-row__line">
+        <button type="button" className="rv-row__open" aria-expanded={open} onClick={onToggle}>
+          <span className="rv-faces" style={{ background: PAPER[faces[0].look].bg }}>
+            {faces.map((p, i) => <PaperHead key={i} who={PAPER[p.look]} wear={p.wear} mood={feeling(p, c.people) === 'win' ? 'smug' : feeling(p, c.people)} size={faces.length > 1 ? 36 : 50} />)}
+          </span>
+          <span className="rv-row__text">
+            <b>{c.name}</b>
+            <small>{c.short} · {ago(c.at)}</small>
+          </span>
+          <span className="rv-row__score">{c.people.map((p) => p.won).join('–')}</span>
         </button>
-      )}
-      {open && (
-        <ul className="rival__games" aria-label="The group's record, by game">
-          {games.map(([slug, t]) => (
-            <li key={slug}>
-              <button type="button" className="rival__game" disabled={!playable(slug)} onClick={() => onGo(slug, who)}>
-                <span>
-                  {gameName(slug)} · {t.played} played
-                </span>
-                <b>{standingLine(standings(t.wins, g.members, g.you))}</b>
-              </button>
-            </li>
-          ))}
+        {playable(next) && <button type="button" className="soft-go" aria-label={`${c.local ? 'Play' : 'Challenge'} ${c.name} in ${gameName(next!)}`} onClick={() => onGo(next!, c.who)}>Play</button>}
+      </div>
+      {open && <More c={c} onGo={onGo} />}
+    </li>
+  )
+}
+
+/** The record in every game (tap one to play it), and the feats they've done to each other. */
+function More({ c, onGo }: { c: Card; onGo: Go }) {
+  return (
+    <div className="rv-more">
+      <ul className="rv-games" aria-label={`Record with ${c.name}, by game`}>
+        {c.games.map((g) => (
+          <li key={g.slug}>
+            <button type="button" className="rv-game" disabled={!playable(g.slug)} onClick={() => onGo(g.slug, c.who)} aria-label={`${gameName(g.slug)}: ${g.score}${g.note ? `, ${g.note}` : ''}.${playable(g.slug) ? ' Play it' : ''}`}>
+              <GameIcon slug={g.slug} />
+              <span>{gameName(g.slug)}{g.note && <small>{g.note}</small>}</span>
+              <b>{g.score}</b>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {c.feats.length > 0 && (
+        <ul className="rv-feats" aria-label="Feats against each other">
+          {c.feats.map((f) => <li key={f.id} title={featById(f.id)!.blurb}><b>{featById(f.id)!.name}</b> {f.line}</li>)}
         </ul>
       )}
-    </li>
+    </div>
   )
 }
 

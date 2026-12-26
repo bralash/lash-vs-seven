@@ -1,5 +1,5 @@
 import { onValue, ref, remove, serverTimestamp, set } from 'firebase/database'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { db, playerId, signIn } from '../lib/firebase'
 import type { Room } from '../lobby/rooms'
 
@@ -128,9 +128,11 @@ export interface Debt {
 }
 
 /** My debts, both ways, newest first. Settled ones (both ticked Paid) are dropped from my index. */
-export function useDebts(): { me: string | null; debts: Debt[] } {
+export function useDebts(): { me: string | null; debts: Debt[]; /** the list has arrived (it may be empty) */ ready: boolean } {
   const [me, setMe] = useState<string | null>(null)
   const [debts, setDebts] = useState<Record<string, Debt>>({})
+  /** how many the index holds; null until it's been read */
+  const [total, setTotal] = useState<number | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -145,6 +147,7 @@ export function useDebts(): { me: string | null; debts: Debt[] } {
     const subs: Record<string, () => void> = {}
     const stop = onValue(ref(db, `owes/${me}`), (snap) => {
       const ids = Object.keys(snap.val() ?? {})
+      setTotal(ids.length)
       for (const id of Object.keys(subs)) {
         if (ids.includes(id)) continue
         subs[id]()
@@ -174,7 +177,8 @@ export function useDebts(): { me: string | null; debts: Debt[] } {
     }
   }, [me])
 
-  return { me, debts: Object.values(debts).sort((a, b) => b.at - a.at) }
+  const list = useMemo(() => Object.values(debts).sort((a, b) => b.at - a.at), [debts])
+  return { me, debts: list, ready: total === 0 || list.length > 0 }
 }
 
 /** Ticks (or unticks) my side of a debt. */

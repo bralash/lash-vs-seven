@@ -6,11 +6,9 @@ import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room } from '../../lobby/rooms'
-import { Confetti } from '../../match/Confetti'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
@@ -397,38 +395,35 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: AmpeSt
   }
 
   return (
-    <main className="ampe ampe-results screen-in">
-      {iWon && <Confetti />}
-      <div className="ampe-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">
-          Match {st.match} · first to {st.target}
-        </p>
-        <h1 className={`ampe-results__title${iWon ? ' ampe-results__title--win' : ''}`}>{iWon ? 'You win' : `${seats[winner]?.name ?? 'Ops'} wins`}</h1>
-        <p className="ampe-results__line">
-          {p[0]} <span>—</span> {p[1]}
-        </p>
-        {st.live.result?.why === 'foul' && <p className="ampe-results__note">A kick didn’t match its lock-in</p>}
-      </div>
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={me.seat === 0} value={p[0]} meta="Points" />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={me.seat === 1} value={p[1]} meta="Points" />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Ampe', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={!session.bot && (room.status === 'abandoned' || !opp?.online)}
-        onReady={() => {
-          sound('tap')
-          session.ready(me.id)
-        }}
-        onLeave={exit.now}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · first to {st.target}</>}
+      title={iWon ? 'You win' : `${seats[winner]?.name ?? 'Ops'} wins`}
+      line={st.live.result?.why === 'foul' && 'A kick didn’t match its lock-in'}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={me.seat === 0} value={p[0]} meta="Points" />
+            <ScoreCard p={seats[1]} you={me.seat === 1} value={p[1]} meta="Points" />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Ampe', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={!session.bot && (room.status === 'abandoned' || !opp?.online)}
+          onReady={() => {
+            sound('tap')
+            session.ready(me.id)
+          }}
+          onLeave={exit.now}
+        />
+      }
+    />
   )
 }

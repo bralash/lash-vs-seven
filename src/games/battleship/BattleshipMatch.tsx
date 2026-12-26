@@ -4,24 +4,25 @@ import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
-import { Confetti } from '../../match/Confetti'
 import { shareLink, shareMessage } from '../../match/share'
 import { ResultActions } from '../../match/ResultActions'
 import { VsBlock } from '../../components/VsBlock'
-import { ResultMark } from '../../match/ResultMark'
 import { BOT_SEAT } from '../../match/bot'
-import { RivalryLine } from '../../match/RivalryLine'
 import { useRivalry } from '../../match/useRivalry'
 import { shipsMoments } from '../../match/moments'
 import { battleshipFeats } from './feats'
 import type { CardInput } from '../../match/shareCard'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession, useVsOps } from '../../match/session'
 import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
+import { useScrollLock } from '../../lib/useScrollLock'
 import { useOpponentAway } from '../../match/useOpponentAway'
-import { FleetPlacer, FleetStatus, WatersGrid, cellName, loadSecret, saveSecret, type Secret } from './Board'
+import { FleetStatus, cellName, loadSecret, saveSecret, useFleetPlacer, type Secret } from './Board'
+import { Sea } from './Sea'
+import type { Impact, Look, SeaState, Side } from './board3d/scene'
 import {
   CELLS,
   FLEET,
@@ -52,12 +53,14 @@ import '../../styles/battleship.css'
 const GAME = 'battleship'
 /** The final reveal stays up this long before the results. */
 const RESULT_MS = 3600
-/** pass & play: the shot's result shows this long before the phone changes hands */
-const SETTLE_MS = 1400
+/** how long a shot that has come down is watched before the match moves on: a sinking is a scene of its own */
+const WATCH_MS: Record<Impact, number> = { miss: 800, hit: 950, sunk: 3500 }
+/** pass & play: a little longer, so the shooter has seen it before the phone changes hands */
+const HANDOVER_MS = 400
 /** a shot's "Hit at B4" line stays this long */
 const FLASH_MS = 1800
-/** phones: the sea on screen changes this long after the turn does, so the last shot is seen landing */
-const SWITCH_MS = 1100
+/** a shot that never reports landing (the page was asleep) stops being waited for */
+const LOST_MS = 7000
 
 export interface BattleshipState {
   best: 1 | 3
@@ -71,8 +74,52 @@ export function initialBattleshipState(best: 1 | 3 = 1, match = 1): BattleshipSt
   return { best, match, live: freshLive(best, (match % 2 === 1 ? 0 : 1) as Seat) }
 }
 
-type Sea = 'theirs' | 'yours'
 const other = (s: Seat) => (1 - s) as Seat
+const fired = (l: Live) => (l.waters[0].shots ?? []).length + (l.waters[1].shots ?? []).length
+
+/**
+ * The match as it looks from here. A shot takes a moment to fly, land and be watched, so what's on screen runs
+ * a little behind the real thing: `seen` is what the sea is told, `known` what the players have seen happen
+ * (a hit isn't given away while the shell's still in the air). `playing`: a shot is being watched.
+ */
+function useWatched(live: Live, extra: number, landed: (l: Live, how: Impact, cell: number, target: Seat) => void) {
+  const [seen, setSeen] = useState(live)
+  const [known, setKnown] = useState(live)
+  const [playing, setPlaying] = useState(false)
+  const now = JSON.stringify(live)
+  const was = JSON.stringify(seen)
+  useEffect(() => {
+    if (playing || now === was) return
+    const next = JSON.parse(now) as Live
+    setSeen(next)
+    if (next.game === seen.game && fired(next) === fired(seen) + 1) setPlaying(true)
+    else setKnown(next)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now, was, playing])
+  const wait = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const over = () => {
+    setKnown(seen)
+    setPlaying(false)
+  }
+  const late = useRef(over)
+  late.current = over
+  useEffect(() => {
+    if (!playing) return
+    const t = setTimeout(() => late.current(), LOST_MS)
+    return () => {
+      clearTimeout(t)
+      clearTimeout(wait.current)
+    }
+  }, [playing])
+  const onLand = (how: Impact, cell: number, target: Seat) => {
+    setKnown(seen)
+    landed(seen, how, cell, target)
+    clearTimeout(wait.current)
+    wait.current = setTimeout(() => late.current(), WATCH_MS[how] + extra)
+  }
+  return { seen, known, playing, onLand }
+}
+
 const afloat = (w: Waters) => FLEET.length - (w.sunk ?? []).length
 
 export function BattleshipMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchExit }) {
@@ -102,7 +149,6 @@ export function BattleshipMatch({ room, me, exit }: { room: Room; me: Me; exit: 
 
   const wide = useWide()
   const over = matchOver(live)
-  const showResults = useHold(over, RESULT_MS)
   const abandoned = room.status === 'abandoned'
   const inMatch = !abandoned && !over
   useBeforeUnload(inMatch)
@@ -130,17 +176,32 @@ export function BattleshipMatch({ room, me, exit }: { room: Room; me: Me; exit: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vsOps, live.phase, live.game, st.match, live.waters[BOT_SEAT].commit])
 
-  /* ── firing ── */
-  const shotsTotal = (live.waters[0].shots ?? []).length + (live.waters[1].shots ?? []).length
-  // pass & play: after a shot, the shooter sees what it did before the phone changes hands
-  const [shownTotal, setShownTotal] = useState(shotsTotal)
+  /* ── what's on screen ── */
+  const [flash, setFlash] = useState<{ text: string; kind: Impact } | null>(null)
+  // each shot that lands: a line under the scores, and a flourish for a sinking (the sea makes its own noises)
+  const { seen: shown, known, playing, onLand } = useWatched(live, local ? HANDOVER_MS : 0, (l, how, cell, t) => {
+    const shooter = other(t)
+    const youShot = local || shooter === me.seat
+    const ship = how === 'sunk' ? shipName((l.waters[t].sunk ?? []).find((x) => x.cells.includes(cell))?.id ?? '') : ''
+    const where = cellName(cell)
+    let text: string
+    if (watching) text = how === 'sunk' ? `${name(shooter)} sank ${name(t)}’s ${ship}!` : `${name(shooter)} ${how === 'hit' ? 'hit' : 'missed'} at ${where}`
+    else if (how === 'sunk') text = local ? `${name(shooter)} sank ${name(t)}’s ${ship}!` : youShot ? `You sank their ${ship}!` : `${name(shooter)} sank your ${ship}`
+    else if (how === 'hit') text = `${local || youShot ? 'Hit' : `${name(shooter)} hit you`} at ${where}`
+    else text = `${local || youShot ? 'Miss' : `${name(shooter)} missed`} at ${where}`
+    if (how === 'sunk') sound(watching ? 'find' : youShot ? 'findBig' : 'end')
+    setFlash({ text, kind: how })
+  })
   useEffect(() => {
-    if (shownTotal === shotsTotal) return
-    const t = setTimeout(() => setShownTotal(shotsTotal), local ? SETTLE_MS : 0)
+    if (!flash) return
+    const t = setTimeout(() => setFlash(null), flash.kind === 'sunk' ? WATCH_MS.sunk : FLASH_MS)
     return () => clearTimeout(t)
-  }, [shotsTotal, shownTotal, local])
-  const settling = local && shownTotal !== shotsTotal
+  }, [flash])
+  const showResults = useHold(matchOver(known) && !playing, RESULT_MS)
+  // until the results: the sea mustn't shift while its last ship goes down
+  useScrollLock(over ? !showResults : !abandoned)
 
+  /* ── firing ── */
   const fireAt = (cell: number) => {
     if (watching) return
     const shooter = live.turn
@@ -154,7 +215,6 @@ export function BattleshipMatch({ room, me, exit }: { room: Room; me: Me; exit: 
         return f && answer(f, target, lay, sec.salt)
       })
     } else {
-      sound('tick')
       session.move<Live>((cur) => fire(cur, me.seat, cell)).catch(() => {})
     }
   }
@@ -181,9 +241,9 @@ export function BattleshipMatch({ room, me, exit }: { room: Room; me: Me; exit: 
   }, [opsPending, vsOps, session])
 
   // when a game ends, each fleet still hidden is shown (the loser's already is)
-  const done = live.phase === 'done'
+  const ended = live.phase === 'done'
   useEffect(() => {
-    if (!done || watching) return
+    if (!ended || watching) return
     for (const s of [0, 1] as Seat[]) {
       if (live.waters[s].layout || !holds(s)) continue
       const sec = secretOf(s)
@@ -191,23 +251,18 @@ export function BattleshipMatch({ room, me, exit }: { room: Room; me: Me; exit: 
       if (sec && lay) session.move<Live>((cur) => reveal(cur, s, lay, sec.salt)).catch(() => {})
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [done, live.waters[0].layout, live.waters[1].layout, local, vsOps, me.seat, session])
+  }, [ended, live.waters[0].layout, live.waters[1].layout, local, vsOps, me.seat, session])
 
-  // phones show one sea: theirs on your shot, yours on theirs (pass & play: always the shooter's target).
+  // phones show one sea at a time: the one being shot at, and once it's over the winner's, with what's left afloat.
   // The tabs peek at the other one until the turn moves on.
-  // A watcher follows the shooter like pass & play, a beat behind so the last shot is seen landing.
-  const autoSea: Sea = local || watching || live.turn === me.seat ? 'theirs' : 'yours'
-  const [sea, setSea] = useState<Sea>(autoSea)
+  const autoSea: Seat = shown.phase === 'done' ? (shown.winner ?? 0) : other(shown.turn)
+  const [sea, setSea] = useState<Seat>(autoSea)
   const [peek, setPeek] = useState(false)
-  const [watchTurn, setWatchTurn] = useState<Seat>(live.turn)
   useEffect(() => {
-    const t = setTimeout(() => {
-      setSea(autoSea)
-      setPeek(false)
-      setWatchTurn(live.turn)
-    }, SWITCH_MS)
-    return () => clearTimeout(t)
-  }, [autoSea, live.turn])
+    if (playing) return
+    setSea(autoSea)
+    setPeek(false)
+  }, [autoSea, playing])
 
   // the shooter waits on the other phone's answer; say so if it's slow
   const oppPending = live.waters[other(me.seat)].pending
@@ -219,69 +274,31 @@ export function BattleshipMatch({ room, me, exit }: { room: Room; me: Me; exit: 
     return () => clearTimeout(t)
   }, [oppPending, local, watching])
 
-  // what each answered shot did: a line under the scores, and a sound
-  const [flash, setFlash] = useState<{ text: string; kind: 'miss' | 'hit' | 'sunk' } | null>(null)
-  const seen = useRef([(live.waters[0].shots ?? []).length, (live.waters[1].shots ?? []).length])
-  useEffect(() => {
-    for (const t of [0, 1] as Seat[]) {
-      const w = live.waters[t]
-      const n = (w.shots ?? []).length
-      if (n <= seen.current[t]) {
-        seen.current[t] = n
-        continue
-      }
-      seen.current[t] = n
-      const cell = w.shots![n - 1]
-      const shooter = other(t)
-      const youShot = local || shooter === me.seat
-      const sunkNow = (w.sunk ?? []).find((s) => s.cells.includes(cell))
-      const hit = (w.hits ?? []).includes(cell)
-      let text: string
-      if (watching) {
-        // no side to cheer for: who did what, by name, and neutral sounds
-        text = sunkNow
-          ? `${name(shooter)} sank ${name(t)}’s ${shipName(sunkNow.id)}!`
-          : `${name(shooter)} ${hit ? 'hit' : 'missed'} at ${cellName(cell)}`
-        sound(sunkNow ? 'find' : 'tap')
-      } else if (sunkNow) {
-        const ship = shipName(sunkNow.id)
-        text = local ? `${name(shooter)} sank ${name(t)}’s ${ship}!` : youShot ? `You sank their ${ship}!` : `${name(shooter)} sank your ${ship}`
-        sound(youShot ? 'findBig' : 'end')
-      } else if (hit) {
-        text = `${local || youShot ? 'Hit' : `${name(shooter)} hit you`} at ${cellName(cell)}`
-        sound(youShot ? 'find' : 'error')
-      } else {
-        text = `${local || youShot ? 'Miss' : `${name(shooter)} missed`} at ${cellName(cell)}`
-        sound('tap')
-      }
-      setFlash({ text, kind: sunkNow ? 'sunk' : hit ? 'hit' : 'miss' })
-    }
-  }, [live.waters, local, watching, me.seat, sound]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!flash) return
-    const t = setTimeout(() => setFlash(null), FLASH_MS)
-    return () => clearTimeout(t)
-  }, [flash])
-
   // at the end of a game: does each revealed fleet match what was locked in, and every answer?
   const [honest, setHonest] = useState<[boolean | null, boolean | null]>([null, null])
   const layouts = `${live.waters[0].layout ?? ''}|${live.waters[1].layout ?? ''}`
   useEffect(() => {
     setHonest([null, null])
-    if (!done) return
+    if (!ended) return
     let alive = true
     Promise.all([verify(live.waters[0]), verify(live.waters[1])]).then(([a, b]) => alive && setHonest([a, b]))
     return () => {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [done, layouts])
+  }, [ended, layouts])
 
   // pass & play: the phone changes hands before each fleet is placed and before each shot
   const [handed, setHanded] = useState<string | null>(null)
   const placer: Seat = live.waters[live.starter].commit ? other(live.starter) : live.starter
-  const coverKey = live.phase === 'placing' ? `place:${live.game}:${placer}` : live.phase === 'firing' ? `fire:${live.game}:${shotsTotal}` : null
-  const cover = local && inMatch && coverKey !== null && handed !== coverKey && !settling
+  const coverKey = live.phase === 'placing' ? `place:${live.game}:${placer}` : live.phase === 'firing' ? `fire:${live.game}:${fired(live)}` : null
+  const placingSeat: Seat = local ? placer : me.seat
+  const placed = !!live.waters[placingSeat].commit
+  // pass & play: nothing of a fleet is drawn until its owner has said they're holding the phone
+  const placing = live.phase === 'placing' && !watching && !placed && (!local || handed === coverKey)
+  const place = useFleetPlacer(secretId(placingSeat))
+  const [locking, setLocking] = useState('')
+  const cover = local && inMatch && coverKey !== null && handed !== coverKey && !playing && shown.phase === live.phase && fired(shown) === fired(live)
 
   const scoreboard = (
     <>
@@ -294,208 +311,205 @@ export function BattleshipMatch({ room, me, exit }: { room: Room; me: Me; exit: 
   if (abandoned && !over) return <MatchEnded room={room} me={me} seats={seats} exit={exit} scoreboard={scoreboard} />
   if (showResults) return <Results room={room} me={me} st={st} seats={seats} exit={exit} />
 
-  const meta = (s: Seat) => `${afloat(live.waters[s])} ship${afloat(live.waters[s]) === 1 ? '' : 's'} left`
-  const hud = (
-    <div className="mt-hud">
-      <ScoreCard p={seats[0]} you={mine(0)} active={local && inMatch && live.phase === 'firing' && live.turn === 0} turn={inMatch && live.phase === 'firing' && live.turn === 0} value={live.best === 3 ? live.wins[0] : afloat(live.waters[0])} meta={live.best === 3 ? meta(0) : 'ships left'} />
-      <div className="bs-game">
-        <span className="label">{live.best === 3 ? 'Game' : 'Battle'}</span>
-        <strong>{live.best === 3 ? `${live.game + 1}/3` : 'VS'}</strong>
-      </div>
-      <ScoreCard p={seats[1]} you={mine(1)} active={local && inMatch && live.phase === 'firing' && live.turn === 1} turn={inMatch && live.phase === 'firing' && live.turn === 1} value={live.best === 3 ? live.wins[1] : afloat(live.waters[1])} meta={live.best === 3 ? meta(1) : 'ships left'} />
-    </div>
-  )
   const away = awaySecs !== null && opp && <AwayNote game={GAME} code={room.code} who={opp} secs={awaySecs} />
 
-  if (cover) {
-    const who = live.phase === 'placing' ? placer : live.turn
-    return (
-      <main className="bsm screen-in">
-        {hud}
-        <div className="bs-cover">
-          <VsBlock mood="wait" eyes size={72} />
-          <p className="label">Pass the phone</p>
-          <h1 className="bs-cover__title">{name(who)}’s {live.phase === 'placing' ? 'fleet' : 'shot'}</h1>
-          <p>{live.phase === 'placing' ? `${name(other(who))}, look away while ${name(who)} places their ships.` : `${name(other(who))}, no peeking at ${name(who)}’s fleet.`}</p>
-          <button type="button" className="btn btn--primary btn--lg" onClick={() => setHanded(coverKey)}>
-            I’m {name(who)} <span className="keycap">↵</span>
-          </button>
-        </div>
-      </main>
-    )
-  }
+  /* ── the screen ── */
+  // online you're on the left; on a shared device (or watching) player 1 is
+  const left: Seat = local || watching ? 0 : me.seat
+  const sideOf = (s: Seat) => (s === left ? 0 : 1) as Side
+  const seatOf = (k: Side) => (k === 0 ? left : other(left))
+  const done = shown.phase === 'done'
+  const finished = known.phase === 'done' && !playing
+  /** pass & play: whose eyes the screen is for. The shooter's, until their shot has been watched */
+  const view: Seat = local ? (playing && !done ? other(shown.turn) : shown.turn) : me.seat
+  const lost = !local && !watching && live.phase !== 'done' && !!live.waters[me.seat].commit && !secretOf(me.seat)
+  const caughtUp = !playing && JSON.stringify(shown) === JSON.stringify(live)
+  const target = other(shown.turn)
+  const canFire = caughtUp && live.phase === 'firing' && !watching && !cover && !lost && (local ? !!layoutOf(target) : live.turn === me.seat) && live.waters[target].pending === undefined
 
-  /* ── placing ── */
-  if (live.phase === 'placing' && watching) {
-    const waiting = ([0, 1] as Seat[]).filter((s) => !live.waters[s].commit)
+  /** the ships this screen may show: your own, a fleet being placed, or everyone's once the battle's over */
+  const shipsOf = (s: Seat): Layout | undefined => {
+    if (cover) return undefined
+    if (placing) return s === placingSeat ? place.layout : undefined
+    const own = local ? shown.phase === 'firing' && s === view && (handed === coverKey || !caughtUp) : !watching && s === me.seat
+    if (own) {
+      const lay = layoutOf(s)
+      if (lay) return lay
+    }
+    return done && shown.waters[s].layout ? (decode(shown.waters[s].layout!) ?? undefined) : undefined
+  }
+  const seaState = (s: Seat): SeaState => {
+    const w = shown.waters[s]
+    const held = placing && !cover && s === placingSeat ? place : null
+    return {
+      key: `${room.createdAt}:${st.match}:${shown.game}:${s}`,
+      ships: shipsOf(s),
+      sunk: w.sunk ?? [],
+      shots: w.shots ?? [],
+      hits: w.hits ?? [],
+      pending: w.pending,
+      held: held?.sel ? { id: held.sel.id, cells: cellsOf(held.sel)! } : undefined,
+      bad: held?.bad.length ? held.bad : undefined,
+    }
+  }
+  const inPlacing = live.phase === 'placing'
+  const looked: Seat = inPlacing ? (watching ? 0 : placingSeat) : peek ? other(sea) : sea
+  const look: Look = wide && !(inPlacing && !watching) ? 'both' : sideOf(looked)
+  const seaName = (s: Seat) => (local || watching ? `${name(s)}’s sea` : s === me.seat ? 'Your fleet' : 'Their waters')
+
+  const status = cover
+    ? null
+    : inPlacing
+      ? watching
+        ? 'Players are placing their ships…'
+        : placed
+          ? `${name(other(placingSeat))} is placing their ships…`
+          : local
+            ? `${name(placingSeat)}, place your fleet`
+            : 'Place your fleet'
+      : finished
+        ? known.forfeit
+          ? `${name(known.winner!)} takes game ${known.game + 1}`
+          : `${!local && !watching && known.winner === me.seat ? 'You' : name(known.winner!)} sank the whole fleet!`
+        : flash
+          ? flash.text
+          : playing || (!watching && shown.turn === me.seat && !local && shown.waters[target].pending !== undefined)
+            ? slow
+              ? `Waiting for ${name(target)}’s phone…`
+              : 'Firing…'
+            : local || watching
+              ? `${name(shown.turn)}’s shot`
+              : shown.turn === me.seat
+                ? 'Your shot · tap a square'
+                : `${name(shown.turn)} is aiming…`
+
+  const strip = (s: Seat) => {
+    const turn = inMatch && known.phase === 'firing' && shown.turn === s && !playing
+    const ships = `${afloat(known.waters[s])} ship${afloat(known.waters[s]) === 1 ? '' : 's'} left`
     return (
-      <main className="bsm screen-in">
-        {hud}
-        <div className="bs-cover">
-          <VsBlock mood="wait" eyes size={72} />
-          <h1 className="bs-cover__title">Players are getting ready…</h1>
-          <p>
-            {waiting.length === 1 ? `${name(other(waiting[0]))}’s fleet is locked in. ${name(waiting[0])} is placing their ships.` : 'Both are placing their ships.'} The first shot is{' '}
-            {name(live.starter)}’s.
-          </p>
-        </div>
-      </main>
+      <div className={`ch-strip${turn ? ' ch-strip--turn' : ''}`}>
+        <ScoreCard p={seats[s]} you={mine(s)} active={local && turn} turn={turn} value={live.best === 3 ? known.wins[s] : afloat(known.waters[s])} meta={live.best === 3 ? ships : 'ships left'} />
+      </div>
     )
   }
-  if (live.phase === 'placing') {
-    const seat = local ? placer : me.seat
-    const placed = !!live.waters[seat].commit
-    return (
-      <main className="bsm screen-in">
-        {hud}
-        {!placed ? (
-          <>
-            <p className="bs-status bs-status--you" role="status">{local ? `${name(seat)}, place your fleet` : 'Place your fleet'}</p>
-            <FleetPlacer key={secretId(seat)} who={local ? `${name(seat)}’s` : undefined} onLock={(l) => lockFleet(seat, l)} />
-          </>
-        ) : (
-          <div className="bs-cover">
-            <VsBlock mood="wait" eyes size={72} />
-            <h1 className="bs-cover__title">{name(other(seat))} is placing their ships…</h1>
-            {secretOf(seat) ? (
-              <p>Your fleet is locked in. The first shot is {live.starter === me.seat ? 'yours' : `${name(live.starter)}’s`}.</p>
-            ) : (
-              <LostFleet onConcede={() => session.move<Live>((cur) => concede(cur, me.seat)).catch(() => {})} oppName={name(other(seat))} />
-            )}
+  const cheat = finished && honest.some((h) => h === false)
+  const shownSeas = look === 'both' ? ([0, 1] as Side[]) : [look]
+
+  return (
+    <main className={`chm chm--room chm--day bs-seaside duo bs3${wide ? ' bs3--wide' : ''}`}>
+      <div className="duo-cards">
+        {strip(left)}
+        {live.best === 3 && <span className="duo-game">Game {shown.game + 1}/3</span>}
+        {strip(other(left))}
+      </div>
+
+      <p className={`ch-status duo-say${canFire || placing ? ' ch-status--you' : ''}${flash && !finished ? ` duo-say--${flash.kind}` : ''}`} role="status">
+        {status && <span key={status}>{status}</span>}
+      </p>
+
+      {!wide && !inPlacing && (
+        <div className="bs-tabs bs3-tabs" role="tablist" aria-label="Which sea">
+          {([0, 1] as Side[]).map((k) => {
+            const s = seatOf(k)
+            const on = looked === s
+            return (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                className={`bs-tab${on ? ' bs-tab--on' : ''}${canFire && s === target && !on ? ' bs-tab--call' : ''}`}
+                disabled={playing}
+                onClick={() => {
+                  if (on) return
+                  sound('tap')
+                  setPeek(s !== sea)
+                }}
+              >
+                {seaName(s)}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      <div className="ch-stage">
+        <Sea
+          seas={[seaState(seatOf(0)), seaState(seatOf(1))]}
+          look={look}
+          armed={placing && !cover ? sideOf(placingSeat) : canFire ? sideOf(target) : undefined}
+          onTap={placing ? place.tap : fireAt}
+          onLand={(how, cell, side) => onLand(how, cell, seatOf(side))}
+          labels={[seaName(seatOf(0)), seaName(seatOf(1))]}
+        />
+        {cover && (
+          <div className="bs3-note">
+            <VsBlock mood="wait" eyes size={64} />
+            <h1>{name(inPlacing ? placer : live.turn)}’s {inPlacing ? 'fleet' : 'shot'}</h1>
+            <p>
+              Pass the phone. {inPlacing ? `${name(other(placer))}, look away while ${name(placer)} places their ships.` : `${name(other(live.turn))}, no peeking at ${name(live.turn)}’s fleet.`}
+            </p>
+            <button type="button" className="btn btn--primary btn--lg" onClick={() => (sound('tap'), setFlash(null), setHanded(coverKey))}>
+              I’m {name(inPlacing ? placer : live.turn)} <span className="keycap">↵</span>
+            </button>
           </div>
         )}
-        {away}
-      </main>
-    )
-  }
-
-  /* ── firing / game over ── */
-  // whose eyes the screen is for: online, yours; in pass & play the shooter (still the last one while their result shows)
-  // a watcher: on a wide screen both seas stay put (player 1's on the right); on a phone, the shooter's like pass & play
-  const view: Seat = local ? (settling ? other(live.turn) : live.turn) : watching ? (wide || done ? 0 : watchTurn) : me.seat
-  const foe = other(view)
-  const myTurn = !done && !watching && live.turn === view && !settling
-  const lost = !local && !watching && !done && !secretOf(me.seat)
-  const canFire = myTurn && live.waters[foe].pending === undefined && (!local || !!layoutOf(foe)) && !lost
-  const ownLayout = layoutOf(view) ?? (live.waters[view].layout ? decode(live.waters[view].layout!) : null)
-  const foeLayout = done && live.waters[foe].layout ? decode(live.waters[foe].layout!) : null
-
-  const status = done
-    ? live.forfeit
-      ? `${name(live.winner!)} takes game ${live.game + 1}`
-      : `${local || watching ? name(live.winner!) : live.winner === me.seat ? 'You' : name(live.winner!)} sank the whole fleet!`
-    : flash
-      ? flash.text
-      : local || watching
-        ? `${name(live.turn)}’s shot`
-        : live.turn === me.seat
-          ? oppPending !== undefined
-            ? slow
-              ? `Waiting for ${name(foe)}’s phone…`
-              : 'Firing…'
-            : 'Your shot · tap a square'
-          : `${name(live.turn)} is aiming…`
-
-  // wide screens and the final reveal show both seas; phones one at a time, with tabs to look at the other
-  const single = !wide && !done
-  const shown: Sea = peek ? (sea === 'theirs' ? 'yours' : 'theirs') : sea
-  const theirsName = local || watching ? `${name(foe)}’s waters` : 'Their waters'
-  const yoursName = watching ? `${name(view)}’s waters` : local ? `${name(view)}’s fleet` : 'Your fleet'
-  const tabs = (
-    <div className="bs-tabs" role="tablist" aria-label="Which sea">
-      {(['theirs', 'yours'] as Sea[]).map((k) => (
-        <button
-          key={k}
-          type="button"
-          role="tab"
-          aria-selected={shown === k}
-          className={`bs-tab${shown === k ? ' bs-tab--on' : ''}${k === 'theirs' && canFire && shown !== k ? ' bs-tab--call' : ''}`}
-          onClick={() => {
-            if (shown === k) return
-            sound('tap')
-            setPeek(k !== sea)
-          }}
-        >
-          {k === 'theirs' ? theirsName : yoursName}
-        </button>
-      ))}
-    </div>
-  )
-  const theirs = (
-    <section className="bs-panel" aria-label={theirsName}>
-      <header className="bs-panel__head">
-        {single ? tabs : <span className="label">{theirsName}</span>}
-        <FleetStatus sunk={live.waters[foe].sunk ?? []} label={`${name(foe)}’s ships`} />
-      </header>
-      <WatersGrid
-        ships={foeLayout ?? undefined}
-        sunk={live.waters[foe].sunk}
-        shots={live.waters[foe].shots}
-        hits={live.waters[foe].hits}
-        pending={live.waters[foe].pending}
-        armed={canFire}
-        onTap={canFire ? fireAt : undefined}
-        label={`${name(foe)}’s waters`}
-      />
-    </section>
-  )
-  const yours = (
-    <section className="bs-panel" aria-label={yoursName}>
-      <header className="bs-panel__head">
-        {single ? tabs : <span className="label">{yoursName}</span>}
-        <FleetStatus sunk={live.waters[view].sunk ?? []} label={`${name(view)}’s ships`} />
-      </header>
-      <WatersGrid
-        ships={ownLayout ?? undefined}
-        sunk={live.waters[view].sunk}
-        shots={live.waters[view].shots}
-        hits={live.waters[view].hits}
-        pending={live.waters[view].pending}
-        label={local || watching ? `${name(view)}’s fleet` : 'Your fleet'}
-      />
-    </section>
-  )
-
-  const cheat = done && honest.some((h) => h === false)
-  return (
-    <main className={`bsm bsm--play screen-in${done ? ' bsm--done' : ''}`}>
-      {hud}
-      <p
-        className={`bs-status${canFire ? ' bs-status--you' : ''}${flash ? ` bs-status--${flash.kind}` : ''}${done ? ' bs-status--result' : ''}`}
-        role="status"
-      >
-        {status}
-      </p>
-      <div className="bs-boards">
-        {single ? (
-          shown === 'theirs' ? theirs : yours
-        ) : (
-          <>
-            {theirs}
-            {yours}
-          </>
+        {lost && (
+          <div className="bs3-note">
+            <LostFleet onConcede={() => session.move<Live>((cur) => concede(cur, me.seat)).catch(() => {})} oppName={name(other(me.seat))} />
+          </div>
         )}
       </div>
 
-      {done && (
-        <div className="bs-reveal">
+      {inPlacing ? (
+        <div className="bs3-foot">
+          {placing && !cover && (
+            <>
+              <p className="ow-hint"><span>{place.sel ? 'Tap a square to move it · tap it again to turn it' : 'Tap a ship to pick it up'}</span></p>
+              <div className="bs3-acts">
+                <button type="button" className="btn" onClick={place.shuffle}>Shuffle</button>
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  disabled={locking === secretId(placingSeat)}
+                  onClick={() => {
+                    setLocking(secretId(placingSeat))
+                    place.drop()
+                    lockFleet(placingSeat, place.layout)
+                  }}
+                >
+                  Ready <span className="keycap">↵</span>
+                </button>
+              </div>
+            </>
+          )}
+          {(watching || (placed && !local && !lost)) && <p className="ow-hint"><span>The first shot is {!watching && live.starter === me.seat ? 'yours' : `${name(live.starter)}’s`}</span></p>}
+        </div>
+      ) : (
+        <div className="bs3-foot">
+          {!(finished && !over) && (
+            <div className="bs3-fleets">
+              {shownSeas.map((k) => (
+                <div key={k} className="bs3-fleet">
+                  {wide && <b>{seaName(seatOf(k))}</b>}
+                  <FleetStatus sunk={known.waters[seatOf(k)].sunk ?? []} label={`${name(seatOf(k))}’s ships`} />
+                </div>
+              ))}
+            </div>
+          )}
           {cheat && (
             <p className="bs-warn">
-              {[0, 1]
-                .filter((s) => honest[s] === false)
-                .map((s) => `${name(s as Seat)}’s fleet doesn’t match the answers given or the one locked in.`)
-                .join(' ')}
+              {([0, 1] as Seat[]).filter((s) => honest[s] === false).map((s) => `${name(s)}’s fleet doesn’t match the answers given or the one locked in.`).join(' ')}
             </p>
           )}
-          {!cheat && honest.every((h) => h !== null) && (live.waters[0].layout || live.waters[1].layout) && <p className="hint">✓ Fleets match what was locked in</p>}
-          {!over && !watching && (
-            <button type="button" className="btn btn--primary btn--lg" onClick={() => session.move<Live>((cur) => nextGame(cur)).catch(() => {})}>
+          {finished && !cheat && honest.every((h) => h !== null) && (live.waters[0].layout || live.waters[1].layout) && <p className="ow-hint"><span>✓ Fleets match what was locked in</span></p>}
+          {finished && !over && !watching && (
+            <button type="button" className="btn btn--primary" onClick={() => session.move<Live>((cur) => nextGame(cur)).catch(() => {})}>
               Next game <span className="keycap">↵</span>
             </button>
           )}
         </div>
       )}
-      {lost && <LostFleet onConcede={() => session.move<Live>((cur) => concede(cur, me.seat)).catch(() => {})} oppName={name(foe)} />}
       {away}
     </main>
   )
@@ -593,16 +607,28 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Battle
   }
 
   return (
-    <main className="bsm bsm-results screen-in">
-      {iWon && <Confetti />}
-      <div className="bsm-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">Match {st.match} · Battleship{live.best === 3 ? ' · best of 3' : ''}</p>
-        <h1 className={`bsm-results__title${iWon ? ' bsm-results__title--win' : ''}`}>
-          {winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${names[winner]} wins`}
-        </h1>
-      </div>
-
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · Battleship{live.best === 3 ? ' · best of 3' : ''}</>}
+      title={winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${names[winner]} wins`}
+      cast={([0, 1] as const).map((k) => <ScoreCard key={k} p={seats[k]} you={!noYou && me.seat === k} value={live.best === 3 ? w[k] : `${rate(k)}%`} meta={live.best === 3 ? 'games' : 'hit rate'} />)}
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Battleship', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={oppGone}
+          onReady={() => (sound('tap'), session.ready(me.id))}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    >
       <table className="bs-stats">
         <thead>
           <tr>
@@ -637,20 +663,7 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Battle
         </tbody>
       </table>
       {played.some((g) => g.forfeit) && <p className="hint">A game was conceded when a fleet was lost from its device.</p>}
-
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Battleship', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={oppGone}
-        onReady={() => (sound('tap'), session.ready(me.id))}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    </EndScene>
   )
 }
 

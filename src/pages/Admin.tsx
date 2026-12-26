@@ -19,7 +19,7 @@ import { Hearts } from '../tower/TowerSheet'
 import '../styles/admin.css'
 
 /*
- * /admin: who's where in Ops' Tower, and how the site is doing. Only ADMIN_EMAIL gets in: the
+ * /admin: who's where on Paper Hills, and how the site is doing. Only ADMIN_EMAIL gets in: the
  * database rules let that Google account (and nobody else) read every wallet and room. It signs
  * in on a second Firebase app, so the anonymous player account on this device is left alone.
  */
@@ -73,13 +73,13 @@ const FILTERS: Record<string, { label: string; keep: (w: Wallet, climb: Climb | 
   today: { label: 'Active today', keep: (w, _, now) => !!w.seen && now - w.seen < DAY },
   week: { label: 'Active this week', keep: (w, _, now) => !!w.seen && now - w.seen < 7 * DAY },
   new: { label: 'New this week', keep: (w, _, now) => !!w.first && now - w.first < 7 * DAY },
-  tower: { label: 'In the Tower', keep: (_, climb) => !!climb },
+  tower: { label: 'On Paper Hills', keep: (_, climb) => !!climb },
   idle: { label: 'Not seen in 30 days', keep: (w, _, now) => !w.seen || now - w.seen >= 30 * DAY },
 }
 const SORTS: Record<string, { label: string; by: (a: Row, b: Row) => number }> = {
   seen: { label: 'Last seen', by: (a, b) => (b.w.seen ?? 0) - (a.w.seen ?? 0) },
   chips: { label: 'Most chips', by: (a, b) => (b.w.chips ?? 0) - (a.w.chips ?? 0) },
-  tower: { label: 'Highest in the Tower', by: (a, b) => Number(!!b.climb?.champ) - Number(!!a.climb?.champ) || (b.climb?.at ?? 0) - (a.climb?.at ?? 0) },
+  tower: { label: 'Highest on Paper Hills', by: (a, b) => Number(!!b.climb?.champ) - Number(!!a.climb?.champ) || (b.climb?.at ?? 0) - (a.climb?.at ?? 0) },
   newest: { label: 'Newest', by: (a, b) => (b.w.first ?? 0) - (a.w.first ?? 0) },
   name: { label: 'Name', by: (a, b) => (a.name || '~').localeCompare(b.name || '~') },
 }
@@ -169,7 +169,7 @@ function SendChips({ uid, who, onClose, onSent }: { uid: string; who: string; on
           </label>
           <label className="admin-send__field">
             <span>Message (they see it on their homepage)</span>
-            <textarea rows={3} maxLength={200} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Well played at the Tower!" />
+            <textarea rows={3} maxLength={200} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Well played on Paper Hills!" />
             <small>{msg.length}/200</small>
           </label>
           {err && <p className="admin__err">{err}</p>}
@@ -399,14 +399,14 @@ function Stats({ data, onSent }: { data: Data; onSent: () => void }) {
       </section>
 
       <section className="admin-sec">
-        <h2>Ops’ Tower · {seasonName(season)}</h2>
+        <h2>Paper Hills · {seasonName(season)}</h2>
         <div className="admin-tiles">
           <Tile label="Climbing" value={climbers.length} />
           <Tile label="Champions" value={champs.length} />
-          <Tile label="Highest floor" value={highest || '—'} />
+          <Tile label="Highest hill" value={highest || '—'} />
           <Tile label="Lost hearts now" value={climbers.filter((p) => p.climb!.hearts < 3).length} />
         </div>
-        <h3>Players on each floor</h3>
+        <h3>Players on each hill</h3>
         <Bars rows={champs.length ? [{ key: 'champ', n: champs.length, label: <>👑 Champion</> }, ...perFloor] : perFloor} />
         <h3>Who’s where</h3>
         {climbers.length ? (
@@ -415,7 +415,7 @@ function Stats({ data, onSent }: { data: Data; onSent: () => void }) {
               <thead>
                 <tr>
                   <th>Player</th>
-                  <th>Floor</th>
+                  <th>Hill</th>
                   <th>Hearts</th>
                   <th>Best</th>
                   <th>Seen</th>
@@ -561,7 +561,7 @@ function Stats({ data, onSent }: { data: Data; onSent: () => void }) {
                 <th>Player</th>
                 <th>Code</th>
                 <th>Chips</th>
-                <th>Tower</th>
+                <th>Hill</th>
                 <th>Owns</th>
                 <th>Seen</th>
                 <th />

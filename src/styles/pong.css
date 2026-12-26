@@ -221,13 +221,6 @@ html:has(.pong-stage[data-dark]) .lobby > .topbar .topbar__title { color: var(--
 }
 
 /* results */
-.pong-results { gap: 16px; padding-top: 8px; }
-.pong-results__head { display: grid; justify-items: center; gap: 6px; text-align: center; }
-.pong-results__title { margin: 0; font: 400 clamp(32px, 9vw, 48px)/1 var(--display); text-transform: uppercase; }
-.pong-results__title--win { color: var(--lash); }
-.pong-results__line { margin: 0; font: 400 clamp(28px, 8vw, 40px)/1 var(--display); }
-.pong-results__line span { color: var(--dim); }
-.pong-results__games { margin: 0; font: 500 14px/1.3 var(--mono); color: var(--dim); }
 
 /* the practice before a first match: what to do, in the place of the scores; taps on it still count for the court */
 .pong > .pong-lesson {

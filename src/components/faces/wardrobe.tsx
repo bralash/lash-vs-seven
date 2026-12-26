@@ -20,7 +20,7 @@ export interface Item {
   name: string
   /** chips; 0 is free for everyone (the starter hat) */
   price: number
-  /** won, never sold (the Tower crown): not in the shop, and only yours once you've won it */
+  /** won, never sold (the Paper crown): not in the shop, and only yours once you've won it */
   prize?: boolean
   blurb: string
 }
@@ -30,12 +30,12 @@ export const ITEMS: Item[] = [
   { id: 'snapback', slot: 'hat', name: 'Snapback', price: 200, blurb: 'Peak to the side, always.' },
   { id: 'kufi', slot: 'hat', name: 'Kufi', price: 200, blurb: 'A white cap, stitched in gold.' },
   { id: 'crown', slot: 'hat', name: 'Crown', price: 600, blurb: 'Gold, three points, three stones.' },
-  { id: 'towercrown', slot: 'hat', name: 'Tower crown', price: 0, prize: true, blurb: 'For beating Ops at the top of her Tower. Can’t be bought.' },
+  { id: 'towercrown', slot: 'hat', name: 'Paper crown', price: 0, prize: true, blurb: 'For beating Ops at the top of Paper Hills. Can’t be bought.' },
   { id: 'kente', slot: 'neck', name: 'Kente scarf', price: 400, blurb: 'Gold, green and red, woven in blocks.' },
   { id: 'jersey', slot: 'neck', name: 'Black Stars jersey', price: 500, blurb: 'Red, gold and green trim and the black star.' },
   { id: 'tux', slot: 'neck', name: 'Tux', price: 500, blurb: 'Black lapels and a bow tie, for the big matches.' },
   { id: 'fugu', slot: 'neck', name: 'Fugu smock', price: 400, blurb: 'Hand-woven stripes in indigo and white.' },
-  { id: 'gold', slot: 'paint', name: 'Gold paint', price: 800, blurb: 'The whole head, solid gold.' },
+  { id: 'gold', slot: 'paint', name: 'Gold paint', price: 800, blurb: 'Turns you solid gold.' },
 ]
 export const SLOTS: { id: Slot; name: string }[] = [
   { id: 'hat', name: 'Hats' },
@@ -143,22 +143,13 @@ function Hat({ id, t }: { id: ItemId; t: number }) {
         </g>
       )
     case 'towercrown':
-      // Ops' Tower in miniature: dark battlements on a gold band, her screen face set in the middle
+      // Paper Hills in miniature: three folded hills on a gold band, a star over the tallest
       return (
         <g className="opsw-hat">
-          <path
-            d={`M25 ${t + 7}V${t - 12}H31V${t - 19}H37V${t - 12}H43V${t - 19}H51V${t - 12}H57V${t - 19}H63V${t - 12}H69V${t + 7}Z`}
-            fill="#25222c"
-            stroke={INK}
-            strokeWidth="3"
-            strokeLinejoin="round"
-          />
+          <path d={`M25 ${t + 2}L34 ${t - 13}L42 ${t - 5}L50 ${t - 5}L60 ${t - 13}L69 ${t + 2}Z`} fill="#c06a9c" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+          <path d={`M33 ${t + 2}L47 ${t - 17}L61 ${t + 2}Z`} fill="#6dbb74" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
+          <path d={`M47 ${t - 22}l1.600 3 3.400.5-2.500 2.300.6 3.400-3.100-1.600-3.100 1.600.6-3.400-2.500-2.300 3.400-.5z`} fill={K.goldHi} stroke={INK} strokeWidth="1" />
           <rect x="23" y={t} width="48" height="7" fill={K.goldHi} stroke={INK} strokeWidth="2.5" />
-          <rect x="40" y={t - 11} width="14" height="9" rx="1.5" fill="#17151c" stroke={K.goldHi} strokeWidth="2" />
-          <rect x="43" y={t - 8.5} width="2.6" height="2.6" fill={K.goldHi} />
-          <rect x="48.4" y={t - 8.5} width="2.6" height="2.6" fill={K.goldHi} />
-          <circle cx="31" cy={t + 3.5} r="2" fill={K.red} />
-          <circle cx="63" cy={t + 3.5} r="2" fill={K.green} />
         </g>
       )
     default:
@@ -166,7 +157,7 @@ function Hat({ id, t }: { id: ItemId; t: number }) {
   }
 }
 
-/** A hat on its own (no head), for showing it off: the Tower crown on the champion's sheet. */
+/** A hat on its own (no head), for showing it off: the Paper crown on the champion's sheet. */
 export function HatArt({ id, size = 40 }: { id: ItemId; size?: number }) {
   return (
     <svg viewBox="19 -15 56 32" width={size} height={(size * 32) / 56} aria-hidden="true">

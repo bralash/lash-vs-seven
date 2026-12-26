@@ -1,6 +1,6 @@
 import type { Lines } from '../../match/opsLines'
 import type { OpsMood } from '../OpsFace'
-import { BLUSH, DROP, HEARTS, Head, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, wave, type Faces } from './parts'
+import { BLUSH, DROP, HEARTS, Head, InsideHead, RAIN, SPARKLE, STEAM, VEIN, ZZ, brows, eyes, mouth, wave, type Faces } from './parts'
 
 /* Kratops (he): ash-grey head, a red war-paint stripe over the left eye, a scar, a heavy brow, a goatee. */
 
@@ -61,7 +61,7 @@ export function Kratops({ mood }: { mood: OpsMood }) {
   return (
     <Head fill={ASH}>
       <clipPath id="opsf-warrior-clip">
-        <rect x="9" y="10" width="76" height="84" />
+        <InsideHead />
       </clipPath>
       <g clipPath="url(#opsf-warrior-clip)">
         {/* the stripe: over the scalp, down through the left eye, into the beard */}

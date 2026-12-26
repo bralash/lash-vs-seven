@@ -5,11 +5,9 @@ import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
-import { Confetti } from '../../match/Confetti'
+import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
-import { ResultMark } from '../../match/ResultMark'
-import { RivalryLine } from '../../match/RivalryLine'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useSession } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
@@ -17,9 +15,10 @@ import type { CardInput } from '../../match/shareCard'
 import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
+import { chessMoments } from '../../match/moments'
 import { useRivalry } from '../../match/useRivalry'
-import { ChessBoard, TurnPiece } from './Board'
-import { HOW_LINE, QUIET_LIMIT, RESULT_MS, agreeDraw, checkOn, declineDraw, freshLive, movesPlayed, offerDraw, play, pointsOf, resign, takenBy, type Live, type Promo } from './engine'
+import { ChessBoard } from './Board'
+import { FALL_MS, HOW_LINE, QUIET_LIMIT, RESULT_MS, agreeDraw, checkOn, declineDraw, freshLive, movesPlayed, offerDraw, play, pointsOf, resign, takenBy, type Live, type Promo } from './engine'
 import { chessFeats } from './feats'
 import { PieceArt } from './pieces'
 import '../../styles/chess.css'
@@ -42,7 +41,7 @@ export function initialChessState(match = 1): ChessState {
 export function ChessMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchExit }) {
   const st = room.state as unknown as ChessState
   const live = st.live
-  const { play: sound } = useSound()
+  const { play: sound, ambience } = useSound()
   const session = useSession(GAME, room.code)
   // "you" only means something online; on a shared device the cards follow whose turn it is, and a watcher has no side
   const watching = !!session.watching
@@ -52,12 +51,26 @@ export function ChessMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
 
   const over = !!live.result
   // the final board stays up for a beat before the results take over
-  const showResults = useHold(over, RESULT_MS)
+  const showResults = useHold(over, live.result && live.result.winner !== -1 ? FALL_MS : RESULT_MS)
   const abandoned = room.status === 'abandoned'
   const inMatch = !abandoned && !over
 
   useBeforeUnload(inMatch)
-  useScrollLock(inMatch)
+  // the board is up (the results and an ended match go back to the site's own look)
+  const seated = over ? !showResults : !abandoned
+  useScrollLock(seated)
+  useEffect(() => {
+    if (!seated) return
+    ambience(true)
+    // a phone's own bars go dark with the room
+    const bar = document.querySelector('meta[name="theme-color"]')
+    const was = bar?.getAttribute('content')
+    bar?.setAttribute('content', '#120b07')
+    return () => {
+      ambience(false)
+      if (was) bar?.setAttribute('content', was)
+    }
+  }, [seated, ambience])
   const awaySecs = useOpponentAway(GAME, room.code, opp, inMatch)
 
   const myTurn = inMatch && !watching && live.turn === me.seat
@@ -65,7 +78,6 @@ export function ChessMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
 
   const move = (from: number, to: number, promo?: Promo) => {
     if (!myTurn) return
-    sound('tap')
     session.move<Live>((cur) => play(cur, me.seat, from, to, promo)).catch(() => {})
   }
   const change = (mutate: (cur: Live) => Live | undefined) => {
@@ -73,25 +85,22 @@ export function ChessMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
     session.move<Live>(mutate).catch(() => {})
   }
 
-  // sounds: moves, captures, check, a new piece, a draw offer, and how the game ends
+  // sounds: check, a new piece, a draw offer, and how the game ends (the board does the pieces' own)
   const seenRef = useRef({ turns: live.turns, over, offer: live.offer })
   useEffect(() => {
     const seen = seenRef.current
     if (live.turns !== seen.turns && live.last && !live.result) {
-      // a watcher hears every move as the other side's
-      const byMe = !watching && (session.local || live.turn !== me.seat)
-      if (checkOn(live)) sound('snap')
+      if (checkOn(live)) sound('toll')
       else if (live.last.promo) sound('join')
-      else if (live.last.took) sound(byMe ? 'find' : 'tick')
-      else if (!byMe) sound('tick')
     }
     if (live.offer !== undefined && live.offer !== seen.offer && live.offer !== me.seat && !watching) sound('join')
     if (live.result && !seen.over) {
       const w = live.result.winner
-      sound((session.local || watching ? w !== -1 : w === me.seat) ? 'findBig' : w === -1 ? 'join' : 'end')
+      // a win is cheered on the results; here the king falls in a quiet room
+      sound(w === -1 ? 'join' : 'toll')
     }
     seenRef.current = { turns: live.turns, over: !!live.result, offer: live.offer }
-  }, [live, me.seat, sound, session.local, watching])
+  }, [live, me.seat, sound, watching])
 
   const cards = [0, 1].map((k) => {
     const s = k as Seat
@@ -141,24 +150,24 @@ export function ChessMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
 
   // the draw count only matters once it's getting close
   const quietLeft = QUIET_LIMIT - live.quiet
+  const drawNear = !live.result && !offered && !check && quietLeft <= 20 ? ` · draw in ${Math.ceil(quietLeft / 2)}` : ''
   const flipped = !session.local && !watching && me.seat !== live.starter
   // each player's taken pieces sit on their own side of the board
   const bottom = (flipped ? 1 - live.starter : live.starter) as Seat
   const top = (1 - bottom) as Seat
 
+  /** a player's strip, on their own side of the board; it glows while it's their move */
+  const strip = (s: Seat, side: 'top' | 'bottom') => (
+    <div className={`ch-strip ch-strip--${side}${!live.result && live.turn === s ? ' ch-strip--turn' : ''}`}>{cards[s]}</div>
+  )
+
   return (
-    <main className="chm screen-in">
-      <div className="mt-hud">
-        {cards[0]}
-        <div className={`ch-turn${myTurn ? ' ch-turn--you' : ''}`} aria-live="polite">
-          <span className="label">{over ? 'Done' : quietLeft <= 20 ? `Draw in ${Math.ceil(quietLeft / 2)}` : 'Turn'}</span>
-          <TurnPiece white={live.result ? (live.result.winner === -1 ? null : live.result.winner === live.starter) : live.turn === live.starter} />
-        </div>
-        {cards[1]}
-      </div>
+    <main className="chm chm--room">
+      {strip(top, 'top')}
 
       <p className={`ch-status${myTurn ? ' ch-status--you' : ''}${check && !offered ? ' ch-status--check' : ''}${live.result ? ' ch-status--result' : ''}`} role="status">
         {status}
+        {drawNear}
       </p>
 
       <div className="ch-stage">
@@ -167,6 +176,10 @@ export function ChessMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
         <Taken live={live} seat={bottom} />
       </div>
 
+      {strip(bottom, 'bottom')}
+
+      {/* the row stays when the game's over, so the board doesn't shift */}
+      {over && !watching && <div className="ch-ends" />}
       {!watching && !over && (
         <Endings
           live={live}
@@ -188,6 +201,7 @@ export function ChessMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
 function Caption({ colour }: { colour: string }) {
   return (
     <>
+      <i className={`ch-side ch-side--${colour === 'White' ? 'w' : 'b'}`} aria-hidden="true" />
       {colour}
       <span className="ch-cap"> · taken</span>
     </>
@@ -308,7 +322,7 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: ChessS
   }, [session, me.isHost, imReady, oppReady, st.match])
 
   const names: [string, string] = [seats[0]?.name ?? 'Player 1', seats[1]?.name ?? 'Player 2']
-  const rivalry = useRivalry(GAME, room, me, seats, winner, st.match, chessFeats(live))
+  const rivalry = useRivalry(GAME, room, me, seats, winner, st.match, chessFeats(live), chessMoments(live))
   const moves = movesPlayed(live)
   const inMoves = `${moves} move${moves === 1 ? '' : 's'}`
   const line = how === 'checkmate' ? `Checkmate in ${inMoves}` : how === 'resign' ? `Resigned after ${inMoves}` : HOW_LINE[how]
@@ -338,33 +352,33 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: ChessS
   }
 
   return (
-    <main className="chm chm-results screen-in">
-      {iWon && <Confetti />}
-      <div className="chm-results__head">
-        <ResultMark winner={winner} />
-        <p className="label">Match {st.match} · Chess</p>
-        <h1 className={`chm-results__title${iWon ? ' chm-results__title--win' : ''}`}>
-          {winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
-        </h1>
-        <p className="chm-results__line">{line}</p>
-      </div>
-      <div className="mt-hud chm-results__cards">
-        <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} score={null} meta={<Caption colour={colourOf(live, 0)} />} />
-        <span className="mt-ended__vs" aria-hidden="true">vs</span>
-        <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} score={null} meta={<Caption colour={colourOf(live, 1)} />} />
-      </div>
-      <RivalryLine r={rivalry} />
-      <ResultActions
-        card={card}
-        message={shareMessage('Chess', GAME, names, winner, scoreLine)}
-        oppName={opp?.name}
-        imReady={imReady}
-        oppReady={oppReady}
-        oppGone={oppGone}
-        onReady={readyUp}
-        onLeave={exit.now}
-        watching={session.watching}
-      />
-    </main>
+    <EndScene
+      game={GAME}
+      winner={winner}
+      party={iWon}
+      note={<>Match {st.match} · Chess</>}
+      title={winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
+      line={line}
+      cast={
+          <>
+            <ScoreCard p={seats[0]} you={!noYou && me.seat === 0} value={s[0]} score={null} meta={<Caption colour={colourOf(live, 0)} />} />
+            <ScoreCard p={seats[1]} you={!noYou && me.seat === 1} value={s[1]} score={null} meta={<Caption colour={colourOf(live, 1)} />} />
+          </>
+        }
+      rivalry={rivalry}
+      actions={
+        <ResultActions
+          card={card}
+          message={shareMessage('Chess', GAME, names, winner, scoreLine)}
+          oppName={opp?.name}
+          imReady={imReady}
+          oppReady={oppReady}
+          oppGone={oppGone}
+          onReady={readyUp}
+          onLeave={exit.now}
+          watching={session.watching}
+        />
+      }
+    />
   )
 }

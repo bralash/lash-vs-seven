@@ -1,6 +1,6 @@
 import type { Lines } from '../../match/opsLines'
 import type { OpsMood } from '../OpsFace'
-import { BLUSH, DROP, HEARTS, Head, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, eyes, mouth, type Brow, type Eyes, type Faces } from './parts'
+import { BLUSH, DROP, HEARTS, Head, InsideHead, INK, RAIN, SPARKLE, STEAM, VEIN, ZZ, eyes, mouth, type Brow, type Eyes, type Faces } from './parts'
 
 /*
  * Spidops (he): a red mask with a web over it and two big white lenses. A mask has no brows, so
@@ -152,7 +152,7 @@ export function Spidops({ mood }: { mood: OpsMood }) {
     <>
       <Head fill={MASK}>
         <clipPath id="opsf-spider-clip">
-          <rect x="9" y="10" width="76" height="84" />
+          <InsideHead />
         </clipPath>
         <g clipPath="url(#opsf-spider-clip)">
           <path d={MASK_WEB} transform="translate(47 46)" stroke={WEB} strokeWidth="1.4" fill="none" opacity=".75" />

@@ -9,41 +9,74 @@
 }
 .chm > * { width: 100%; }
 
-/* ── Whose turn (centre of the HUD) ────────────────────── */
-.ch-turn {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 2px;
-  min-width: 84px;
-  padding: 6px 10px;
-  background: var(--board);
-  box-shadow: var(--shadow-sm);
+/* ── The room: the 3D scene fills the screen and everything else floats over it ── */
+.chm--room {
+  --cream: #f6ead6;
+  --glass: rgb(22 14 9 / .62);
+  --line: rgb(255 232 200 / .16);
+  /* the height everything but the board needs, how tall the board is for its width, the widest it gets */
+  --ch-room: 268px;
+  --ch-tall: 1.04;
+  --ch-max: 760px;
+  --say: calc(var(--ch-side) * var(--ch-tall) - 24px);
+  --ch-side: min(100vw - 8px, max(230px, (100svh - var(--ch-room)) / var(--ch-tall)), var(--ch-max));
+  width: 100%;
+  gap: 6px;
+  color: var(--cream);
+  animation: fade .5s ease both;
 }
-.ch-turn .label { color: var(--paper-2); font-size: 10px; }
-.ch-turn--you { background: var(--hit); }
-.ch-turn--you .label { color: var(--ink); }
-.ch-mini { display: block; width: 38px; height: 38px; }
-.ch-mini:has(svg) { padding: 2px; background: #6fa5a4; }
-.ch-turn--you .ch-mini { animation: pulse .6s ease-in-out infinite alternate; }
-.ch-mini--draw { font-family: var(--display); font-size: 26px; line-height: 36px; text-align: center; color: var(--paper); }
+.chm--room > :not(.ch-stage) { position: relative; z-index: 1; }
+html:has(.chm--room) body { background: #0b0705; }
+html:has(.chm--room) .lobby > .topbar { position: relative; z-index: 2; }
+html:has(.chm--room) .topbar__title { color: var(--paper-2); text-shadow: 0 1px 4px rgb(0 0 0 / .8); }
+html:has(.chm--room) .topbar .icon-btn, html:has(.chm--room) .watch__chip {
+  border: 1px solid rgb(255 232 200 / .2);
+  border-radius: 12px;
+  background: rgb(22 14 9 / .66);
+  box-shadow: none;
+  color: #f6ead6;
+}
+html:has(.chm--room) .topbar .icon-btn:hover { transform: none; background: rgb(58 38 24 / .8); }
+html:has(.chm--room) .topbar .icon-btn:active { transform: scale(.94); }
+html:has(.chm--room) .topbar .icon-btn:focus-visible { outline: 2px solid var(--hit); outline-offset: 2px; }
+html:has(.chm--room) .topbar .icon-btn--leave { color: #ff8d7d; }
+html:has(.chm--room) .topbar .voice__btn--on { background: var(--strike); color: #fff; transform: scale(1.06); }
+
+/* a player's strip: their score card, laid flat */
+.ch-strip { justify-self: center; width: min(100vw - 2 * var(--gutter), 560px); }
+.ch-strip .mt-score {
+  grid-template: "face name n" auto "face meta n" auto / auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+  min-height: 50px;
+  padding: 4px 14px 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--glass);
+  box-shadow: none;
+  color: var(--cream);
+  text-align: left;
+  transition: border-color .4s, box-shadow .4s, background-color .4s;
+}
+.ch-strip--turn .mt-score { border-color: #ffd58a; background: rgb(66 42 20 / .72); box-shadow: 0 0 0 1px rgb(255 213 138 / .5), 0 0 26px rgb(255 190 95 / .42); }
+.ch-side { width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .55); background: #0d0c10; }
+.ch-side--w { background: #f6ead6; }
 
 .ch-status {
-  min-height: 48px;
+  min-height: 24px;
   display: grid;
   place-items: center;
-  padding: 6px 14px;
-  border: var(--edge) solid var(--ink);
-  background: var(--slot);
-  font-family: var(--display);
-  font-size: clamp(16px, 4.4vw, 26px);
-  line-height: 1.1;
-  text-transform: uppercase;
+  font: 500 14px/1.2 var(--mono);
+  letter-spacing: .04em;
   text-align: center;
+  text-shadow: 0 1px 5px rgb(0 0 0 / .9);
 }
-.ch-status--you { background: var(--hit); }
-.ch-status--check { background: var(--strike); color: var(--slot); animation: stamp-in .3s var(--ease-snap) both; }
-.ch-status--result { background: var(--hit); color: var(--ink); animation: stamp-in .35s var(--ease-snap) both; }
+.ch-status--you { color: #ffd58a; }
+.ch-status--check { color: #ff9c8c; font-weight: 700; }
+/* the last word is said large, without moving the board */
+.ch-status--result { font-family: var(--display); font-weight: 400; color: var(--cream); letter-spacing: 0; text-transform: uppercase; animation: ch-say 1s 1.1s ease-out both; }
+/* low on the scene: faces and stickers land near the top */
+@keyframes ch-say { from { opacity: 0; transform: translateY(var(--say)) scale(1.4); } to { opacity: 1; transform: translateY(var(--say)) scale(2); } }
 
 /* ── Pieces ────────────────────────────────────────────── */
 .ch-art { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -56,16 +89,9 @@
 .ch-art--b .ch-art__eye { fill: #cfc8bc; }
 
 /* ── Board ─────────────────────────────────────────────── */
-.ch-stage {
-  /* the height everything else needs, how tall the board is for its width, and the widest it gets */
-  --ch-room: 348px;
-  --ch-tall: 1;
-  --ch-max: 540px;
-  --ch-side: min(100vw - 2 * var(--gutter), max(230px, (100svh - var(--ch-room)) / var(--ch-tall)), var(--ch-max));
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-}
+/* the column stays the page's width, so a board wider than it hangs over both edges evenly */
+.ch-stage { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 4px; }
+.chm--lab .btn { color: var(--ink); }
 .ch-board {
   position: relative;
   width: var(--ch-side);
@@ -126,17 +152,22 @@
 @keyframes ch-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
 /* ── The 3D board (board3d/scene.ts), over the flat one ── */
-/* reaches 10px past the board all round, so shadows and tall pieces aren't cut off (BLEED in scene.ts) */
-.ch3d { position: absolute; inset: -10px; pointer-events: none; }
-.ch3d__canvas { display: block; width: 100%; height: 100%; }
+.ch3d { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.ch3d__canvas { display: block; width: 100%; height: 100%; animation: fade .7s ease both; }
+/* the corners of the room fall away into the dark */
+.ch3d::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 75% 62% at 50% 52%, transparent 55%, rgb(5 3 2 / .62) 100%); }
 /* waits here, unseen, until it's ready */
 .ch-board:not(.ch-board--3d) > .ch3d { visibility: hidden; }
-/* seen from above but tilted, it's less tall than wide, and may use the page's side margins too */
-.ch-stage:has(.ch-board--3d) { --ch-tall: .88; --ch-max: 620px; --ch-side: min(100vw - 16px, max(230px, (100svh - var(--ch-room)) / var(--ch-tall)), var(--ch-max)); }
-html.is-fullscreen .ch-stage:has(.ch-board--3d) { --ch-max: 1080px; }
-.ch-board--3d { aspect-ratio: 1 / .88; padding: 0; }
+.ch-board--wait > .ch-grid { opacity: 0; }
+.ch-board--wait { background: none; box-shadow: none; }
+/* the element is the board's place on the page: the scene stands its board (and the taken pieces) in it */
+.ch-board--3d { aspect-ratio: 1 / var(--ch-tall); padding: 0; }
 .ch-board--3d > .ch-grid { position: absolute; inset: 0; }
 .ch-board--3d .ch-sq { aspect-ratio: auto; }
+/* taken pieces stand on the table: the rows are only for screen readers */
+.ch-stage:has(.ch-board--3d, .ch-board--wait) .ch-taken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* the flat board, on a phone that can't draw the room */
+.chm--room:has(.ch-board:not(.ch-board--3d, .ch-board--wait)) { --ch-room: 322px; --ch-tall: 1; }
 .ch-board--3d { background: none; box-shadow: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .ch-board--3d.ch-board--live { cursor: pointer; }
 .ch-board--3d.ch-board--dragging { cursor: grabbing; }
@@ -145,7 +176,7 @@ html.is-fullscreen .ch-stage:has(.ch-board--3d) { --ch-max: 1080px; }
 @media (width < 600px) { .ch-cap { display: none; } }
 
 /* ── Taken pieces ──────────────────────────────────────── */
-.ch-taken { display: flex; align-items: center; width: var(--ch-side); height: 20px; }
+.ch-taken { display: flex; color: var(--cream); align-items: center; width: var(--ch-side); height: 20px; }
 .ch-taken .ch-art { flex: 0 1 19px; min-width: 0; width: 19px; height: 19px; }
 .ch-taken__lead { margin-left: 6px; font: 500 13px/1 var(--mono); }
 
@@ -159,7 +190,8 @@ html.is-fullscreen .ch-stage:has(.ch-board--3d) { --ch-max: 1080px; }
   justify-items: center;
   gap: 12px;
   padding: 10px;
-  background: rgba(18, 16, 22, .82);
+  border-radius: 16px;
+  background: rgb(14 8 5 / .8);
 }
 .ch-promo__title { font-family: var(--display); font-size: clamp(16px, 5vw, 24px); text-transform: uppercase; color: var(--slot); }
 .ch-promo__row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: min(100%, 400px); }
@@ -182,36 +214,47 @@ html.is-fullscreen .ch-stage:has(.ch-board--3d) { --ch-max: 1080px; }
 .ch-promo__back { color: var(--paper); }
 
 /* ── Resign / draw ─────────────────────────────────────── */
-.ch-ends { display: flex; align-items: center; justify-content: center; gap: 24px; min-height: 44px; }
+.ch-ends .link-btn { color: rgb(246 234 214 / .8); text-shadow: 0 1px 4px rgb(0 0 0 / .8); }
+.ch-ends { display: flex; align-items: center; justify-content: center; gap: 24px; min-height: 40px; }
 .ch-ends--ask { gap: 10px; }
 @media (width < 900px) { .ch-ends--online { padding-left: 72px; } }
-.ch-ends .btn { padding: 9px 14px; font-size: 14px; white-space: nowrap; }
+.ch-ends .btn { padding: 9px 14px; font-size: 14px; white-space: nowrap; border: 1px solid var(--line); border-radius: 12px; background: var(--glass); box-shadow: none; color: var(--cream); }
+.ch-ends .btn--primary { border-color: transparent; background: #ffd58a; color: #241505; }
 .ch-ends__q { font: 500 14px/1.2 var(--mono); }
-.ch-ends__note { font: 500 13px/1 var(--mono); color: var(--dim); }
+.ch-ends__note { font: 500 13px/1 var(--mono); color: rgb(246 234 214 / .7); }
 
 @media (prefers-reduced-motion: reduce) {
-  .ch-piece--slide, .ch-lines line { animation: none; }
+  .ch-piece--slide, .ch-lines line, .chm--room, .ch3d__canvas { animation: none; }
+  .ch-status--result { animation-duration: .01s; }
 }
 
 /* ── Results ───────────────────────────────────────────── */
-.chm-results { gap: 24px; padding-top: clamp(8px, 4vh, 40px); }
-.chm-results__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
-.chm-results__title { font-size: clamp(52px, 12vw, 104px); animation: stamp-in .5s var(--ease-snap) both; }
-.chm-results__title--win {
-  justify-self: center;
-  width: auto;
-  padding: 0 .15em;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-  transform: rotate(-2deg);
-}
-.chm-results__line { font-family: var(--display); font-size: clamp(18px, 4.6vw, 28px); text-transform: uppercase; }
-.chm-results__cards { align-items: center; }
 
-/* ── Full screen (iPad / desktop): let the board fill the height ── */
-html.is-fullscreen .chm { width: min(1000px, 100%); }
-html.is-fullscreen .ch-stage { --ch-room: 370px; --ch-max: 980px; }
+/* ── Wide screens: a player on either side, and the board gets the height ── */
+@media (width >= 900px), (orientation: landscape) and (height < 500px) {
+  .chm--room:not(.chm--lab) {
+    --ch-room: 148px;
+    --ch-max: min(1100px, 100vw - 540px);
+    grid-template: "top status ." auto "top stage ." 1fr ". stage bottom" auto ". stage ends" auto / minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 4px 20px;
+    padding: 0 24px;
+  }
+  .chm--room .ch-status { grid-area: status; min-height: 30px; }
+  .chm--room .ch-stage { grid-area: stage; }
+  .chm--room .ch-strip { width: min(100%, 290px); }
+  .chm--room .ch-strip--top { grid-area: top; justify-self: end; align-self: start; margin-top: 34px; }
+  .chm--room .ch-strip--bottom { grid-area: bottom; justify-self: start; }
+  .chm--room .ch-ends { grid-area: ends; justify-self: start; width: min(100%, 290px); flex-wrap: wrap; }
+  .chm--room:has(.ch-board:not(.ch-board--3d, .ch-board--wait)) { --ch-room: 200px; }
+  .lobby:has(> .chm--room), .page:has(.chm--room) { max-width: none; }
+}
+
+/* a small laptop or a tablet: slimmer cards, so the board isn’t squeezed, and it sits in the middle of the height */
+@media (900px <= width < 1200px) {
+  .chm--room:not(.chm--lab, .duo) { --ch-max: calc(100vw - 480px); min-height: calc(100svh - 92px); }
+  .chm--room:not(.duo) .ch-stage { align-self: center; }
+  .play .chm--room:not(.duo) .ch-strip .mt-score__meta { display: none; }
+}
 
 /* ── Phones during the match: pinned to one screen ─────── */
 @media (width < 900px) {
@@ -219,19 +262,18 @@ html.is-fullscreen .ch-stage { --ch-room: 370px; --ch-max: 980px; }
     flex: 1;
     min-height: 0;
     padding-bottom: 0;
-    gap: 8px;
+    gap: 6px;
     align-content: center;
   }
-  html.scroll-locked .chm .mt-score { padding-block: 6px 8px; }
 }
-@media (height < 620px) {
-  .ch-status { min-height: 36px; padding-block: 3px; }
-  .ch-stage { --ch-room: 306px; gap: 2px; }
-  .ch-taken { height: 16px; }
-  .ch-taken .ch-art { flex-basis: 15px; width: 15px; height: 15px; }
-  .ch-ends { min-height: 36px; }
+@media (width < 900px) and (height < 620px) {
+  .chm--room { --ch-room: 244px; gap: 4px; }
+  .ch-strip .mt-score { min-height: 44px; padding-block: 2px 3px; }
+  .ch-status { min-height: 20px; font-size: 13px; }
+  .ch-ends { min-height: 34px; }
 }
-/* wider screens have taller cards: leave room for the row under the board */
-@media (width >= 900px) and (height >= 620px) {
-  html:not(.is-fullscreen) .ch-stage { --ch-room: 384px; }
+/* a phone on its side */
+@media (width < 900px) and (orientation: landscape) and (height < 500px) {
+  .chm--room:not(.chm--lab) { --ch-room: 108px; --ch-max: calc(100vw - 380px); gap: 0 10px; padding: 0; }
+  .chm--room .ch-strip--top { margin-top: 20px; }
 }
