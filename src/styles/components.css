@@ -482,20 +482,36 @@
 @keyframes voice-wave { from { scale: 1 .25; } }
 
 /* ── Feedback: Bug or Idea, a message, then off to WhatsApp ── */
-.feedback { display: grid; gap: 12px; }
-.feedback .seg { justify-self: start; }
-.feedback__text {
-  width: 100%;
-  min-height: 120px;
-  padding: 12px 14px;
-  border: var(--edge) solid var(--ink);
-  background: var(--slot);
-  box-shadow: var(--shadow-sm);
-  font: 16px/1.45 var(--mono);
-  color: var(--ink);
-  resize: vertical;
+.feedback { display: grid; gap: 14px; }
+.feedback__kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.feedback__kind {
+  display: grid; justify-items: start; gap: 12px; padding: 14px 16px 15px; border: 0; border-radius: 26px; background: #f3e8d0; color: #1c1512;
+  font-family: "Bricolage Grotesque", system-ui, sans-serif; text-align: left; cursor: pointer; transition: background .2s, transform .3s var(--spring);
 }
-.feedback__text:focus { outline: 3px solid var(--seven); outline-offset: 3px; }
+.feedback__kind:active { transform: scale(.97); }
+.feedback__kind svg { width: 62px; height: 62px; overflow: visible; transition: transform .4s var(--spring); }
+.feedback__kind[aria-pressed="true"] svg { transform: rotate(-9deg) scale(1.12); }
+.feedback__kind b { display: block; font-size: 20px; font-weight: 700; line-height: 1.1; letter-spacing: -.025em; }
+.feedback__kind small { display: block; margin-top: 2px; font-size: 15px; color: #6b5f55; }
+.feedback__kind[aria-pressed="true"] { box-shadow: inset 0 0 0 3px #1c1512; }
+.feedback__kind[aria-pressed="true"] small { color: inherit; }
+.feedback__kind--bug[aria-pressed="true"] { background: #ffc3b3; }
+.feedback__kind--idea[aria-pressed="true"] { background: #fff0b0; }
+.feedback__label { margin: 4px 0 -6px; font: 700 17px "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -.02em; }
+.feedback__text {
+  display: block; width: 100%; min-height: 116px; padding: 14px 18px; border: 0; border-radius: 22px; background: #fff; box-shadow: inset 0 0 0 1.500px #1c151226;
+  font: 500 17px/1.4 "Bricolage Grotesque", system-ui, sans-serif; color: #1c1512; resize: none;
+}
+.feedback__text::placeholder { color: #75695e; opacity: 1; }
+.feedback__text:focus { outline: none; box-shadow: inset 0 0 0 3px #1c1512; }
+.feedback__send {
+  display: grid; place-items: center; min-height: 58px; border-radius: 99px; background: #1c1512; color: #fffaec;
+  font: 700 19px "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -.02em; text-decoration: none; transition: transform .3s var(--spring), background .2s, color .2s;
+}
+.feedback__send:active { transform: scale(.97); }
+.feedback__send.is-off { background: #e9dcc0; color: #75695e; pointer-events: none; }
+.feedback__note { margin: 0; text-align: center; font: 500 15px/1.35 "Bricolage Grotesque", system-ui, sans-serif; color: #6b5f55; }
+@media (height <= 620px) { .feedback__kind { grid-template-columns: auto 1fr; align-items: center; padding: 10px 12px; } .feedback__kind svg { width: 40px; height: 40px; } .feedback__text { min-height: 84px; height: 84px; } .feedback { gap: 11px; } .feedback__kind small { display: none; } }
 .btn--off { opacity: .45; pointer-events: none; box-shadow: none; }
 .mt-result-actions__feedback { grid-column: 1 / -1; justify-self: center; }
 

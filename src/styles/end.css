@@ -160,9 +160,9 @@ html:has(.home) .end .share-btn:hover:not(:active) { transform: scale(1.05); }
 .end .share-btn svg { width: 25px; height: 25px; }
 .end-go { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
 .end-go .lb-soft { min-height: 58px; padding: 0 10px; font-size: 18px; white-space: nowrap; }
-html:has(:is(.lobby.home, .wv)) .share__preview { border: 0; border-radius: 22px; overflow: hidden; background: #f3e8d0; box-shadow: none; }
-html:has(:is(.lobby.home, .wv)) .share__actions .btn { min-height: 52px; border: 0; border-radius: 99px; background: #f3e8d0; box-shadow: none; color: #1c1512; font: 700 17px var(--display); letter-spacing: -.01em; text-transform: none; }
-html:has(:is(.lobby.home, .wv)) .share__actions .btn--primary { background: #1c1512; color: #fffaec; }
+html:has(:is(.home, .wv)) .share__preview { border: 0; border-radius: 22px; overflow: hidden; background: #f3e8d0; box-shadow: none; }
+html:has(:is(.home, .wv)) .share__actions .btn { min-height: 52px; border: 0; border-radius: 99px; background: #f3e8d0; box-shadow: none; color: #1c1512; font: 700 17px var(--display); letter-spacing: -.01em; text-transform: none; }
+html:has(:is(.home, .wv)) .share__actions .btn--primary { background: #1c1512; color: #fffaec; }
 
 /* ── lots to read (Word Hunt, Anagram): a smaller stage ── */
 .end--tight .end-stage { min-height: 0; padding-top: 14px; }

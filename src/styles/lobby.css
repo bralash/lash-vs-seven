@@ -132,15 +132,15 @@
 .lb-wait { display: grid; place-items: center; min-height: 40vh; font: 600 18px var(--display); color: var(--mute, #6b5f55); }
 
 /* ── what pops up over the lobby: the rules, and "Close the room?" ── */
-html:has(:is(.lobby.home, .wv)) .modal {
+html:has(:is(.home, .wv)) .modal {
   --display: "Bricolage Grotesque", system-ui, sans-serif;
   --mute: #6b5f55;
   border: 0; border-radius: 36px; overflow: hidden; background: #fffaec; box-shadow: none; color: #1c1512; font-family: var(--display);
 }
-html:has(:is(.lobby.home, .wv)) .modal-backdrop { background: rgb(28 21 18 / .45); }
-html:has(:is(.lobby.home, .wv)) .modal__head h2 { font: 700 28px/1.05 var(--display); letter-spacing: -.035em; text-transform: none; }
-html:has(:is(.lobby.home, .wv)) .modal .icon-btn { min-width: 44px; padding: 0; border: 0; border-radius: 50%; background: #f3e8d0; box-shadow: none; }
-html:has(:is(.lobby.home, .wv)) .modal .icon-btn:hover { transform: none; background: #ffe39a; }
+html:has(:is(.home, .wv)) .modal-backdrop { background: rgb(28 21 18 / .45); }
+html:has(:is(.home, .wv)) .modal__head h2 { font: 700 28px/1.05 var(--display); letter-spacing: -.035em; text-transform: none; }
+html:has(:is(.home, .wv)) .modal .icon-btn { min-width: 44px; padding: 0; border: 0; border-radius: 50%; background: #f3e8d0; box-shadow: none; }
+html:has(:is(.home, .wv)) .modal .icon-btn:hover { transform: none; background: #ffe39a; }
 html:has(.lobby.home) .rules-demo { background: #fffaec; }
 html:has(.lobby.home) .steps { gap: 18px; }
 html:has(.lobby.home) .steps .num { border: 0; border-radius: 11px; background: #ffe39a; font: 700 16px var(--display); }

@@ -14,7 +14,8 @@ function publicFiles(dir: string, root = dir): string[] {
 
 /** Pictures over this size are saved when a game first shows them, not on the first visit. */
 const BIG_PICTURE = 60_000
-/** in public/ but never needed offline: the picture in link previews, and the big app icon */
+/** in public/ but never needed offline: the picture in link previews, and the big app icon
+    (nor the full-size status pictures, left out below) */
 const NOT_SAVED = ['/share.jpg', '/icon-512.png']
 
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex').slice(0, 10)
@@ -35,7 +36,7 @@ function offline(): Plugin {
       // the 3D code: only a few games use it (chess, the letter tiles)
       for (const [f, o] of Object.entries(bundle)) if (o.type === 'chunk' && o.moduleIds.some((m) => /node_modules.three\W/.test(m))) big['/' + f] = '/' + f
       for (const f of publicFiles('public')) if (f.startsWith('/dict/')) big[f] = `${f}?v=${hash(readFileSync('public' + f))}`
-      const files = ['/', ...Object.keys(bundle).map((f) => '/' + f), ...publicFiles('public')].filter((f) => !big[f] && !NOT_SAVED.includes(f))
+      const files = ['/', ...Object.keys(bundle).map((f) => '/' + f), ...publicFiles('public')].filter((f) => !big[f] && !NOT_SAVED.includes(f) && !(f.startsWith('/status/') && f.endsWith('.png')))
       const version = hash(files.join('\n') + JSON.stringify(big))
       const source = readFileSync('src/sw.js', 'utf8')
         .replace('__VERSION__', version)

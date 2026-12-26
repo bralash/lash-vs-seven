@@ -15,6 +15,7 @@ import { useSound } from '../lib/sound'
 import { CornerTiles } from './Corner'
 import '../styles/home.css'
 import '../styles/homepage.css'
+import '../styles/status.css'
 import { GameIcon, Mark3D } from './home/icons'
 import { AmpeScene, ChessScene, SparScene } from './home/scenes'
 
@@ -125,6 +126,13 @@ export function Home() {
           </ul>
           {!shown.length && <p className="home-none">Ops doesn’t play any of these yet.</p>}
         </section>
+
+        <Link to="/status" className="home-status" onClick={() => play('tap')}>
+          <span><b>Put it on your status</b><small>Pictures to call your friends out with</small></span>
+          <span className="home-status__fan" aria-hidden="true">
+            {['nobody', 'tonight', 'lost'].map((id) => <img key={id} src={`/status/${id}.webp`} alt="" width="540" height="960" loading="lazy" />)}
+          </span>
+        </Link>
 
         <footer className="home-foot">
           <p>Found a bug? Got an idea?</p>
