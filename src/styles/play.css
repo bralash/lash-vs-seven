@@ -204,8 +204,9 @@ html:has(.lobby.play), html:has(.lobby.play) body { background: var(--ground); }
 .play .ow-row::before { border-radius: 9px; }
 /* quoridor */
 /* memory */
-.play .mem-card__back { border: 0; border-radius: 14px; background: var(--tile-hi); box-shadow: none; color: color-mix(in oklab, var(--ground) 72%, #1c1512); }
+.play .mem-card__back { border: 0; border-radius: 14px; background: radial-gradient(circle, #c23a20 0 9%, #ffd98a 0 20%, #c23a20 0 27%, #ef5b39 0 44%, #ffd98a 0 51%, #c23a20 0 57%, #ef5b39 0); box-shadow: inset 0 0 0 3px #ffe9bf; }
 .play .mem-card__face { border: 0; border-radius: 14px; }
+.play .mem-board:not(.mem-board--recap) { background: #263f7c; }
 /* battleship */
 .play .bs-grid__bg { fill: #1d3d63; }
 .play .bs-sea { fill: #2c5d92; }
@@ -437,7 +438,7 @@ html:has(.c4-shop) { --place: #7a4a28; }
 .play .c4-shop .c4-board { background: #f4e4c4; box-shadow: 0 6px 0 #1f7a6c; }
 .play .c4-shop .c4-hole:not(.c4-hole--win) { background: #4d3226; }
 /* on a phone the names need the room: the scores say how far it's got */
-@media (width < 900px) { .c4-shop .duo-game { display: none; } }
+@media (width < 900px) { :is(.c4-shop, .mem-tailor) .duo-game { display: none; } }
 .play .chm--day .c4-say--0 > span { background: #ff6f4a; color: #1c1512; }
 .play .chm--day .c4-say--1 > span { background: #2450f5; color: #fffaf0; }
 @media (width >= 900px) {
@@ -445,6 +446,14 @@ html:has(.c4-shop) { --place: #7a4a28; }
 }
 .ck-street { --place: #c9a77e; --ch-tall: 1.09; --ch-room: 226px; }
 html:has(.ck-street) { --place: #c9a77e; }
+/* memory on the tailor's table: the cards, and the finders' piles behind them */
+.mem-tailor { --place: #c08a55; --ch-tall: 1.13; --ch-room: 184px; }
+html:has(.mem-tailor) { --place: #c08a55; }
+.mem-tailor .ch3d::after { background: radial-gradient(ellipse 85% 75% at 50% 52%, transparent 62%, rgb(70 34 8 / .3) 100%); }
+.mem-tailor .mem-board { width: min(100%, var(--ch-side)); box-shadow: none; }
+@media (width >= 900px) {
+  .mem-tailor.duo:not(.chm--lab) { --ch-room: 140px; --ch-max: calc(100vw - 32px) !important; display: grid; grid-template: "say" auto "stage" auto / minmax(0, 1fr); gap: 6px; }
+}
 .play .chm--day .ck-board { width: 100%; }
 /* battleship's sea: one sea at a time on a phone, both side by side when there's room */
 .bs-seaside { --place: #1d6d92; --ch-tall: 1; --ch-room: 254px; }
@@ -516,6 +525,7 @@ html:has(.bs-seaside) { --place: #1d6d92; }
   /* the other sea would lie under the panel */
   .bs-seaside .ch3d::after { background: linear-gradient(90deg, #1d6d92 290px, #1d6d9200 350px); }
   .c4-shop.duo:not(.chm--lab) { --ch-room: 76px; --ch-max: calc(100vw - 336px) !important; display: grid; grid-template: "cards stage" auto "say stage" 1fr / 290px minmax(0, 1fr); gap: 6px 12px; }
+  .mem-tailor.duo:not(.chm--lab) { --ch-room: 76px; --ch-max: calc(100vw - 336px) !important; display: grid; grid-template: "cards stage" auto "say stage" 1fr / 290px minmax(0, 1fr); gap: 6px 12px; }
   .duo-cards { grid-area: cards; } .play .duo .mt-score__meta { display: none; } .play .duo .ch-strip .mt-score { padding-inline: 4px 10px; gap: 0 4px; } .play .duo .mt-score .ops, .play .duo .mt-score__face { scale: .85; }
   .bs3-fleets .bs-fleet { zoom: 1; } .chm--room.duo .duo-say { grid-area: say; align-self: start; } .bs3-tabs { grid-area: tabs; } .bs3-foot { grid-area: foot; }
 }

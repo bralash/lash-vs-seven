@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useSound } from '../../lib/sound'
 import { useBeforeUnload } from '../../lib/useBeforeUnload'
+import { useScrollLock } from '../../lib/useScrollLock'
 import type { MatchExit, Me } from '../../lobby/Lobby'
 import { playersBySeat, type Room, type Seat } from '../../lobby/rooms'
 import { AwayNote } from '../../match/AwayNote'
@@ -17,6 +18,7 @@ import { useOpponentAway } from '../../match/useOpponentAway'
 import { useRivalry } from '../../match/useRivalry'
 import { memoryFeats } from './feats'
 import { newKey } from '../spar/deal'
+import { MemoryBoard } from './Board'
 import { FACES, FaceArt } from './Faces'
 import {
   answerAsk,
@@ -33,6 +35,7 @@ import {
   postKey,
   readPart,
   verifyBoard,
+  type Flip,
   type Live,
   type Size,
 } from './engine'
@@ -40,9 +43,9 @@ import '../../styles/memory.css'
 
 const GAME = 'memory'
 /** The last pair stays up this long before the results. */
-const RESULT_MS = 1800
-/** After a miss, the two cards stay up at least this long before anyone can flip again. */
-const LOOK_MS = 900
+const RESULT_MS = 3000
+/** The table is taken to have caught up with the match after this long, drawn or not. */
+const CATCH_UP_MS = 2600
 
 export interface MemoryState {
   size: Size
@@ -78,7 +81,6 @@ function makeKey(id: string): string {
 export function MemoryMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchExit }) {
   const st = room.state as unknown as MemoryState
   const live = st.live
-  const { play: sound } = useSound()
   const session = useSession(GAME, room.code)
   const seats = playersBySeat(room)
   const opp = seats[me.seat === 0 ? 1 : 0]
@@ -95,6 +97,7 @@ export function MemoryMatch({ room, me, exit }: { room: Room; me: Me; exit: Matc
   const abandoned = room.status === 'abandoned'
   const inMatch = !abandoned && !over
   useBeforeUnload(inMatch)
+  useScrollLock(over ? !showResults : !abandoned)
   const awaySecs = useOpponentAway(GAME, room.code, opp, inMatch)
 
   // one device: shuffle the board
@@ -132,121 +135,115 @@ export function MemoryMatch({ room, me, exit }: { room: Room; me: Me; exit: Matc
     if (!open && !watching && over && key && !live.keys?.[`s${me.seat}`]) session.move<Live>((cur) => postKey(cur, me.seat, key)).catch(() => {})
   }, [open, watching, over, key, live.keys, me.seat, session])
 
-  /* ── what's face up ── */
-  const shown = useMemo(() => {
-    const m = new Map<number, number>()
-    for (const f of live.log ?? []) m.set(f.i, f.c)
-    return m
-  }, [live.log])
-  const upSlots = new Set((live.up ?? []).map((f) => f.i))
-  const lifting = askFor?.i ?? part?.i
-
-  // after a miss, give everyone a moment to look before the next flip
-  const [looking, setLooking] = useState(false)
-  const missKey = live.miss ? (live.up ?? []).map((f) => f.i).join(',') + ':' + (live.log ?? []).length : ''
+  /* ── what has played out on the table: the cards turn over, and a pair is carried off, after the match knows ── */
+  const log = live.log ?? []
+  const flips = log.length
+  const board = `${room.createdAt}:${st.match}`
+  const [beat, setBeat] = useState({ board, up: flips, settled: flips })
+  const { up, settled } = beat.board === board && beat.up <= flips ? beat : { up: 0, settled: 0 }
+  const tell = useCallback(
+    (what: 'up' | 'settled', n: number) =>
+      setBeat((was) => {
+        const b = was.board === board ? was : { board, up: 0, settled: 0 }
+        return { board, up: Math.max(b.up, n), settled: what === 'settled' ? Math.max(b.settled, n) : b.settled }
+      }),
+    [board],
+  )
+  // whatever happens to the drawing, nobody waits longer than this
   useEffect(() => {
-    if (!missKey) return
-    setLooking(true)
-    const t = setTimeout(() => setLooking(false), LOOK_MS)
+    if (settled >= flips) return
+    const t = setTimeout(() => tell('settled', flips), CATCH_UP_MS)
     return () => clearTimeout(t)
-  }, [missKey])
+  }, [flips, settled, tell])
 
-  // sounds: each card turned over, a pair, a miss
-  const flips = (live.log ?? []).length
-  const pairs = live.scores[0] + live.scores[1]
-  const seenRef = useRef({ flips, pairs })
-  useEffect(() => {
-    const seen = seenRef.current
-    if (pairs > seen.pairs) sound('find')
-    else if (flips > seen.flips) sound('tap')
-    seenRef.current = { flips, pairs }
-  }, [flips, pairs, sound])
+  // cards come two to a go: the go on the table, and the pairs that have reached their finder
+  const go = (n: number) => log.slice(n - 1 - ((n - 1) % 2), n)
+  const isPair = (two: Flip[]) => two.length === 2 && pairOf(two[0].c) === pairOf(two[1].c)
+  const scores: [number, number] = [0, 0]
+  for (let n = 2; n <= settled; n += 2) if (isPair(go(n))) scores[log[n - 1].s]++
+  const pending = settled < flips - (flips % 2)
+  /** whose go it is to look at: the cards they turned are still up */
+  const turn = pending ? log[flips - 1].s : live.turn
 
   const flipper: Seat = session.local ? live.turn : me.seat
   const myTurn = !watching && live.phase === 'play' && (session.local || live.turn === me.seat)
+  // a miss has to be seen before the next card; after a pair you can go straight on
+  const looking = !!live.miss && pending
+  const canTap = myTurn && !looking
   const tap = (i: number) => {
-    if (!myTurn || looking || !canFlip(live.miss ? { ...live, miss: false, up: [] } : live, flipper, i)) return
+    if (!canTap || !canFlip(live.miss ? { ...live, miss: false, up: [] } : live, flipper, i)) return
     if (open) session.move<Live>((cur) => flipLocal(cur, flipper, i)).catch(() => {})
     else session.move<Live>((cur) => ask(cur, flipper, i)).catch(() => {})
   }
 
-  const left = cardsFor(live.size) / 2 - pairs
-  const scoreboard = (
-    <>
-      <ScoreCard p={seats[0]} you={mine(0)} value={live.scores[0]} meta="pairs" />
-      <span className="mt-ended__vs" aria-hidden="true">vs</span>
-      <ScoreCard p={seats[1]} you={mine(1)} value={live.scores[1]} meta="pairs" />
-    </>
-  )
-  if (abandoned && !over) return <MatchEnded room={room} me={me} seats={seats} exit={exit} scoreboard={scoreboard} />
+  const left = cardsFor(live.size) / 2 - scores[0] - scores[1]
+  if (abandoned && !over) {
+    const scoreboard = (
+      <>
+        <ScoreCard p={seats[0]} you={mine(0)} value={live.scores[0]} meta="pairs" />
+        <span className="mt-ended__vs" aria-hidden="true">vs</span>
+        <ScoreCard p={seats[1]} you={mine(1)} value={live.scores[1]} meta="pairs" />
+      </>
+    )
+    return <MatchEnded room={room} me={me} seats={seats} exit={exit} scoreboard={scoreboard} />
+  }
   if (showResults) return <Results room={room} me={me} st={st} seats={seats} exit={exit} />
 
+  const you = mine(turn)
+  const last = up === flips && up > 0 && up % 2 === 0 ? go(up) : null
   const status =
     live.phase === 'deal'
       ? watching
         ? 'Players are getting ready…'
         : 'Shuffling…'
-      : over
-        ? live.result?.winner === -1
-          ? 'All found: a draw'
-          : 'All pairs found'
-        : session.local || watching
-          ? `${name(live.turn)}’s turn`
-          : live.turn === me.seat
-            ? askFor || part
-              ? 'Turning it over…'
-              : 'Your turn'
-            : `${name(live.turn)}’s turn`
+      : over && !pending
+        ? live.result?.forfeit
+          ? 'Match over'
+          : live.result?.winner === -1
+            ? 'All found: a draw'
+            : 'All pairs found'
+        : last && isPair(last)
+          ? `A pair! ${over ? 'That’s the lot' : you ? 'Go again' : `${name(turn)} goes again`}`
+          : last && pending
+            ? 'Not a pair'
+            : you
+              ? up % 2
+                ? 'Now find its pair'
+                : 'Your turn'
+              : `${name(turn)}’s turn`
+
+  const strip = (s: Seat) => {
+    const on = live.phase === 'play' && turn === s
+    return (
+      <div className={`ch-strip${on ? ' ch-strip--turn' : ''}`}>
+        <ScoreCard p={seats[s]} you={mine(s)} active={session.local && on} turn={on} value={scores[s]} meta={scores[s] === 1 ? 'pair' : 'pairs'} />
+      </div>
+    )
+  }
 
   return (
-    <main className="memm screen-in">
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={mine(0)} active={live.phase === 'play' && live.turn === 0} value={live.scores[0]} meta="pairs" />
-        <div className="mem-mid">
-          <span className="label">Left</span>
-          <strong>{left}</strong>
-        </div>
-        <ScoreCard p={seats[1]} you={mine(1)} active={live.phase === 'play' && live.turn === 1} value={live.scores[1]} meta="pairs" />
+    <main className="chm chm--room chm--day duo mem-tailor">
+      <div className="duo-cards">
+        {strip(0)}
+        <span className="duo-game">{left} left</span>
+        {strip(1)}
       </div>
-      <p className={`mem-status${myTurn && !looking ? ' mem-status--you' : ''}`} role="status">
-        {status}
+
+      <p className={`ch-status duo-say${last && isPair(last) ? ` c4-say--${turn}` : canTap ? ' ch-status--you' : ''}`} role="status">
+        <span key={status}>{status}</span>
       </p>
 
-      {lostKey ? (
+      {lostKey && (
         <div className="mem-warn-box">
           <p className="mem-warn">This board’s key isn’t on this device any more (the page was opened somewhere else), so you can’t turn cards over.</p>
           <button type="button" className="btn" onClick={() => session.move<Live>((cur) => forfeit(cur, me.seat)).catch(() => {})}>
             Give {name((1 - me.seat) as Seat)} the game
           </button>
         </div>
-      ) : (
-        <div className={`mem-board mem-board--${live.size}${myTurn && !looking ? ' mem-board--live' : ''}`} style={{ '--n': live.size } as CSSProperties}>
-          {Array.from({ length: cardsFor(live.size) }, (_, i) => {
-            const owner = live.found[i]
-            const up = owner !== '.' || upSlots.has(i)
-            const c = up ? shown.get(i) : undefined
-            const face = c !== undefined ? FACES[pairOf(c)] : undefined
-            const missed = live.miss && upSlots.has(i)
-            return (
-              <button
-                key={i}
-                type="button"
-                className={`mem-card${up ? ' mem-card--up' : ''}${owner !== '.' ? ` mem-card--found mem-card--${owner}` : ''}${missed ? ' mem-card--miss' : ''}${lifting === i ? ' mem-card--lifting' : ''}`}
-                onClick={() => tap(i)}
-                disabled={!myTurn || up}
-                aria-label={face ? `${face.name}${owner !== '.' ? `, found by ${name(Number(owner) as Seat)}` : ''}` : `Card ${i + 1}, face down`}
-              >
-                <span className="mem-card__inner">
-                  <span className="mem-card__back" aria-hidden="true">◆</span>
-                  <span className="mem-card__face" style={face ? ({ '--bg': face.bg } as CSSProperties) : undefined}>
-                    {face && <FaceArt face={face} />}
-                  </span>
-                </span>
-              </button>
-            )
-          })}
-        </div>
       )}
+      <div className="ch-stage">
+        <MemoryBoard board={board} live={live} canTap={canTap} lifting={askFor?.i ?? part?.i} name={name} onTap={tap} tell={tell} />
+      </div>
       {awaySecs !== null && opp && <AwayNote game={GAME} code={room.code} who={opp} secs={awaySecs} />}
     </main>
   )
@@ -265,7 +262,7 @@ function Recap({ live }: { live: Live }) {
         return (
           <span key={i} className={`mem-card mem-card--up${owner !== '.' ? ` mem-card--found mem-card--${owner}` : ''}`}>
             <span className="mem-card__inner">
-              <span className="mem-card__back" aria-hidden="true">◆</span>
+              <span className="mem-card__back" aria-hidden="true" />
               <span className="mem-card__face" style={face ? ({ '--bg': face.bg } as CSSProperties) : undefined}>
                 {face && <FaceArt face={face} />}
               </span>
