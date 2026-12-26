@@ -46,22 +46,26 @@ const SHAPES = [
   'M0-9.200Q2.700-3.700 6.900 0Q2.700 3.700 0 9.200Q-2.700 3.700-6.900 0Q-2.700-3.700 0-9.200Z',
   'M-3.9 -4.9A3.9 3.9 0 1 1 3.9 -4.9A3.9 3.9 0 1 1 -3.9 -4.9ZM-8.4 1.6A3.9 3.9 0 1 1 -0.6000000000000001 1.6A3.9 3.9 0 1 1 -8.4 1.6ZM0.6000000000000001 1.6A3.9 3.9 0 1 1 8.4 1.6A3.9 3.9 0 1 1 0.6000000000000001 1.6ZM0-4L3.500 2.200L1 3.200C1.200 6 2 8 3.500 9H-3.500C-2 8-1.200 6-1 3.200L-3.500 2.200Z',
 ]
-/** where each pile sits, by how many play: x, z, and how far apart its cards lie */
-const SPOTS: Record<number, [number, number, number][]> = {
-  2: [[-0.98, 1.36, 0.52], [-0.98, -1.42, 0.52]],
-  3: [[-0.75, 1.36, 0.42], [-2.3, -1.3, 0.34], [0.95, -1.3, 0.34]],
-  4: [[-2.3, 1.35, 0.37], [-2.3, -1.12, 0.37], [0.72, -1.12, 0.37], [0.72, 1.35, 0.37]],
+/**
+ * Where each pile starts, by how many play: x, z, and how far apart its cards lie, across and down the table.
+ * With three or four, people sit round it: this side, the left, (the far side,) the right. A pile at the side
+ * runs down the table, so every card's corner still shows, the right way up.
+ */
+const SPOTS: Record<number, [number, number, number, number][]> = {
+  2: [[-0.98, 1.36, 0.52, 0], [-0.98, -1.42, 0.52, 0]],
+  3: [[-0.68, 2.2, 0.34, 0], [-2.1, -1.35, 0, 0.47], [2.1, -1.35, 0, 0.47]],
+  4: [[-0.68, 2.2, 0.34, 0], [-2.1, -1.05, 0, 0.47], [-0.68, -1.95, 0.34, 0], [2.1, -1.05, 0, 0.47]],
 }
 const SIZE: Record<number, number> = { 2: 1, 3: 0.86, 4: 0.82 }
 /** the others' hands: x, z and which way they're turned */
 const HANDS: Record<number, [number, number, number][]> = {
   2: [[0, 0, 0], [0, -4.1, 0]],
-  3: [[0, 0, 0], [-1.2, -4, 0.15], [0.75, -4.2, -0.1]],
-  4: [[0, 0, 0], [-2.05, -3.75, 0.25], [-0.45, -4.3, 0], [1.05, -4, -0.12]],
+  3: [[0, 0, 0], [-3.15, -0.6, 1.15], [3.15, -0.6, -1.15]],
+  4: [[0, 0, 0], [-3.15, -0.4, 1.15], [0, -4, 0], [3.15, -0.4, -1.15]],
 }
 /** the pack in the middle, and where it waits once everyone has their five */
 const PACK = new THREE.Vector3(0, 0, -0.1)
-const ASIDE = new THREE.Vector3(-4.2, 0, 1.2)
+const ASIDE = new THREE.Vector3(-5.3, 0, 1.6)
 /** one card dealt to the next, ms */
 const DEAL_MS = 58
 const ease = (k: number) => k * k * (3 - 2 * k)
@@ -85,7 +89,12 @@ interface Piece {
 export async function createSparScene(host: HTMLElement, onFail: () => void, onNoise: (n: Noise) => void, onSettled: () => void): Promise<SparScene> {
   await document.fonts.load('800 60px "Bricolage Grotesque"').catch(() => {})
   /** what has to fit: the piles, and the other side's hand at the far edge */
-  const reach = (n: number) => [-1, 1].flatMap((s) => [new THREE.Vector3(s * (n === 2 ? 2.2 : 3.02), 0, n === 4 ? 2.45 : 2.6), new THREE.Vector3(s * (n === 2 ? 2.2 : 3.02), 0.2, -1.5), new THREE.Vector3(s * 1.2, n === 4 ? 1.2 : 1.4, -4.2)])
+  const reach = (n: number) =>
+    [-1, 1].flatMap((s) =>
+      n === 2
+        ? [new THREE.Vector3(s * 2.2, 0, 2.6), new THREE.Vector3(s * 2.2, 0.2, -1.5), new THREE.Vector3(s * 1.2, 1.4, -4.2)]
+        : [new THREE.Vector3(s * 1.4, 0, 3.5), new THREE.Vector3(s * 2.75, 0, 1.9), new THREE.Vector3(s * 3.7, 1.3, -0.4), new THREE.Vector3(s, 1.3, n === 4 ? -4 : -2.4)],
+    )
   const stage = await createStage(host, onFail, { background: '#1c2752', fog: [26, 60], exposure: 0.98, environment: 0.22, from: [0, 0.98, 1], fromWide: [0, 0.74, 1], corners: reach(2) }, step)
   const { calm, scene, keep, sheet, wake } = stage
   const night = buildNight(stage)
@@ -260,36 +269,45 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
       k.m.visible = !!said && i < t.seats.length
       if (!k.m.visible) return
       const n = t.seats.length
-      const [x, z] = SPOTS[n][i]
-      k.m.position.set(x + 1.8 - 0.72 * SIZE[n], 0.012, z + (H / 2) * SIZE[n] + 0.3)
-      if (said === k.said) return
-      k.said = said
+      const [x, z, , down] = SPOTS[n][i]
+      // round the table, a name goes between someone's hand and their pile; on this side it's below it
+      const above = n > 2 && i > 0
+      k.m.position.set(down ? x : above ? 0 : x + 1.8 - 0.72 * SIZE[n], 0.012, above ? z - (H / 2) * SIZE[n] - 0.3 : z + (H / 2) * SIZE[n] + 0.3)
+      if (said + n === k.said) return
+      k.said = said + n
       k.g.clearRect(0, 0, 640, 96)
       k.g.font = '700 62px "Bricolage Grotesque"'
       k.g.letterSpacing = '-2px'
       k.g.fillStyle = '#fff0d6'
+      // at the side there's only the width of a card, so a long name is written smaller there first
+      const room = down ? 262 : 560
+      if (down) k.g.font = `700 ${Math.round(Math.max(44, Math.min(62, (62 * room) / k.g.measureText(said).width)))}px "Bricolage Grotesque"`
       let short = said
-      while (k.g.measureText(short).width > 560 && short.length > 3) short = short.slice(0, -2).trimEnd() + '…'
-      k.g.fillText(short, 6, 68)
+      while (k.g.measureText(short).width > room && short.length > 3) short = short.slice(0, -2).trimEnd() + '…'
+      k.g.textAlign = above ? 'center' : 'left'
+      k.g.fillText(short, above ? 320 : 6, 68)
       k.t.needsUpdate = true
     })
 
   const spot = (t: Table, s: number, i: number): Pose3 => {
     const n = t.seats.length
-    const [x, z, gap] = SPOTS[n][Math.max(0, t.seats.indexOf(s))]
+    const [x, z, gap, down] = SPOTS[n][Math.max(0, t.seats.indexOf(s))]
+    const lean = down ? (0.1 - i * 0.05) * -Math.sign(x) : 0.24 - i * 0.1
     return {
-      p: new THREE.Vector3(x + i * gap, 0.02 + i * 0.026, z + Math.abs(i - 2.6) * 0.035),
-      q: LIE.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Z, 0.24 - i * 0.1)),
+      p: new THREE.Vector3(x + i * gap, 0.02 + i * 0.026, z + i * down + (down ? 0 : Math.abs(i - 2.6) * 0.035)),
+      q: LIE.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Z, lean)),
       size: SIZE[n],
     }
   }
-  /** card `i` of the `have` someone across the table is holding up */
+  /** card `i` of the `have` someone else round the table is holding up, its back to the middle */
   const held = (t: Table, s: number, i: number, have: number): Pose3 => {
     const n = t.seats.length
     const [x, z, turn] = HANDS[n][Math.max(1, t.seats.indexOf(s))]
     const a = i - (have - 1) / 2
     const step = n === 2 ? 0.36 : 0.21
-    return { p: new THREE.Vector3(x + a * step, 0.86 - Math.abs(a) * 0.05, z + i * 0.014), q: turned(-0.35, Math.PI + turn, a * 0.17), size: n === 2 ? 0.72 : 0.62 }
+    const [sin, cos] = [Math.sin(turn), Math.cos(turn)]
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.35, Math.PI + turn, a * 0.17, 'YXZ'))
+    return { p: new THREE.Vector3(x + a * step * cos + i * 0.014 * sin, 0.86 - Math.abs(a) * 0.05, z - a * step * sin + i * 0.014 * cos), q, size: n === 2 ? 0.72 : 0.62 }
   }
   const place = (d: Piece, at: Pose3) => {
     d.g.position.copy(at.p)

@@ -70,7 +70,7 @@ const REAL = Object.fromEntries(
       return {
         default: ({ room, me, exit }: { room: Room; me: Me; exit: { request: () => void; now: () => void } }) => {
           const live = room.startedAt !== 1000
-          const state = useMemo(() => ({ ...finished(room.seatCount ?? 2), ...(live && slug === 'anagram' ? { solved: {} } : {}), ...(live && slug === 'spar' ? { live: midSpar(finished(room.seatCount ?? 2).live as object) } : {}) }), [room.seatCount, live])
+          const state = useMemo(() => ({ ...finished(room.seatCount ?? 2), ...(live && slug === 'anagram' ? { solved: {} } : {}), ...(live && slug === 'spar' ? { live: midSpar(finished(room.seatCount ?? 2).live as object, room.seatCount ?? 2) } : {}) }), [room.seatCount, live])
           return <Match room={{ ...room, state } as Room} me={me} exit={exit} />
         },
       }
@@ -79,7 +79,7 @@ const REAL = Object.fromEntries(
 )
 
 /** a trick on the table: the first two have played, the third is up */
-const midSpar = (live: object) => ({ ...live, phase: 'play', turn: 2, scores: [3, 1, 0, 2], past: [], cur: { leader: 0, hands: [[1, 5, 9, 14], [2, 6, 10, 15], [3, 7, 11, 16, 20], [4, 8, 12, 17, 21]], plays: [{ s: 0, c: 13 }, { s: 1, c: 18 }] } })
+const midSpar = (live: object, n: number) => ({ ...live, phase: 'play', turn: 2, scores: [3, 1, 0, 2], past: [], cur: { leader: 0, hands: [[1, 5, 9, 14], [2, 6, 10, 15], [3, 7, 11, 16, 20], [4, 8, 12, 17, 21]], plays: [...(new URLSearchParams(location.search).has('late') ? Array.from({ length: 4 * n }, (_, i) => ({ s: i % n, c: i < 8 ? i : i + 1 })).filter((p) => p.c !== 13 && p.c !== 18) : []), { s: 0, c: 13 }, { s: 1, c: 18 }] } })
 
 export default function EndLab() {
   const [params, setParams] = useSearchParams()
@@ -87,7 +87,7 @@ export default function EndLab() {
   const show = (params.get('show') ?? 'win') as (typeof SHOWS)[number]
   const game = params.get('game') ?? 'tictactoe'
   const many = show === 'four' || show === 'gone3' || params.has('many')
-  const seats = NAMES.slice(0, many ? 4 : 2).map((name, i) => ({ id: `p${i}`, name, seat: i as AnySeat, online: true, joinedAt: 0 }))
+  const seats = NAMES.slice(0, many ? Number(params.get('many')) || 4 : 2).map((name, i) => ({ id: `p${i}`, name, seat: i as AnySeat, online: true, joinedAt: 0 }))
   const me: Me = { id: 'p0', seat: 0, seatN: 0, isHost: true }
   const score = show === 'draw' ? [2, 2] : show === 'lose' ? [1, 3] : [3, 1, 2, 0]
   const cards = seats.map((p, i) => <ScoreCard key={p.id} p={p} you={i === 0} value={score[i]} meta="games won" />)

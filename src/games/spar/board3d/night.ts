@@ -172,11 +172,11 @@ export function buildNight(stage: Stage) {
   }
   nuts.castShadow = true
   scene.add(nuts)
-  const box = put(new RoundedBoxGeometry(0.95, 0.24, 0.6, 2, 0.03), paint('#e9b22c', 0.8), 4.1, 0.12, -1.7)
+  const box = put(new RoundedBoxGeometry(0.95, 0.24, 0.6, 2, 0.03), paint('#e9b22c', 0.8), 4.9, 0.12, -1.9)
   box.rotation.y = 0.5
-  const lid = put(new THREE.PlaneGeometry(0.7, 0.38).rotateX(-Math.PI / 2), paint('#b8321f', 0.8), 4.1, 0.245, -1.7, false)
+  const lid = put(new THREE.PlaneGeometry(0.7, 0.38).rotateX(-Math.PI / 2), paint('#b8321f', 0.8), 4.9, 0.245, -1.9, false)
   lid.rotation.y = 0.5
-  for (const [cx, cz, c] of [[-3.7, -0.9, '#d3412b'], [-4.3, -0.2, '#2f8f5f'], [3.8, -0.4, '#e8b52a']] as const) put(new THREE.CylinderGeometry(0.2, 0.24, 0.11, 18), paint(c, 0.4, { metalness: 0.4 }), cx, 0.055, cz)
+  for (const [cx, cz, c] of [[-3.7, -0.9, '#d3412b'], [-4.3, -0.2, '#2f8f5f'], [4.4, 0.7, '#e8b52a']] as const) put(new THREE.CylinderGeometry(0.2, 0.24, 0.11, 18), paint(c, 0.4, { metalness: 0.4 }), cx, 0.055, cz)
 
   /* two moths that can't leave the lantern alone */
   const wing = keep(new THREE.MeshBasicMaterial({ color: '#ffe9c4', side: THREE.DoubleSide }))
