@@ -3,7 +3,7 @@
 html:has(.qr-plot) { --place: #b86238; }
 .qr-plot .ch3d::after { background: radial-gradient(ellipse 85% 75% at 50% 52%, transparent 62%, rgb(70 24 6 / .34) 100%); }
 .qr-plot .ch-board { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-.play .chm--day .qr-say--no > span { background: #c22b1e; color: #fff; }
+.play .chm--day .ch-status.qr-say--no > span { background: #c22b1e; color: #fff; }
 .play .qr-plot .duo-say > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* build a wall / cancel, turn, build it: one line high whether there's anything to press or not */

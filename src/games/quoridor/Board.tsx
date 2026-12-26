@@ -28,16 +28,19 @@ export const problemText = {
   sealed: 'That shuts someone in',
 } as const
 
-/** The first place to offer for a wall: right in front of the other goat, across its way home. */
+/** The first place to offer for a wall: across the other goat's way home, as close in front of it as one fits. */
 export function offerWall(live: Live, seat: Seat): Preview {
   const n = sideOf(live)
   const g = n - 1
-  const them = live.pos[other(seat)]
-  const next = pathOf(live, other(seat))[0]
-  const down = Math.abs(next - them) === 1
-  const lo = Math.min(them, next)
-  const [r, c] = [rowOf(lo, n), colOf(lo, n)]
-  const spots = (down ? [[r, c], [r - 1, c]] : [[r, c], [r, c - 1]]).filter(([a, b]) => a >= 0 && a < g && b >= 0 && b < g).map(([a, b]) => ({ down, at: a * g + b }))
+  let from = live.pos[other(seat)]
+  const spots: Preview[] = []
+  for (const next of pathOf(live, other(seat))) {
+    const down = Math.abs(next - from) === 1
+    const lo = Math.min(from, next)
+    const [r, c] = [rowOf(lo, n), colOf(lo, n)]
+    for (const [a, b] of down ? [[r, c], [r - 1, c]] : [[r, c], [r, c - 1]]) if (a >= 0 && a < g && b >= 0 && b < g) spots.push({ down, at: a * g + b })
+    from = next
+  }
   return spots.find((w) => !wallProblem(live, seat, w.down, w.at)) ?? spots[0]
 }
 
