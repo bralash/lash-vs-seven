@@ -247,6 +247,74 @@
 .sp-check { font-size: 14px; color: var(--ink-soft); }
 .sp-check--bad { padding: 8px 12px; border: 2px solid var(--strike); background: #ffe3dd; color: var(--ink); font-weight: 500; }
 
+/* ── Lights out: the 3D table (board3d) fills the screen; names, words and your hand float over it ── */
+.sp-night { --place: #131b40; --display: "Bricolage Grotesque", system-ui, sans-serif; height: calc(100svh - 92px); grid-template-rows: auto auto minmax(0, 1fr) auto; padding-bottom: 0; }
+html:has(.sp-night) { --place: #131b40; }
+.sp-night .ch3d::after { background: radial-gradient(ellipse 85% 70% at 50% 52%, transparent 60%, rgb(5 8 30 / .55) 100%); }
+.sp-night .ch-stage { min-height: 0; height: 100%; }
+.sp-night .ch-board { width: min(100%, 900px); height: 100%; min-height: 0; aspect-ratio: auto; }
+.sp-night .ch-board:not(.ch-board--3d) .ch-grid { height: 100%; align-items: center; }
+.sp-night .sp-table { width: min(100%, 620px); }
+.sp-night .ch-board--3d .ch-grid { pointer-events: none; }
+.play .sp-night .sp-table { --board: #3a2738; --tile: #ffffff14; --tile-hi: #ffffff24; background: #3a2738; box-shadow: none; }
+.play .sp-night .sp-say--done > span { background: #ffc531; color: #1c1512; }
+.sp-night .sp-mine { position: relative; align-content: end; justify-items: center; min-height: 176px; gap: 2px; }
+.sp-night .sp-hintrow { min-height: 40px; }
+.play .sp-night .sp-hint { min-height: 0; color: #fffaec; text-shadow: 0 1px 6px #000c; }
+.sp-night .sp-dropbtn { min-height: 40px; }
+.sp-night .sp-hand { --w: clamp(58px, 20.5vw, 100px); gap: 0; min-height: calc(var(--w) * 1.4 + 26px); padding: 14px 0 12px; align-items: end; }
+.sp-night .sp-hand__card { margin-inline: -9px; transform: translateY(calc(var(--a) * var(--a) * 5px)) rotate(calc(var(--a) * 5deg)); transform-origin: 50% 130%; transition: transform .28s var(--spring, ease-out); animation: sp-take .3s calc(var(--i) * .04s) ease-out backwards; }
+/* the cards just dealt come into your hand as they reach your side of the table */
+.sp-night .sp-mine--dealt .sp-hand__card { animation-delay: calc(.62s + var(--i) * .12s); }
+@keyframes sp-take { from { opacity: 0; translate: 0 -46px; } }
+@media (hover: hover) { .sp-night .sp-hand__card:not(:disabled):hover { transform: translateY(calc(var(--a) * var(--a) * 5px - 8px)) rotate(calc(var(--a) * 5deg)); } }
+.sp-night .sp-hand__card--up, .sp-night .sp-hand__card--up:not(:disabled):hover { z-index: 2; transform: translateY(-15px) rotate(calc(var(--a) * 3deg)) scale(1.05); }
+/* what Ops says goes beside the lamp, clear of the line that says who took it */
+html:has(.sp-night) .react__pops { top: calc(max(12px, env(safe-area-inset-top)) + 138px); }
+.play .sp-night .sp-hand .sp-card { --w: clamp(58px, 20.5vw, 100px); display: block; border-radius: 12px; background: linear-gradient(116deg, #fffaf0 50%, #f3e9d6 50.2%); box-shadow: 0 5px 16px #0007; }
+.play .sp-night .sp-hand__card--up .sp-card { outline: 3px solid #ffc531; outline-offset: 0; }
+.play .sp-night .sp-hand__card--no .sp-card { opacity: 1; filter: brightness(.52); }
+.sp-night :is(.sp-pass, .sp-done) { align-self: center; padding: 0; }
+.play .sp-night :is(.sp-pass .label, .sp-check:not(.sp-check--bad)) { color: #fffaec; font: 600 15px/1.3 var(--display); letter-spacing: -.01em; text-transform: none; text-shadow: 0 1px 6px #000c; }
+.sp-night .sp-pass { display: flex; flex-wrap: wrap; justify-content: center; } .sp-night .sp-pass .label { width: 100%; }
+.sp-night .sp-deal { align-self: center; width: min(100%, 440px); padding: 14px 18px; border-radius: 24px; background: #fffaf0; color: #1c1512; }
+.sp-night .sp-deal__steps li, .sp-night .sp-deal__note { font: 500 15px/1.25 var(--display); color: #6b5f55; }
+.sp-night .sp-deal__steps li.is-now { color: #1c1512; font-weight: 700; } .sp-night .is-now .sp-deal__mark { border-color: #e2571f; color: #e2571f; }
+.sp-night .sp-deal__note { margin: 0; }
+.sp-night .sp-backs { min-height: 0; }
+/* a long line spills over the table instead of pushing it down */
+.play .sp-night .duo-say { height: 36px; min-height: 0; align-items: start; text-wrap: balance; }
+.play .sp-night .sp-card--back { background: repeating-linear-gradient(90deg, #1c1512 0 2px, #f2b632 2px 5px, #2f7a4b 5px 8px, #0000 8px 14px), repeating-linear-gradient(0deg, #d8432a 0 6px, #e2571f 6px 12px); }
+.play .sp-night :is(.sp-opp__who) { background: #ffffff24; color: #fffaec; }
+@media (width < 900px) {
+  .sp-night .duo-game { display: none; }
+  /* how many are watching: your hand is where it usually sits */
+  html:has(.sp-night) .watch__chip { top: calc(max(12px, env(safe-area-inset-top)) + 136px); bottom: auto; }
+  html:has(.sp-night--many) .watch__chip { top: calc(max(12px, env(safe-area-inset-top)) + 206px); }
+}
+@media (width < 900px) and (orientation: landscape) and (height < 500px) { html:has(.sp-night) .watch__chip { top: auto; bottom: 10px; left: auto; right: 14px; } html:has(.sp-night) .react__pops { top: 84px; left: 72%; } }
+/* a full stack leans left: it starts further right, so it stays in its box */
+.sp-pile { left: calc((var(--n, 1) - 1) * var(--cw) * .13); }
+@media (width >= 900px) {
+  .sp-night > .duo-cards { grid-area: auto; }
+  .chm--room.duo.sp-night { display: grid; grid-template: "say" auto "stage" minmax(0, 1fr) "hand" auto / minmax(0, 1fr); gap: 4px; }
+  .sp-night > .duo-cards { grid-area: say; } .sp-night > .ch-stage { grid-area: stage; } .sp-night > .sp-mine { grid-area: hand; }
+  .chm--room.duo.sp-night--many { grid-template: "top" auto "say" auto "stage" minmax(0, 1fr) "hand" auto / minmax(0, 1fr); }
+  .sp-night > .sp-hud-many { grid-area: top; justify-self: center; width: min(100%, 860px); }
+}
+@media (width < 900px) { html.scroll-locked .sp-night { flex: 1; height: auto; min-height: 0; gap: 4px; } }
+@media (width < 900px) and (height < 620px) {
+  .sp-night .sp-mine { min-height: 138px; }
+  .play .sp-night .sp-hand .sp-card { --w: clamp(52px, 19vw, 66px); }
+  .sp-night .sp-hand { --w: clamp(52px, 19vw, 66px); }
+}
+/* a phone on its side: the hand down the left, the table on the right */
+@media (width < 900px) and (orientation: landscape) and (height < 500px) {
+  .chm--room.duo.sp-night { display: grid; grid-template: "cards stage" auto "say stage" auto "hand stage" minmax(0, 1fr) / 330px minmax(0, 1fr); gap: 4px 10px; }
+  .sp-night > :is(.duo-cards, .sp-hud-many) { grid-area: cards; } .sp-night > .ch-stage { grid-area: stage; } .sp-night > .sp-mine { grid-area: hand; }
+}
+@media (prefers-reduced-motion: reduce) { .sp-night .sp-hand__card { animation: none; } }
+
 /* ── Results ───────────────────────────────────────────── */
 .sp-rounds { display: grid; gap: 6px; max-height: 40vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .sp-rounds__row {

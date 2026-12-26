@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { KEYS, load, save } from './storage'
 
-export type Cue = 'tap' | 'join' | 'start' | 'error' | 'find' | 'findBig' | 'tick' | 'end' | 'whoosh' | 'splat' | 'boom' | 'snap' | 'buzz' | 'thwip' | 'horn' | 'taunt' | 'woodMove' | 'seed' | 'woodTake' | 'woodFall' | 'toll' | 'clack' | 'pong' | 'ping' | 'smash' | 'cue' | 'clink' | 'pot' | 'whistle' | 'fullTime' | 'kick' | 'net' | 'post' | 'glove' | 'roar' | 'ooh' | 'trumpet' | 'drums' | 'shell' | 'splash' | 'blast' | 'sinking' | 'disc0' | 'disc1' | 'disc2' | 'spill' | 'bar' | 'light'
+export type Cue = 'tap' | 'join' | 'start' | 'error' | 'find' | 'findBig' | 'tick' | 'end' | 'whoosh' | 'splat' | 'boom' | 'snap' | 'buzz' | 'thwip' | 'horn' | 'taunt' | 'woodMove' | 'seed' | 'woodTake' | 'woodFall' | 'toll' | 'clack' | 'pong' | 'ping' | 'smash' | 'cue' | 'clink' | 'pot' | 'whistle' | 'fullTime' | 'kick' | 'net' | 'post' | 'glove' | 'roar' | 'ooh' | 'trumpet' | 'drums' | 'shell' | 'splash' | 'blast' | 'sinking' | 'disc0' | 'disc1' | 'disc2' | 'spill' | 'bar' | 'light' | 'slap' | 'slam' | 'deal'
 
 /** football: sounds that aren't beeps or knocks (a whistle, washes of noise) */
 type Special = 'whistle' | 'fullTime' | 'net' | 'roar' | 'ooh' | 'shell' | 'splash' | 'blast' | 'sinking'
@@ -50,6 +50,10 @@ const CUES: Record<Exclude<Cue, Special>, { type: OscillatorType; notes: number[
   spill: { type: 'triangle', notes: [520], gap: 0, len: 0.03, vol: 0.06 },
   bar: { type: 'triangle', notes: [150, 210], gap: 0.05, len: 0.06, vol: 0.09 },
   light: { type: 'sine', notes: [880], gap: 0, len: 0.14, vol: 0.07 },
+  // spar: a card slapped on a table, the one that decides it, and one dealt
+  slap: { type: 'triangle', notes: [250], gap: 0, len: 0.04, vol: 0.1 },
+  slam: { type: 'triangle', notes: [170, 110], gap: 0.02, len: 0.1, vol: 0.15 },
+  deal: { type: 'triangle', notes: [900], gap: 0, len: 0.02, vol: 0.04 },
   // football: the boot, the post and the gloves are knocks (below); these beeps stand in where knocks can't play
   kick: { type: 'triangle', notes: [140, 90], gap: 0.03, len: 0.08, vol: 0.12 },
   post: { type: 'sine', notes: [1180, 2950], gap: 0, len: 0.4, vol: 0.05 },
@@ -93,6 +97,10 @@ const KNOCKS: Partial<Record<Cue, Knock>> = {
   disc2: { modes: [[310, 0.06, 0.1], [740, 0.04, 0.065], [2000, 0.02, 0.035]], click: { freqs: [1800, 3900], q: 1.7, len: 0.013, vol: 0.65 }, room: 0.16 },
   spill: { modes: [[480, 0.04, 0.05], [1300, 0.025, 0.035], [2700, 0.012, 0.02]], click: { freqs: [1900, 4300], q: 1.6, len: 0.01, vol: 0.5 }, room: 0.16 },
   bar: { modes: [[140, 0.09, 0.12], [330, 0.05, 0.06]], click: { freqs: [600, 1700], q: 0.8, len: 0.045, vol: 0.9 }, room: 0.2 },
+  // a card slapped down: a flat smack with the planks under it; the last one, with the whole table
+  slap: { modes: [[170, 0.05, 0.1], [420, 0.03, 0.05]], click: { freqs: [1300, 3000], q: 0.7, len: 0.03, vol: 1 }, room: 0.12 },
+  slam: { modes: [[95, 0.16, 0.24], [210, 0.1, 0.16], [560, 0.05, 0.07]], click: { freqs: [900, 2600], q: 0.6, len: 0.045, vol: 1.5 }, room: 0.34 },
+  deal: { modes: [[700, 0.012, 0.01]], click: { freqs: [2600, 5200], q: 0.8, len: 0.028, vol: 0.4 }, room: 0.06 },
   // the ball into the gloves: a dull slap
   glove: { modes: [[220, 0.05, 0.08], [700, 0.03, 0.03]], click: { freqs: [900, 2400], q: 0.7, len: 0.045, vol: 1.1 }, room: 0.2 },
 }

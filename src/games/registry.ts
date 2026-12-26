@@ -122,6 +122,7 @@ export const GAMES: GameMeta[] = [
   {
     watch: true,
     slug: 'spar',
+    threeD: true,
     tiles: 'SPAR',
     name: 'Spar',
     blurb: 'Five cards each, follow suit — but only the last trick counts. Win it with a 6 or 7 for extra points.',
@@ -136,7 +137,7 @@ export const GAMES: GameMeta[] = [
       { title: 'Five cards each', body: 'Two to four players and a 35-card deck — 6 up to Ace in every suit, with the Ace of Spades taken out (spades stop at the King). Online, every phone helps shuffle it, so nobody can see anyone else’s hand.' },
       { title: 'Follow suit', body: 'The leader plays any card, then everyone else plays one, in any order — whoever’s ready goes next. You must follow the same suit if you can; the highest card of that suit wins the trick. No trumps. The winner leads the next trick.' },
       { title: 'Only the last trick counts', body: 'Whoever takes the fifth trick wins the round: 1 point, or 3 if they take it with a 6 and 2 with a 7. Take the last two tricks with 6s and 7s and both count — 6 + 7 is 5.' },
-      { title: 'Drop all', body: 'On your own lead with two or more cards left, you can lay them all down and claim every trick still to come. If nobody can take one off you, you win the round, scored as if you played them in the best order (end on a 6 for 3, 7 then 6 for 5). If anyone could take a trick, it’s Gba: you lose 3 points and sit out the rest of the round (one-on-one, the other player takes it for 1). Online each phone checks its own cards; against Ops or on one phone, the button only shows when the drop is safe.' },
+      { title: 'Drop all', body: 'On your own lead with two or more cards left, you can lay them all down and claim every trick still to come. If nobody can take one off you, you win the round, scored as if you played them in the best order (end on a 6 for 3, 7 then 6 for 5). If anyone could take a trick, it’s Gba: you lose 3 points and sit out the rest of the round (one-on-one, the other player takes it for 1). Online each phone checks its own cards. Ops can drop too, and she can be caught.' },
       { title: 'First to the target', body: 'The host picks 5, 10 or 15 points. The loser of a round leads the next one (with three or four, the player after the winner). When a round ends, every phone checks the shuffle and every card played.' },
       { title: 'Someone leaves', body: 'With three or four playing, the game goes on without them: the round in progress is dealt again for those left, and the scores stand. If the host leaves, the next player takes over. Down to one player, the match is over.' },
     ],

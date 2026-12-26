@@ -1,12 +1,15 @@
+import { useEffect } from 'react'
 import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
 import { sparBrain, sparSense } from './bot'
 import { TARGETS } from './engine'
 import { SparMatch, initialSparState } from './SparMatch'
+import { preloadNight } from './SparTable'
 
 const game = gameBySlug('spar')!
 
 export function Spar() {
+  useEffect(preloadNight, [])
   return (
     <Lobby
       game={game}

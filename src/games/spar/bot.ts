@@ -1,5 +1,5 @@
 import { BOT_SEAT, pick, squash, type Brain, type Level, type OpsSense } from '../../match/bot'
-import { TRICKS, matchOver, play, playable, playsOf, remaining, scoreRound, suitOf, trickWinner, type Live, type Play } from './engine'
+import { TRICKS, canDrop, catcher, dropAll, dropOrder, matchOver, play, playable, playsOf, remaining, scoreRound, suitOf, trickWinner, type Live, type Play } from './engine'
 import type { SparState } from './SparMatch'
 import { CARDS } from './deal'
 
@@ -75,14 +75,14 @@ function guess(dealt: number[], plays: Play[], seat: Seat): number[] {
   return shuffle(fits.length >= n ? fits : unseen).slice(0, n)
 }
 
-/** The cards that score best on average over the guesses. */
-export function bestCards(dealt: number[], plays: Play[], seat: Seat, level: Level): number[] {
+/** The cards that score best on average over the guesses, and what that average is. */
+function weigh(dealt: number[], plays: Play[], seat: Seat, level: Level): { cards: number[]; worth: number } {
   const mine = remaining(dealt, plays, seat)
   const options = playable(mine, plays, 2)
-  if (options.length === 1) return options
   const totals = options.map(() => 0)
   const deadline = performance.now() + BUDGET_MS
-  for (let g = 0; g < GUESSES[level] && (g < 4 || performance.now() < deadline); g++) {
+  let g = 0
+  for (; g < GUESSES[level] && (g < 4 || performance.now() < deadline); g++) {
     const theirs = guess(dealt, plays, seat)
     options.forEach((c, i) => {
       const next = [...plays, { s: seat, c }]
@@ -94,7 +94,29 @@ export function bestCards(dealt: number[], plays: Play[], seat: Seat, level: Lev
     })
   }
   const top = Math.max(...totals)
-  return options.filter((_, i) => totals[i] === top)
+  return { cards: options.filter((_, i) => totals[i] === top), worth: top / g }
+}
+export const bestCards = (dealt: number[], plays: Play[], seat: Seat, level: Level) => weigh(dealt, plays, seat, level).cards
+
+/** How sure she has to be that nobody can stop her before she lays everything down. */
+const NERVE: Record<Level, number> = { easy: 0.55, medium: 0.8, hard: 0.6 }
+
+/**
+ * Should she drop all? She counts how often a hand you could be holding would catch her. Easy goes for it
+ * on a hunch (and gets caught); Hard only when it's worth more than playing the round out.
+ */
+export function dares(live: Live, dealt: number[], level: Level): boolean {
+  const plays = playsOf(live.cur)
+  const mine = remaining(dealt, plays, BOT_SEAT)
+  if (!canDrop(live, BOT_SEAT, mine.length) || (level === 'easy' && Math.random() < 0.5)) return false
+  let safe = 0
+  const tries = 80
+  for (let k = 0; k < tries; k++) if (catcher(mine, guess(dealt, plays, BOT_SEAT)) === null) safe++
+  const p = safe / tries
+  if (p < NERVE[level]) return false
+  if (level !== 'hard') return true
+  const win = p * dropOrder(mine).points - (1 - p) * (1 + Math.min(3, live.scores[BOT_SEAT] ?? 0))
+  return win >= weigh(dealt, plays, BOT_SEAT, level).worth - 0.05
 }
 
 export const sparBrain: Brain = (state, level) => {
@@ -105,6 +127,8 @@ export const sparBrain: Brain = (state, level) => {
   const plays = playsOf(live.cur)
   const options = playable(remaining(dealt, plays, BOT_SEAT), plays, 2)
   if (!options.length) return null
+  // her cards against the hand you really hold are settled by the rules (engine), not by her
+  if (dares(live, dealt, level)) return (cur: Live) => dropAll(cur, BOT_SEAT, remaining(dealt, playsOf(cur.cur), BOT_SEAT), dealt, cur.cur.hands)
   const c = Math.random() < SLIP[level] ? pick(options) : pick(bestCards(dealt, plays, BOT_SEAT, level))
   return (cur: Live) => play(cur, BOT_SEAT, c, dealt)
 }

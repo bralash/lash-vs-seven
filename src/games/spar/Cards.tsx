@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { SUITS, cardLabel, isRed, rankLabel, suitOf } from './engine'
 
 /* ── One card, face up ───────────────────────────────────────────────── */
@@ -36,11 +37,11 @@ export function Hand({
   legal: number[]
   enabled: boolean
   selected: number | null
-  onPick: (k: number) => void
+  onPick: (k: number, el: Element) => void
 }) {
   return (
     <div className="sp-hand" role="group" aria-label="Your cards">
-      {cards.map((k) => {
+      {cards.map((k, i) => {
         const ok = enabled && legal.includes(k)
         return (
           <button
@@ -49,7 +50,8 @@ export function Hand({
             className={`sp-hand__card${selected === k ? ' sp-hand__card--up' : ''}${enabled && !ok ? ' sp-hand__card--no' : ''}`}
             disabled={!ok}
             aria-pressed={selected === k}
-            onClick={() => onPick(k)}
+            style={{ '--a': i - (cards.length - 1) / 2, '--i': i } as CSSProperties}
+            onClick={(e) => onPick(k, e.currentTarget)}
           >
             <Card k={k} size="lg" />
           </button>

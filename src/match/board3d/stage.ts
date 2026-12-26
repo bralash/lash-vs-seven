@@ -316,6 +316,8 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
       flight = dur && !calm ? { from: { p: eye.p.clone(), a: eye.a.clone() }, at: performance.now(), dur } : null
       fit()
     },
+    /** gets everything in the scene ready to draw before it's shown, so its first frame doesn't freeze the page */
+    warm: () => renderer.compileAsync(scene, camera).then(() => renderer.render(scene, camera), () => {}),
     /** where you play from, as things stand */
     seat: (): Pose => ({ p: seat.p.clone(), a: seat.a.clone() }),
     /** back to your seat, or a lean from it; both only matter when the camera has been away, or hasn't */
