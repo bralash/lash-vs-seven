@@ -68,7 +68,7 @@ export function AdminPage() {
           <Wait>Fetching everybody…</Wait>
         )}
         {err && <p className="ad-err" role="alert">{err}</p>}
-        {ok && <p className="ad-out"><button type="button" onClick={() => signOut(adminAuth)}>Sign out</button></p>}
+        {ok && <p className="ad-out"><button type="button" className="lb-soft" onClick={() => signOut(adminAuth)}>Sign out</button></p>}
       </div>
     </div>
   )

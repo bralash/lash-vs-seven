@@ -1,8 +1,9 @@
 import { getApps, initializeApp } from 'firebase/app'
 import { getAuth } from 'firebase/auth'
-import { get, getDatabase, goOffline, goOnline, onValue, ref, runTransaction } from 'firebase/database'
+import { get, getDatabase, goOffline, goOnline, onValue, ref, remove, runTransaction } from 'firebase/database'
 import { db } from '../../lib/firebase'
 import type { Raw, Wallet } from './data'
+import { oldRooms } from './oldRooms'
 
 /*
  * The admin signs in with Google on a second Firebase app, so the player signed in on this device
@@ -22,6 +23,14 @@ export const say = (e: unknown) => {
 /** A tab left in the background lets go of the line after this long. */
 const REST_MS = 5 * 60_000
 
+/**
+ * Clears away old rooms. Players' own browsers only do it when they next open a room (lobby/rooms.ts),
+ * so rooms of people who never came back would otherwise pile up. One that fails waits for next time.
+ */
+function clearOldRooms(matches: Raw['matches']) {
+  for (const path of oldRooms(matches, Date.now())) remove(ref(adminDb, `matches/${path}`)).catch((e) => console.warn('Old room not cleared', path, e))
+}
+
 /** Everything, now and whenever it changes (at most once a second). */
 export function listen(got: (raw: Raw) => void, line: (on: boolean) => void, failed: (e: string) => void) {
   let wallets: Raw['wallets'] | null = null
@@ -36,6 +45,7 @@ export function listen(got: (raw: Raw) => void, line: (on: boolean) => void, fai
     }, 1000)
   }
   let first = true
+  let cleared = false
   const tell = () => {
     if (first && wallets && matches) {
       first = false
@@ -45,7 +55,13 @@ export function listen(got: (raw: Raw) => void, line: (on: boolean) => void, fai
   const no = (e: Error) => failed(say(e))
   const stops = [
     onValue(ref(adminDb, 'wallets'), (s) => { wallets = s.val() ?? {}; tell() }, no),
-    onValue(ref(adminDb, 'matches'), (s) => { matches = s.val() ?? {}; tell() }, no),
+    onValue(ref(adminDb, 'matches'), (s) => {
+      matches = s.val() ?? {}
+      tell()
+      if (cleared) return
+      cleared = true // once each time the page opens
+      clearOldRooms(matches!)
+    }, no),
     onValue(ref(adminDb, '.info/connected'), (s) => line(!!s.val())),
   ]
   const seen = () => {

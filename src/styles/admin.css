@@ -8,7 +8,6 @@
 .ad-none { padding: 18px 20px; border-radius: 24px; background: #f8efd9; }
 .ad-err { margin: 0; padding: 13px 18px; border-radius: 20px; background: #ffd9d3; font-size: 15.5px; font-weight: 600; }
 .ad-out { margin: 0; text-align: center; }
-.ad-out button { min-height: 44px; padding: 0 18px; border: 0; background: none; font: 600 15px var(--display); color: var(--mute); cursor: pointer; }
 .ad-wide { width: 100%; }
 .ad-live { display: inline-flex; align-items: center; gap: 7px; padding: 0 6px; font-size: 15px; font-weight: 600; }
 .ad-live::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #1c7a48; }
