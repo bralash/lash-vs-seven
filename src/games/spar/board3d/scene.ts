@@ -415,7 +415,16 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
   function land(d: Piece, hard: boolean, now: number) {
     stage.shake(hard ? 0.2 : 0.055)
     night.bump(hard ? 1 : 0.4)
-    for (const o of down) if (o !== d && !o.move) o.hop = now + o.g.position.distanceTo(d.g.position) * 16
+    // the other piles jump, each as one: a card jumping under another comes up through it, so the pile
+    // just hit stays put, and so does one with a card on its way down to it
+    const pileOf = (o: Piece) => (o === caught ? cur?.caught?.s : o.s)
+    const still = new Set([d, ...down.filter((o) => o.move), ...(caught?.move ? [caught] : [])].map(pileOf))
+    const starts = new Map<number, number>()
+    for (const o of down) {
+      if (still.has(o.s)) continue
+      if (!starts.has(o.s)) starts.set(o.s, now + o.g.position.distanceTo(d.g.position) * 16)
+      o.hop = starts.get(o.s)!
+    }
     onNoise(hard ? 'slam' : 'slap')
     glow()
   }
