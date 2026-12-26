@@ -18,24 +18,17 @@ export interface TokenView {
   pos: number
 }
 
-export interface Dest {
-  pos: number
-  dir: 'forward' | 'back'
-}
-
 interface Props {
   colors: Color[]
   bottom: Color
   tokens: TokenView[]
   /** tokens the player on turn can pick */
   pickable: { c: Color; i: number }[]
-  selected: { c: Color; i: number } | null
-  /** forward / back choice for the selected token */
-  dests: Dest[]
+  /** tokens they can tap to kick */
+  rivals: { c: Color; i: number }[]
   /** yards that light up on a 6 (a token there can come out) */
   pulse: Color[]
   onToken: (c: Color, i: number) => void
-  onDest: (dir: 'forward' | 'back') => void
 }
 
 /** Where a token stands, in board cells (centre). */
@@ -53,7 +46,7 @@ export function spot(t: TokenView): [number, number] {
 }
 const HOME_DIR: Record<Color, [number, number]> = { red: [-1, 0], blue: [0, -1], green: [1, 0], yellow: [0, 1] }
 
-/** a tap within this many squares of a token (or arrow) counts as tapping it — a square is ~21px on a phone */
+/** a tap within this many squares of a token counts as tapping it — a square is ~21px on a phone */
 const REACH = 1.2
 
 /** small spreads so tokens sharing a square stay visible */
@@ -64,7 +57,7 @@ const SPREAD: [number, number][][] = [
   [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]],
 ]
 
-export function LudoBoard({ colors, bottom, tokens, pickable, selected, dests, pulse, onToken, onDest }: Props) {
+export function LudoBoard({ colors, bottom, tokens, pickable, rivals, pulse, onToken }: Props) {
   const a = (TURN[bottom] * Math.PI) / 180
   const cos = Math.round(Math.cos(a))
   const sin = Math.round(Math.sin(a))
@@ -90,8 +83,6 @@ export function LudoBoard({ colors, bottom, tokens, pickable, selected, dests, p
     groups.set(k, [...(groups.get(k) ?? []), t])
   }
   const canPick = (t: TokenView) => pickable.some((p) => p.c === t.c && p.i === t.i)
-
-  const sel = selected && tokens.find((t) => t.c === selected.c && t.i === selected.i)
 
   // everything tappable, where it's drawn (filled in below) — one handler on the board takes the
   // nearest, so a thumb doesn't have to land on a 15px token
@@ -178,17 +169,17 @@ export function LudoBoard({ colors, bottom, tokens, pickable, selected, dests, p
           const [bx, by] = spot(t)
           const sp = SPREAD[Math.min(g.length, 4) - 1][Math.min(k, 3)]
           const [x, y] = pt(bx + (g.length > 4 ? 0 : sp[0]), by + (g.length > 4 ? 0 : sp[1]))
-          const pick = canPick(t)
-          const isSel = !!sel && sel.c === t.c && sel.i === t.i
+          const rival = rivals.some((p) => p.c === t.c && p.i === t.i)
+          const pick = rival || canPick(t)
           const r = g.length > 1 || t.pos >= HOME ? 0.3 : 0.36
           const tapId = pick ? targets.push({ x, y, act: () => onToken(t.c, t.i) }) - 1 : undefined
           return (
             <g
               key={`${t.c}${t.i}`}
-              className={`ld-tok${pick ? ' ld-tok--pick' : ''}${isSel ? ' ld-tok--sel' : ''}${t.pos >= HOME ? ' ld-tok--home' : ''}`}
+              className={`ld-tok${pick ? ' ld-tok--pick' : ''}${rival ? ' ld-tok--rival' : ''}${t.pos >= HOME ? ' ld-tok--home' : ''}`}
               data-tap={tapId}
               role={pick ? 'button' : undefined}
-              aria-label={pick ? `${COLOR_NAME[t.c]} token ${t.i + 1}` : undefined}
+              aria-label={pick ? `${rival ? 'Kick ' : ''}${COLOR_NAME[t.c]} token ${t.i + 1}` : undefined}
             >
               <circle cx={x + 0.07} cy={y + 0.09} r={r} className="ld-tok__shadow" />
               <circle cx={x} cy={y} r={r} fill={COLOR_HEX[t.c]} className="ld-tok__body" />
@@ -198,22 +189,6 @@ export function LudoBoard({ colors, bottom, tokens, pickable, selected, dests, p
           )
         }),
       )}
-
-      {/* forward / back choice */}
-      {sel &&
-        dests.map((d) => {
-          const [bx, by] = spot({ ...sel, pos: d.pos })
-          const [x, y] = pt(bx, by)
-          const tapId = targets.push({ x, y, act: () => onDest(d.dir) }) - 1
-          return (
-            <g key={d.dir} className={`ld-dest ld-dest--${d.dir}`} data-tap={tapId} role="button" aria-label={d.dir === 'back' ? 'Move back and capture' : 'Move forward'}>
-              <circle cx={x} cy={y} r={0.5} fill={d.dir === 'back' ? '#fff' : COLOR_HEX[sel.c]} stroke={COLOR_HEX[sel.c]} />
-              <text x={x} y={y + 0.17} textAnchor="middle" className="ld-dest__arrow" fill={d.dir === 'back' ? COLOR_HEX[sel.c] : '#121016'}>
-                {d.dir === 'back' ? '↶' : '→'}
-              </text>
-            </g>
-          )
-        })}
     </svg>
   )
 }

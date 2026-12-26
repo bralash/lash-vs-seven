@@ -541,14 +541,20 @@ export async function createLudoScene(host: HTMLElement, onFail: () => void, tur
       }
       ;(x.ring.material as THREE.MeshBasicMaterial).color.set(PAINT[w.c])
       if (w.kicks.length) {
+        // round the token to tap (a line kick can carry yours past its square, into the home column)
+        const [a] = w.aims
+        const q = a && cur ? to(spotOf(a.c, a.i, cur.tokens[a.c]![a.i])) : p
         x.burst.visible = true
-        x.burst.position.set(p.x, x.burst.position.y, p.z)
+        x.burst.position.set(q.x, x.burst.position.y, q.z)
       }
       if (w.back) {
         x.curl.visible = true
         x.curl.position.set(p.x, x.curl.position.y, p.z)
         ;(x.curl.material as THREE.MeshBasicMaterial).color.set(PAINT[w.c])
       }
+      // a line kick goes the same way as the move it follows on from: one lot of dots will do
+      const last = marks.ways[k - 1]
+      if (last && last.c === w.c && last.i === w.i && last.n === w.n && !!last.back === !!w.back) return
       for (const s of w.path.slice(0, w.path.at(-1) === w.end ? -1 : undefined)) {
         const m = dots[d++]
         if (!m) break

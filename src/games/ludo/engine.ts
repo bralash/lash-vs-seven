@@ -21,8 +21,8 @@ export type Seat = number
  *    any colour in the home column between the two squares blocks it. (House rule, 2026-12-26.)
  *  - Back kick: when going *backwards* by the roll would capture (directly or by line kick), you may
  *    choose that instead of moving forward.
- *  - Kicking is always a choice: a token can land and leave everyone be. Where it could kick both on
- *    its square and across the arm, it may do just the first. (House rule, 2026-12-26.)
+ *  - Counting on to an opponent's token always kicks it. A line kick or a back kick is a choice: the
+ *    token can stay where it lands, facing theirs across the arm. (House rule, 2026-12-26.)
  *  - A 6 by itself only kicks (any of the three ways) if you have another token out on the board to use the
  *    bonus roll on. Otherwise the token just lands next to the opponent's and both stay there, so
  *    you can't kick a token just because it was in your way. (House rule, added 2026-10-08.)
@@ -264,7 +264,7 @@ function targets(live: Live, color: Color, i: number, abs: number, roll: number)
  * arm from one. Returns the landing position, or null. (Like the classic game, a token near its exit
  * can go back past it onto the far end of its lap, it just can't land on the one square it skips; and
  * a blockade within the same distance ahead rules it out. So whoever can back kick can also go
- * forward with one of their dice, and nobody is ever made to kick.)
+ * forward with one of their dice.)
  */
 export function backKick(live: Live, color: Color, i: number, roll: number): number | null {
   const pos = toks(live, color)[i]
@@ -320,8 +320,8 @@ export interface Play {
   /** how far: one die, or several added together */
   n: number
   back?: boolean
-  /** 'hit': kick whoever is on the square it lands on. 'line': kick across the arm and jump there (and
-   * whoever is on the landing square goes too). None: just land. */
+  /** 'hit': it lands on someone, who is kicked. 'line': kick across the arm and jump there (and whoever
+   * is on the landing square goes too). None: there's nobody on the square it lands on. */
   kick?: 'hit' | 'line'
 }
 
@@ -334,7 +334,7 @@ export function plays(live: Live): Play[] {
       toks(live, c).forEach((pos, i) => {
         const land = (to: number, back: boolean) => {
           const { hit, line } = targets(live, c, i, absOf(c, to), n)
-          if (!back) out.push({ c, i, n })
+          if (!back && !hit.length) out.push({ c, i, n })
           if (hit.length) out.push({ c, i, n, back, kick: 'hit' })
           if (line.length) out.push({ c, i, n, back, kick: 'line' })
         }
@@ -403,9 +403,9 @@ export function move(live: Live, seat: Seat, { c: color, i, n: r, back, kick }: 
   const next: Live = { ...live, tokens }
   tokens[color]![i] = to
 
-  // capture where it lands, then a line kick from there: only if they chose to
+  // capture where it lands, then a line kick from there if they chose to
   const kicks: Kick[] = []
-  for (const v of kick ? [...hit, ...(kick === 'line' ? line : [])] : []) {
+  for (const v of kick === 'line' ? [...hit, ...line] : hit) {
     kicks.push({ ...v, from: tokens[v.c]![v.i] })
     tokens[v.c]![v.i] = 0
   }

@@ -39,17 +39,6 @@ html:has(.ldt) { --place: #7a4128; }
 .ldt-pip:disabled { opacity: .85; cursor: default; }
 .ldt-pip:focus-visible { outline: 3px solid #1c1512; outline-offset: 2px; }
 .ldt-hand + .ldt-bar { min-width: 0; padding-inline: 12px; font-size: 17px; }
-/* kick, or leave them? Over the plates under the board, so the board stays in sight */
-.ldt:has(.ldt-ask) .ldt-foot { visibility: hidden; }
-.chm--room > .ldt-ask { position: relative; z-index: 3; margin-top: -70px; grid-row: bl-start / foot-end; grid-column: 1 / -1; align-self: end; justify-self: center; width: min(100%, 460px); padding: 8px 10px 10px; border-radius: 22px; background: #fffaf0; color: #1c1512; font-family: "Bricolage Grotesque", system-ui, sans-serif; box-shadow: 0 6px 22px rgb(40 18 6 / .35); }
-.ldt-ask__top { display: flex; justify-content: center; align-items: center; min-height: 28px; padding: 0 34px; font-size: 17px; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
-.ldt-ask__close { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: 0; background: none; color: inherit; font-size: 16px; cursor: pointer; }
-.ldt-ask__row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 6px; }
-.ldt-ask__btn { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 5px 6px; border: 0; border-radius: 14px; background: #ecdcbc; color: #1c1512; font: 500 13px/1.15 "Bricolage Grotesque", system-ui, sans-serif; text-align: center; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.ldt-ask__btn b { font-size: 16px; letter-spacing: -.02em; }
-.ldt-ask__btn--kick { background: #c81f12; color: #fff; }
-.ldt-ask__btn:active { scale: .97; }
-.ldt-ask__btn:focus-visible, .ldt-ask__close:focus-visible { outline: 3px solid #1c1512; outline-offset: 2px; }
 .ldt-heads { position: absolute !important; left: -9999px; top: 0; }
 .ldt .ldt-foot .ld-die { flex: none; }
 .play .ldt.ldt--flat { --ch-room: 260px; }
@@ -82,7 +71,6 @@ html:has(.ldt) { --place: #7a4128; }
 @media (width >= 900px) {
   html.scroll-locked:has(.ldt) .mt-banner.mt-away { top: 12px; bottom: auto; }
   .play .chm--room.ldt { --ch-room: 160px; --ch-tall: .9; --ch-max: calc(100vw - 500px) !important; grid-template: "tl stage tr" 1fr "bl stage br" 1fr "foot foot foot" auto / minmax(0, 1fr) auto minmax(0, 1fr); align-content: start; }
-  .chm--room > .ldt-ask { grid-area: foot; }
   .ldt .ldt-plate { width: min(100%, 230px); margin-block: 40px; }
   .ldt-plate--tl, .ldt-plate--bl { justify-self: end !important; }
   .ldt-plate--tr, .ldt-plate--br { justify-self: start !important; }
@@ -93,7 +81,6 @@ html:has(.ldt) { --place: #7a4128; }
 @media (width < 900px) and (orientation: landscape) and (height < 500px) {
   .play .chm--room.ldt { --ch-room: 76px; --ch-tall: .92; --ch-max: calc(100vw - 336px) !important; grid-template: "tl tr stage" auto "bl br stage" auto "foot foot stage" 1fr / 150px 150px minmax(0, 1fr); gap: 6px 10px; }
   .ldt-foot { align-items: start; }
-  .chm--room > .ldt-ask { grid-column: bl-start / br-end; align-self: start; }
   .play .chm.ldt .mt-score__name { font-size: 13.5px; }
   .play .chm.ldt .ldt-plate .mt-score { padding-right: 5px; }
 }
@@ -205,15 +192,10 @@ html:has(.ldt) { --place: #7a4128; }
 .ld-tok--home .ld-tok__eye { fill: var(--ink); }
 .ld-tok--pick { cursor: pointer; }
 .ld-tok__ring { fill: none; stroke: #fff; stroke-width: .07; stroke-dasharray: .18 .12; animation: ld-spin 1.6s linear infinite; transform-box: fill-box; transform-origin: center; }
-.ld-tok--sel .ld-tok__ring { stroke: var(--hit); stroke-dasharray: none; stroke-width: .12; animation: none; }
+.ld-tok--rival .ld-tok__ring { stroke: #e01f12; stroke-width: .12; }
 @keyframes ld-spin { to { transform: rotate(360deg); } }
 
-.ld-dest { cursor: pointer; }
-.ld-dest circle { stroke-width: .1; fill-opacity: .82; animation: ld-pop .3s var(--ease-snap) both; transform-box: fill-box; transform-origin: center; }
-.ld-dest__arrow { font: 400 .55px var(--display); pointer-events: none; }
-@keyframes ld-pop { from { transform: scale(.4); opacity: 0; } }
-
 @media (prefers-reduced-motion: reduce) {
-  .ld-die--go, .ld-die--shake .ld-die__scene, .ld-die--shake::before, .ld-yard__pulse, .ld-tok__ring, .ld-dest circle { animation: none !important; }
+  .ld-die--go, .ld-die--shake .ld-die__scene, .ld-die--shake::before, .ld-yard__pulse, .ld-tok__ring { animation: none !important; }
   .ld-die__cube { transition-duration: .15s; }
 }
