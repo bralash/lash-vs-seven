@@ -16,12 +16,15 @@ import { useSession } from '../../match/session'
 import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
-import { Pawn, QuoridorBoard, previewProblem, type Preview } from './Board'
+import { QuoridorBoard, offerWall, problemText, type Preview } from './Board'
 import { quoridorFeats } from './feats'
-import { RESULT_MS, freshLive, move, pathLeft, placeWall, wallsUsed, type Live } from './engine'
+import { RESULT_MS, freshLive, move, other, pathLeft, placeWall, sideOf, sizeOf, wallCode, wallProblem, wallsUsed, type Live, type Size } from './engine'
 import '../../styles/quoridor.css'
 
 const GAME = 'quoridor'
+/** a goat that never reports arriving (the page was asleep) stops being waited for */
+const LAND_MS = 1600
+const sizeName: Record<Size, string> = { quick: 'Quick board', full: 'Full board' }
 
 export interface QuoridorState {
   match: number
@@ -29,12 +32,10 @@ export interface QuoridorState {
   ready?: Record<string, boolean>
 }
 
-export function initialQuoridorState(match = 1): QuoridorState {
+export function initialQuoridorState(size: Size = 'quick', match = 1): QuoridorState {
   // whoever moves first alternates between matches
-  return { match, live: freshLive((match % 2 === 1 ? 0 : 1) as Seat) }
+  return { match, live: freshLive((match % 2 === 1 ? 0 : 1) as Seat, size) }
 }
-
-const toGo = (n: number) => `${n} step${n === 1 ? '' : 's'} to go`
 
 export function QuoridorMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchExit }) {
   const st = room.state as unknown as QuoridorState
@@ -61,11 +62,21 @@ export function QuoridorMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   const myTurn = inMatch && !watching && live.turn === seat
 
   const [preview, setPreview] = useState<Preview | null>(null)
-  useEffect(() => setPreview(null), [live.turn, live.result])
+  /** a mouse passing over a place for one */
+  const [hover, setHover] = useState<Preview | null>(null)
+  useEffect(() => (setPreview(null), setHover(null)), [live.turn, live.result])
+
+  // the goat is still on its way when the result is already known: nobody's told until it gets there
+  const [landed, setLanded] = useState(over ? st.match : 0)
+  const home = over && landed === st.match
+  useEffect(() => {
+    if (!over || home) return
+    const t = setTimeout(() => setLanded(st.match), LAND_MS)
+    return () => clearTimeout(t)
+  }, [over, home, st.match])
 
   const stepTo = (to: number) => {
     if (!myTurn) return
-    sound('tap')
     session.move<Live>((cur) => move(cur, seat, to)).catch(() => {})
   }
   const wallAt = (p: Preview) => {
@@ -73,22 +84,15 @@ export function QuoridorMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
     session.move<Live>((cur) => placeWall(cur, seat, p.down, p.at)).catch(() => {})
   }
 
-  // sounds: walls going down, the other side's steps, and how it ends
-  const lastKey = live.last ? `${live.last.seat}:${live.last.wall ?? `${live.last.from}-${live.last.to}`}` : ''
-  const seenRef = useRef({ key: lastKey, result: over })
+  // how it ends (steps and walls make their own noise)
+  const seenRef = useRef(home)
   useEffect(() => {
-    const seen = seenRef.current
-    if (live.last && lastKey !== seen.key) {
-      const byMe = !watching && (session.local || live.last.seat === me.seat)
-      if (live.last.wall !== undefined) sound('join')
-      else if (!byMe) sound('tick')
-    }
-    if (live.result && !seen.result) sound(session.local || watching || live.result.winner === me.seat ? 'findBig' : 'end')
-    seenRef.current = { key: lastKey, result: over }
-  }, [lastKey, live.last, live.result, over, me.seat, sound, session.local, watching])
+    if (home && live.result && !seenRef.current) sound(session.local || watching || live.result.winner === me.seat ? 'findBig' : 'end')
+    seenRef.current = home
+  }, [home, live.result, me.seat, sound, session.local, watching])
 
   const card = (s: Seat, active: boolean, turn = false) => (
-    <ScoreCard p={seats[s]} you={mine(s)} active={active} turn={turn} score={-pathLeft(live, s)} value={live.left[s]} meta={`walls · ${toGo(pathLeft(live, s))}`} />
+    <ScoreCard p={seats[s]} you={mine(s)} active={active} turn={turn} score={-pathLeft(live, s)} value={pathLeft(live, s)} meta={<><span className="qr-steps">{pathLeft(live, s) === 1 ? 'step' : 'steps'} </span>to go<span className="qr-left">{live.left[s]} {live.left[s] === 1 ? 'wall' : 'walls'}</span></>} />
   )
   const scoreboard = (
     <>
@@ -101,70 +105,90 @@ export function QuoridorMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   if (abandoned && !over) return <MatchEnded room={room} me={me} seats={seats} exit={exit} scoreboard={scoreboard} />
   if (showResults) return <Results room={room} me={me} st={st} seats={seats} exit={exit} />
 
-  const problem = preview && previewProblem(live, seat, preview)
+  // the wall being tried, and what it would do to each side's way home
+  const trying = myTurn ? (preview ?? hover) : null
+  const problem = trying && wallProblem(live, seat, trying.down, trying.at)
+  const would = trying && !problem ? { ...live, walls: [...(live.walls ?? []), wallCode({ seat, ...trying })] } : null
+  const more = (s: Seat) => (would ? pathLeft(would, s) - pathLeft(live, s) : 0)
+  const cost = (s: Seat, unit = '') => `${mine(s) ? 'You' : name(s)} ${more(s) ? `+${more(s)}` : '0'}${unit && (more(s) === 1 ? ' step' : ' steps')}`
+
   const status = live.result
-    ? mine(live.result.winner)
-      ? 'You made it across!'
-      : `${name(live.result.winner)} made it across`
-    : session.local || watching
-      ? `${name(live.turn)}’s turn`
-      : myTurn
-        ? live.left[seat] > 0
-          ? 'Your turn · move or wall'
-          : 'Your turn · move'
+    ? !home
+      ? ''
+      : mine(live.result.winner)
+        ? 'You got the vegetables!'
+        : `${name(live.result.winner)} got the vegetables`
+    : trying
+      ? problem
+        ? problemText[problem]
+        : more(0) || more(1)
+          ? `${cost(other(seat), 'steps')} · ${cost(seat)}`
+          : 'Slows nobody down'
+      : myTurn && !session.local
+        ? 'Your turn'
         : `${name(live.turn)}’s turn`
 
+  const strip = (s: Seat) => {
+    const turn = inMatch && live.turn === s
+    return <div className={`ch-strip${turn ? ' ch-strip--turn' : ''}`}>{card(s, session.local && turn, turn)}</div>
+  }
+
   return (
-    <main className="qrm screen-in">
-      <div className="mt-hud">
-        {card(0, session.local && inMatch && live.turn === 0, inMatch && live.turn === 0)}
-        <div className={`qr-turn${myTurn ? ' qr-turn--you' : ''}`} aria-live="polite">
-          <span className="label">{over ? 'Done' : 'Turn'}</span>
-          <Pawn seat={live.result ? live.result.winner : live.turn} />
-        </div>
-        {card(1, session.local && inMatch && live.turn === 1, inMatch && live.turn === 1)}
+    <main className="chm chm--room chm--day duo qr-plot">
+      <div className="duo-cards">
+        {strip(0)}
+        {strip(1)}
       </div>
 
-      <p className={`qr-status${myTurn ? ' qr-status--you' : ''}${live.result ? ' qr-status--result' : ''}`} role="status">
-        {status}
+      <p className={`ch-status duo-say${myTurn ? ' ch-status--you' : ''}${problem ? ' qr-say--no' : ''}`} role="status">
+        {status && <span key={trying ? 'wall' : status}>{status}</span>}
       </p>
 
-      <div className="qr-stage">
+      <div className="ch-stage">
         <QuoridorBoard
+          // another size is another plot
+          key={sideOf(live)}
           live={live}
+          match={st.match}
           seat={seat}
           active={myTurn}
           flipped={!session.local && !watching && me.seat === 1}
           preview={preview}
+          hover={hover}
+          bad={!!problem}
+          would={would}
           onPreview={setPreview}
+          onHover={setHover}
           onMove={stepTo}
           onWall={wallAt}
+          onHome={() => setLanded(st.match)}
         />
       </div>
 
-      <div className="qr-bar" aria-live="polite">
+      <div className="qr-acts">
         {preview && myTurn ? (
           <>
-            <button type="button" className="btn" onClick={() => setPreview(null)} aria-label="Cancel wall">
+            <button type="button" className="btn qr-acts__no" onClick={() => setPreview(null)} aria-label="Cancel wall">
               ✕
             </button>
-            <button type="button" className="btn" onClick={() => setPreview({ ...preview, down: !preview.down })}>
-              Turn ⟲
+            <button type="button" className="btn" onClick={() => (sound('tap'), setPreview({ ...preview, down: !preview.down }))}>
+              Turn
             </button>
             <button type="button" className="btn btn--primary" disabled={!!problem} onClick={() => wallAt(preview)}>
-              {problem ?? 'Place wall'}
+              Build it
             </button>
           </>
         ) : (
-          <p className="hint">
-            {myTurn ? (live.left[seat] > 0 ? 'Tap a lit square to step · tap a groove to try a wall' : 'No walls left · tap a lit square to step') : ' '}
-          </p>
+          myTurn &&
+          live.left[seat] > 0 && (
+            <button type="button" className="btn" onClick={() => (sound('tap'), setPreview(offerWall(live, seat)))}>
+              Build a wall <small>{live.left[seat]} left</small>
+            </button>
+          )
         )}
       </div>
 
-      {awaySecs !== null && opp && (
-        <AwayNote game={GAME} code={room.code} who={opp} secs={awaySecs} />
-      )}
+      {awaySecs !== null && opp && <AwayNote game={GAME} code={room.code} who={opp} secs={awaySecs} />}
     </main>
   )
 }
@@ -198,8 +222,8 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Quorid
   useEffect(() => {
     if (!me.isHost || dealt.current || !imReady || !oppReady) return
     dealt.current = true
-    session.start({ ...initialQuoridorState(st.match + 1) })
-  }, [session, me.isHost, imReady, oppReady, st.match])
+    session.start({ ...initialQuoridorState(sizeOf(live), st.match + 1) })
+  }, [session, me.isHost, imReady, oppReady, live, st.match])
 
   const names: [string, string] = [seats[0]?.name ?? 'Player 1', seats[1]?.name ?? 'Player 2']
   const rivalry = useRivalry(GAME, room, me, seats, winner, st.match, quoridorFeats(live))
@@ -220,6 +244,7 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Quorid
     players: [0, 1].map((k) => ({ name: names[k], seat: k as 0 | 1, score: String(pathLeft(live, k as Seat)), meta: 'steps to go' })) as CardInput['players'],
     detail: {
       kind: 'quoridor',
+      n: sideOf(live),
       pos: live.pos,
       walls: live.walls ?? [],
       stats: [
@@ -235,7 +260,7 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Quorid
       game={GAME}
       winner={winner}
       party={iWon}
-      note={<>Match {st.match} · Quoridor</>}
+      note={<>Match {st.match} · {sizeName[sizeOf(live)].toLowerCase()}</>}
       title={winner === -1 ? 'Draw' : iWon && !noYou ? 'You win' : `${names[winner]} wins`}
       line={line}
       cast={([0, 1] as const).map((k) => <ScoreCard key={k} p={seats[k]} you={!noYou && me.seat === k} value={moves[k]} meta={moves[k] === 1 ? 'step' : 'steps'} />)}

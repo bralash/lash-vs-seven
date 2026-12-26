@@ -142,7 +142,7 @@ const SAMPLES: Record<string, CardInput> = {
   quoridor: {
     game: 'Quoridor', winner: 0, scoreLine: '0 — 4', headline: '4 STEPS AHEAD', link: 'lash-vs-seven.web.app/quoridor',
     players: players({ score: '0', meta: 'steps to go' }, { score: '4', meta: 'steps to go' }),
-    detail: { kind: 'quoridor', pos: [4, 38], walls: [10, 12, 64 + 27, 128 + 44, 128 + 64 + 30], stats: [['Steps', '14 · 12'], ['Walls placed', '3 · 2'], ['Short by', '4']] },
+    detail: { kind: 'quoridor', n: 7, pos: [3, 30], walls: [7, 9, 64 + 20, 128 + 27, 128 + 64 + 16], stats: [['Steps', '14 · 12'], ['Walls placed', '3 · 2'], ['Short by', '4']] },
   },
   battleship: {
     game: 'Battleship', winner: 1, scoreLine: '3 — 5', headline: 'IN 41 SHOTS', link: 'lash-vs-seven.web.app/battleship',

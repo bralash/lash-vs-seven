@@ -48,8 +48,8 @@ export type CardDetail =
   | { kind: 'crossword'; rows: number; cols: number; colours: string; stats: [string, string][] }
   /** Battleship: the loser's sea as the winner left it — hits in the winner's colour, misses, unhit ships, plus stats */
   | { kind: 'battleship'; board: string; seat: Seat01; stats: [string, string][] }
-  /** Quoridor: the final 9×9 board — both pawns, every wall in its owner's colour (codes as in the game's engine), plus stats */
-  | { kind: 'quoridor'; pos: [number, number]; walls: number[]; stats: [string, string][] }
+  /** Quoridor: the final board (n×n) — both pawns, every wall in its owner's colour (codes as in the game's engine), plus stats */
+  | { kind: 'quoridor'; n: number; pos: [number, number]; walls: number[]; stats: [string, string][] }
   /** Battleword: each player's colours only (no letters, Wordle-style), by seat, and the word each was cracking */
   | { kind: 'battleword'; grids: [string[], string[]]; words: [string, string] }
 
@@ -635,24 +635,25 @@ const BOARDS: { [K in Exclude<CardDetail['kind'], 'rounds' | 'battleword'>]: (ct
   quoridor(ctx, d, x, y, s) {
     rounded(ctx, x, y, s, s, 22, '#a06a42')
     const o = 10
+    const n = d.n
     const gap = 6
-    const cell = (s - o * 2 - gap * 8) / 9
+    const cell = (s - o * 2 - gap * (n - 1)) / n
     const u = cell + gap
     const at = (k: number) => o + k * u
-    for (let i = 0; i < 81; i++) {
-      const r = Math.floor(i / 9)
-      rounded(ctx, x + at(i % 9), y + at(r), cell, cell, 4, r === 0 ? BLOCK[0][0] : r === 8 ? BLOCK[1][0] : '#f3dfb8')
+    for (let i = 0; i < n * n; i++) {
+      const r = Math.floor(i / n)
+      rounded(ctx, x + at(i % n), y + at(r), cell, cell, 4, r === 0 ? BLOCK[0][0] : r === n - 1 ? BLOCK[1][0] : '#f3dfb8')
     }
     for (const code of d.walls) {
       const colour = SEAT[code >= 128 ? 1 : 0][0]
       const down = code % 128 >= 64
       const k = code % 64
-      const [wx, wy] = [x + at(k % 8), y + at(Math.floor(k / 8))]
+      const [wx, wy] = [x + at(k % (n - 1)), y + at(Math.floor(k / (n - 1)))]
       if (down) rounded(ctx, wx + cell - 1, wy, gap + 2, cell * 2 + gap, 3, colour)
       else rounded(ctx, wx, wy + cell - 1, cell * 2 + gap, gap + 2, 3, colour)
     }
     d.pos.forEach((p, seat) => {
-      const [cx, cy] = [x + at(p % 9) + cell / 2, y + at(Math.floor(p / 9)) + cell / 2]
+      const [cx, cy] = [x + at(p % n) + cell / 2, y + at(Math.floor(p / n)) + cell / 2]
       dot(ctx, cx, cy, cell * 0.5, C.ink)
       disc(ctx, cx, cy, cell * 0.42, SEAT[seat][0], SEAT[seat][1])
     })

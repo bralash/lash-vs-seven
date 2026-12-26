@@ -1,13 +1,13 @@
 import { BOT_SEAT, pick, squash, type Brain, type Level, type OpsSense } from '../../match/bot'
 import type { Seat } from '../../lobby/rooms'
-import { N, blocked, blocksOf, distances, legalMoves, move, other, overlaps, pawnMoves, placeWall, steps, type Live } from './engine'
+import { blocked, blocksOf, distances, goalRow, legalMoves, move, other, overlaps, pawnMoves, placeWall, rowOf, sideOf, steps, type Live } from './engine'
 import type { QuoridorState } from './QuoridorMatch'
 
 /**
  * Ops at Quoridor. Everything turns on one number: how many steps each pawn still needs, walls
  * counted. She likes positions where yours is long and hers is short, and keeps a few walls in hand.
  * The walls she considers are the ones that would cut across your shortest way home (on her own
- * side of the search, yours across hers), so she isn't weighing all 128 spots every time.
+ * side of the search, yours across hers), so she isn't weighing every spot every time.
  *
  * Hard looks ahead with alpha-beta, deepening while it has time (140ms). Medium looks two moves
  * ahead (her move and your answer). Easy only looks at her own move, and slips now and then.
@@ -25,7 +25,7 @@ function apply(live: Live, a: Action): Live | undefined {
 
 /** How good the board is for `seat`: the other's steps left minus mine, plus a little for walls in hand. */
 function judge(live: Live, seat: Seat): number {
-  const b = blocksOf(live.walls ?? [])
+  const b = blocksOf(live)
   const mine = distances(b, seat)[live.pos[seat]]
   const theirs = distances(b, other(seat))[live.pos[other(seat)]]
   // it's worth about half a step to be the one moving
@@ -34,17 +34,18 @@ function judge(live: Live, seat: Seat): number {
 }
 
 /** The anchors of walls that would block a step from `a` to its neighbour `b`. */
-function wallsAcross(a: number, b: number): { down: boolean; at: number }[] {
+function wallsAcross(a: number, b: number, n: number): { down: boolean; at: number }[] {
   const lo = Math.min(a, b)
-  const r = Math.floor(lo / N)
-  const c = lo % N
+  const g = n - 1
+  const r = Math.floor(lo / n)
+  const c = lo % n
   const out: { down: boolean; at: number }[] = []
-  if (Math.abs(a - b) === N) {
+  if (Math.abs(a - b) === n) {
     // a step up or down: a horizontal wall under row r, covering column c (anchored at c or c-1)
-    for (const cc of [c - 1, c]) if (cc >= 0 && cc <= 7 && r <= 7) out.push({ down: false, at: r * 8 + cc })
+    for (const cc of [c - 1, c]) if (cc >= 0 && cc < g && r < g) out.push({ down: false, at: r * g + cc })
   } else {
     // a step sideways: a vertical wall right of column c, covering row r
-    for (const rr of [r - 1, r]) if (rr >= 0 && rr <= 7 && c <= 7) out.push({ down: true, at: rr * 8 + c })
+    for (const rr of [r - 1, r]) if (rr >= 0 && rr < g && c < g) out.push({ down: true, at: rr * g + c })
   }
   return out
 }
@@ -52,8 +53,7 @@ function wallsAcross(a: number, b: number): { down: boolean; at: number }[] {
 /** What the player on turn might do: pawn moves first, then walls across the other's shortest ways home. */
 function actions(live: Live): Action[] {
   const seat = live.turn
-  const walls = live.walls ?? []
-  const b = blocksOf(walls)
+  const b = blocksOf(live)
   // pawn steps first, the ones heading home before the rest
   const home = distances(b, seat)
   const out: Action[] = pawnMoves(live.pos, seat, b)
@@ -68,14 +68,14 @@ function actions(live: Live): Action[] {
   const visited = new Set(frontier)
   while (frontier.length) {
     const i = frontier.shift()!
-    for (const j of steps(i)) {
+    for (const j of steps(i, b.n)) {
       if (blocked(b, i, j) || dist[j] !== dist[i] - 1) continue
-      for (const w of wallsAcross(i, j)) {
+      for (const w of wallsAcross(i, j, b.n)) {
         const k = `${w.down}:${w.at}`
         if (seen.has(k)) continue
         seen.add(k)
         // (one that would seal someone in is weeded out when it's tried)
-        if (!overlaps(walls, w.down, w.at)) out.push(w)
+        if (!overlaps(live, w.down, w.at)) out.push(w)
       }
       if (!visited.has(j)) {
         visited.add(j)
@@ -134,7 +134,8 @@ export function choose(live: Live, level: Level): Action {
     return { to: pick(moves) }
   }
   // one step from home: take it
-  const home = moves.find((to) => Math.floor(to / N) === (live.turn === 0 ? 0 : N - 1))
+  const n = sideOf(live)
+  const home = moves.find((to) => rowOf(to, n) === goalRow(live.turn, n))
   if (home !== undefined) return { to: home }
   if (level !== 'hard') return pick(bestAt(live, DEPTH[level], Infinity))
   const deadline = performance.now() + BUDGET_MS

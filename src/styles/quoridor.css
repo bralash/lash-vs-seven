@@ -1,92 +1,59 @@
-.qrm {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 14px;
-  width: min(560px, 100%);
-  margin: 0 auto;
-  padding-bottom: 32px;
-}
-.qrm > * { width: 100%; }
+/* Quoridor's building plot. The layout is the 3D room's (.chm--room .duo, in play.css): here is what's its own. */
+.qr-plot { --place: #b86238; --ch-tall: 1.22; --ch-room: 238px; }
+html:has(.qr-plot) { --place: #b86238; }
+.qr-plot .ch3d::after { background: radial-gradient(ellipse 85% 75% at 50% 52%, transparent 62%, rgb(70 24 6 / .34) 100%); }
+.qr-plot .ch-board { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.play .chm--day .qr-say--no > span { background: #c22b1e; color: #fff; }
+.play .qr-plot .duo-say > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ── Whose turn (centre of the HUD) ────────────────────── */
-.qr-turn {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 4px;
-  min-width: 84px;
-  padding: 6px 10px;
-  background: var(--board);
-  box-shadow: var(--shadow-sm);
-}
-.qr-turn .label { color: var(--paper-2); font-size: 10px; }
-.qr-turn--you { background: var(--hit); }
-.qr-turn--you .label { color: var(--ink); }
-.qr-turn--you .qr-mini { animation: pulse .6s ease-in-out infinite alternate; }
-.qr-mini { width: 30px; height: 30px; overflow: visible; }
-.qr-mini .qr-pawn { stroke-width: .22; }
+/* build a wall / cancel, turn, build it: one line high whether there's anything to press or not */
+.qr-acts { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 50px; }
+.play .qr-acts .btn { min-height: 48px; padding: 0 20px 2px; border: 0; border-radius: 99px; background: #fffaf0; color: #1c1512; box-shadow: none; font: 700 17px/1 var(--display); letter-spacing: -.02em; text-transform: none; }
+.play .qr-acts small { margin-left: 5px; font: 600 14px/1 var(--display); opacity: .65; }
+.play .qr-acts .btn--primary { background: #1c1512; color: #fffaf0; }
+.play .qr-acts .btn:disabled { opacity: .45; }
+.play .qr-acts .qr-acts__no { padding: 0 17px; }
 
-.qr-status {
-  min-height: 52px;
-  display: grid;
-  place-items: center;
-  padding: 8px 14px;
-  border: var(--edge) solid var(--ink);
-  background: var(--slot);
-  font-family: var(--display);
-  font-size: clamp(18px, 4.6vw, 28px);
-  text-transform: uppercase;
-  text-align: center;
-}
-.qr-status--you { background: var(--hit); }
-.qr-status--result { animation: stamp-in .35s var(--ease-snap) both; }
-
-/* ── Board ─────────────────────────────────────────────── */
-.qr-stage { display: grid; justify-items: center; }
-.qr-board {
-  display: block;
-  width: min(100% - 10px, max(260px, calc(100dvh - 380px)), 540px);
-  height: auto;
-  box-shadow: var(--shadow-lg);
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  user-select: none;
-}
-.qr-board--live { cursor: pointer; }
-.qr-frame { fill: var(--board); }
-.qr-sq { fill: #3a3542; }
-.qr-sq--goal0 { fill: color-mix(in srgb, var(--lash) 34%, #3a3542); }
-.qr-sq--goal1 { fill: color-mix(in srgb, var(--seven) 40%, #3a3542); }
-.qr-sq--last { fill: color-mix(in srgb, var(--hit) 30%, #3a3542); }
-
-.qr-dot { opacity: .85; pointer-events: none; }
+/* ── The flat board, where 3D can't be drawn ───────────── */
+.play .qr-plot .qr-board { display: block; width: min(100%, var(--ch-side)); height: auto; border-radius: 20px; box-shadow: none; }
+.ch-board--live .qr-board { cursor: pointer; }
+.qr-frame { fill: #8d4a2b; }
+.qr-sq { fill: #f0dcb4; }
+.qr-sq--goal0 { fill: color-mix(in oklab, var(--lash) 45%, #f0dcb4); }
+.qr-sq--goal1 { fill: color-mix(in oklab, var(--seven) 50%, #f0dcb4); }
+.qr-sq--last { fill: color-mix(in oklab, #ffd23f 45%, #f0dcb4); }
+.qr-dot { opacity: .85; }
 .qr-dot--0 { fill: var(--lash); }
 .qr-dot--1 { fill: var(--seven); }
-
-.qr-pawn-move { transition: transform .22s var(--ease-out); pointer-events: none; }
-.qr-pawn { stroke: var(--ink); stroke-width: .09; }
+.qr-pawn-move { transition: transform .22s var(--ease-out); }
 .qr-pawn--0 { fill: var(--lash); }
 .qr-pawn--1 { fill: var(--seven); }
-.qr-pawn--on { stroke: var(--hit); stroke-width: .12; animation: qr-ready .7s ease-in-out infinite alternate; }
-@keyframes qr-ready { to { stroke-width: .05; } }
-
-.qr-wall { stroke: var(--ink); stroke-width: .05; pointer-events: none; }
+.qr-pawn--on { stroke: #1c1512; stroke-width: .1; }
 .qr-wall--0 { fill: var(--lash); }
 .qr-wall--1 { fill: var(--seven); }
 .qr-wall--new { animation: qr-drop .3s var(--ease-snap) both; transform-box: fill-box; transform-origin: center; }
 @keyframes qr-drop { from { opacity: 0; transform: scale(1.35); } }
-.qr-ghost { opacity: .55; stroke: var(--hit); stroke-width: .07; }
-.qr-ghost--bad { fill: #6b6575; stroke: #e0473a; stroke-dasharray: .12 .08; opacity: .8; }
+.qr-ghost { opacity: .6; stroke: #1c1512; stroke-width: .05; }
+.qr-ghost--bad { fill: #8b2017; stroke-dasharray: .12 .08; opacity: .8; }
 
-/* the wall buttons (or a hint) under the board, one line high either way */
-.qr-bar { display: flex; justify-content: center; gap: 10px; min-height: 48px; align-items: center; }
-.qr-bar .hint { margin: 0; text-align: center; }
-.qr-bar .btn--primary { min-width: 11em; }
-
+@media (width < 900px) and (height < 620px) { .qr-plot { --ch-room: 206px; } }
+/* the plates count the steps; a phone leaves out the walls, which stand beside the board */
+.qr-left::before { content: ' · '; }
+@media (width < 900px) {
+  .qr-plot :is(.qr-left, .qr-steps) { display: none; }
+}
+@media (width >= 900px) {
+  .qr-plot.duo { --ch-tall: .86; --ch-room: 204px; --ch-max: calc(100vw - 32px) !important; display: grid; grid-template: "say" auto "stage" auto "acts" auto / minmax(0, 1fr); gap: 6px; }
+  .qr-acts { grid-area: acts; }
+}
+/* a phone on its side: the plot on the right, everything else down the left */
+@media (width < 900px) and (orientation: landscape) and (height < 500px) {
+  .qr-plot.duo { --ch-tall: .86; --ch-room: 76px; --ch-max: calc(100vw - 336px) !important; display: grid; grid-template: "cards stage" auto "say stage" auto "acts stage" 1fr / 290px minmax(0, 1fr); gap: 6px 12px; }
+  .qr-acts { grid-area: acts; align-self: start; }
+}
 @media (prefers-reduced-motion: reduce) {
   .qr-pawn-move { transition: none; }
-  .qr-pawn--on, .qr-wall--new, .qr-turn--you .qr-mini { animation: none; }
+  .qr-wall--new { animation: none; }
 }
 
 /* ── Results ───────────────────────────────────────────── */
@@ -98,19 +65,3 @@
 .qr-stats tbody th { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .1em; text-align: left; text-transform: uppercase; }
 .qr-stats td { font-family: var(--display); font-size: 24px; }
 .qr-stats tr:last-child > * { border-bottom: 0; }
-
-/* ── Full screen (iPad / desktop): let the board fill the height ── */
-html.is-fullscreen .qrm { width: min(1000px, 100%); }
-html.is-fullscreen .qr-board { width: min(100% - 10px, max(260px, calc(100dvh - 330px)), 980px); }
-
-/* ── Phones during the match: pinned to one screen ─────── */
-@media (width < 900px) {
-  html.scroll-locked .qrm {
-    flex: 1;
-    min-height: 0;
-    padding-bottom: 0;
-    gap: 10px;
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-  }
-  html.scroll-locked .qr-stage { align-self: center; }
-}

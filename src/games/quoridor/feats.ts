@@ -4,7 +4,7 @@ import { other, pathLeft, wallsUsed, type Live } from './engine'
 
 export const QUORIDOR_FEATS: FeatDef[] = [
   { id: 'quoridor:nowalls', game: 'quoridor', name: 'No walls needed', blurb: 'Won a game without placing a wall.' },
-  { id: 'quoridor:photo', game: 'quoridor', name: 'Photo finish', blurb: 'Won a game with the other pawn one step from home.' },
+  { id: 'quoridor:photo', game: 'quoridor', name: 'Photo finish', blurb: 'Won a game with the other goat one step from home.' },
 ]
 
 /** The feats each seat earned in a finished match (one game). */
