@@ -1,7 +1,9 @@
+import { goOffline } from 'firebase/database'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { TopBar } from '../components/TopBar'
 import type { OpsStyle } from '../components/OpsFace'
+import { db } from '../lib/firebase'
 import type { Me } from '../lobby/Lobby'
 import type { Room } from '../lobby/rooms'
 import { RingMatch, initialRingState, type RingState } from '../games/ring/RingMatch'
@@ -13,6 +15,10 @@ import { LocalSessionProvider, type Session } from '../match/session'
 
 // Dev-only: a Ring Dash match against Ops that lives in this page and touches no database (route: /dev/ring).
 // ?auto taps for you; ?lap=12 shows only the wheel, that far into a run; ?flat the flat ring.
+
+// a match won against Ops pays chips in the live database: this page never reaches it (and startedAt, years from now,
+// makes every match here too short to pay)
+goOffline(db)
 
 const LOOKS: Record<string, OpsStyle> = { p0: 'anansi', p1: 'queen' }
 
@@ -39,7 +45,7 @@ export default function RingLab() {
   }), [params])
   useLayoutEffect(() => document.documentElement.style.setProperty('--ground', '#b9a5ff'), [])
   const players = Object.fromEntries(['You', 'Ops'].map((name, i) => [`p${i}`, { id: `p${i}`, name, seat: i, online: true, joinedAt: 0 }]))
-  const room = { game: 'ring', code: 'LAB1', status: 'playing', hostId: 'p0', createdAt: 0, startedAt: 1, seatCount: 2, players, state } as unknown as Room
+  const room = { game: 'ring', code: 'LAB1', status: 'playing', hostId: 'p0', createdAt: 0, startedAt: 4e12, seatCount: 2, players, state } as unknown as Room
   const me: Me = { id: 'p0', seat: 0, seatN: 0, isHost: true }
 
   // a run that never misses, tapped for real through the page
