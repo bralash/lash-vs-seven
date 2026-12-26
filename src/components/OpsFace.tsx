@@ -7,6 +7,7 @@ import { AddoD } from './faces/addod'
 import { Asantewops } from './faces/asantewops'
 import { Batops } from './faces/batops'
 import { Ghops } from './faces/ghops'
+import { Goat } from './faces/goat'
 import { Hulkops } from './faces/hulkops'
 import { DROP, Head, INK, heart, star } from './faces/parts'
 import { Opstimus } from './faces/opstimus'
@@ -18,7 +19,7 @@ import { PAINT_FILTERS, WearLayers, paintOf, type Wear } from './faces/wardrobe'
 // The faces. Ops, the computer opponent, always wears Screen (OPS_LOOK, reserved for her). The rest
 // are the Crew: the characters players wear on their score cards, picked (and bought) in the Locker
 // at /locker and saved on the device. Every look has the five base moods; Screen and the characters
-// (Kratops, Thanops, Spidops, Opstimus, Hulkops, Ghops, Anansops, Trotrops, Batops, Yaa Asantewops, Addo D: drawn in faces/) also have a face for every reaction, and the other looks
+// (Kratops, Thanops, Spidops, Opstimus, Hulkops, Ghops, Anansops, Trotrops, Batops, Yaa Asantewops, Addo D, GOAT: drawn in faces/) also have a face for every reaction, and the other looks
 // borrow the nearest base mood.
 
 export type BaseMood = 'idle' | 'think' | 'win' | 'lose' | 'draw'
@@ -29,7 +30,7 @@ export type ReactMood =
   /** when you poke or pet her (PokeOps) */
   | 'love' | 'giggle' | 'angry'
 export type OpsMood = BaseMood | ReactMood
-export type OpsStyle = 'screen' | 'bot' | 'cyclops' | 'die' | 'prime' | 'warrior' | 'titan' | 'spider' | 'brute' | 'ghost' | 'anansi' | 'trotro' | 'bat' | 'queen' | 'addo'
+export type OpsStyle = 'screen' | 'bot' | 'cyclops' | 'die' | 'prime' | 'warrior' | 'titan' | 'spider' | 'brute' | 'ghost' | 'anansi' | 'trotro' | 'bat' | 'queen' | 'addo' | 'goat'
 
 /** Ops' own face: always hers, never worn by a player. */
 export const OPS_LOOK: OpsStyle = 'screen'
@@ -64,6 +65,7 @@ export const OPS_STYLES: { id: OpsStyle; name: string; blurb: string; pronouns: 
   { id: 'bat', name: 'Batops', blurb: 'A black cowl with pointed ears, blank white lenses and a jaw like a brick. He squints like a detective while he thinks, his bat-signal lights up when he wins, he throws batarangs, and when he loses the cowl slips and he looks like he hasn’t slept in a week.', pronouns: HE, price: 600 },
   { id: 'queen', name: 'Yaa Asantewops', blurb: 'Nana Yaa Asantewaa, the queen mother of Ejisu who led the Asante into the War of the Golden Stool when the men held back. A tall kente headwrap, gold hoops and gold beads. Her hoops sway while she thinks, the Golden Stool shines beside her when she wins, she throws an Asante stool, and when she loses her headwrap comes loose.', pronouns: SHE, price: 600 },
   { id: 'addo', name: 'Addo D', blurb: 'Nana Addo Dankwa Akufo-Addo, president of Ghana from 2017 to 2025. A clean bald head, big round dark-rimmed glasses and a sharp suit with a flag on the lapel. He looks at you over his glasses while he thinks, flashes his V for victory when he wins, throws Free SHS textbooks, and when he loses his glasses go crooked and crack.', pronouns: HE, price: 800 },
+  { id: 'goat', name: 'GOAT', blurb: 'A small, quiet number 10 with a magic left foot. A neat brown beard and a sky-blue and white striped shirt. He keeps the ball up on his head while he thinks, lifts his World Cup when he wins, throws golden balls because he has plenty, and when he loses he pulls his shirt up over his face.', pronouns: HE, price: 800 },
 ]
 
 /** The Crew: every face a player can wear (all but Ops' own). */
@@ -478,7 +480,7 @@ const REACT_FACES: Record<ReactMood, (px: string) => ReactNode> = {
 }
 
 /** Looks with their own face for every reaction (the rest borrow a base mood). */
-const OWN_REACTIONS = new Set<OpsStyle>(['screen', 'warrior', 'titan', 'spider', 'prime', 'brute', 'ghost', 'anansi', 'trotro', 'bat', 'queen', 'addo'])
+const OWN_REACTIONS = new Set<OpsStyle>(['screen', 'warrior', 'titan', 'spider', 'prime', 'brute', 'ghost', 'anansi', 'trotro', 'bat', 'queen', 'addo', 'goat'])
 export const hasOwnReactions = (look: OpsStyle) => OWN_REACTIONS.has(look)
 
 /** The other looks only know the five base moods, so reactions borrow the nearest one. */
@@ -488,7 +490,7 @@ const BASE: Record<ReactMood, BaseMood> = {
   love: 'win', giggle: 'win', angry: 'lose',
 }
 
-const DRAW: Record<OpsStyle, (p: { mood: OpsMood }) => ReactNode> = { screen: Screen, bot: Bot, cyclops: Cyclops, die: Die, prime: Opstimus, warrior: Kratops, titan: Thanops, spider: Spidops, brute: Hulkops, ghost: Ghops, anansi: Anansops, trotro: Trotrops, bat: Batops, queen: Asantewops, addo: AddoD }
+const DRAW: Record<OpsStyle, (p: { mood: OpsMood }) => ReactNode> = { screen: Screen, bot: Bot, cyclops: Cyclops, die: Die, prime: Opstimus, warrior: Kratops, titan: Thanops, spider: Spidops, brute: Hulkops, ghost: Ghops, anansi: Anansops, trotro: Trotrops, bat: Batops, queen: Asantewops, addo: AddoD, goat: Goat }
 
 /**
  * A face: Ops' own unless `look` says which character, with anything from the wardrobe on (`wear`:

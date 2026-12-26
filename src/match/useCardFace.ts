@@ -25,6 +25,8 @@ export function useCardFace(p: Seated | null, active: boolean) {
     taunt?.away && 'away',
     taunt?.holding && 'holding',
     taunt?.visitedBy && 'taunted',
+    // Thanops came to snap at them
+    taunt?.visitedBy?.look === 'titan' && 'snapped',
     taunt?.pick && 'pick',
   ].filter(Boolean).map((m) => `mt-score__ops--${m}`).join(' ')
   return { look, wear, ult, hit, taunt, flair, pulled, marks, onTap: taunt?.pick ?? throwAt }

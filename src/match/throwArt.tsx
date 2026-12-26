@@ -123,6 +123,15 @@ export const THROW_ART = {
   batarang: () => (<><P d="M20 12L23 9V14L38 8L33 17L34 27L26 23L20 32L14 23L6 27L7 17L2 8L17 14V9Z" c="#5a6076" /><P d="M20 12L23 9V14L38 8L33 17L34 27L26 23L20 32Z" c="#32364a" /></>),
   stool: () => (<><P d="M3 7L10 11H30L37 7L35 15L29 18H11L5 15Z" c="#dd9c5e" /><P d="M20 11H30L37 7L35 15L29 18H20Z" c="#ab6a33" /><P d="M9 18H14L16 24L13 31H8L11 24ZM17 18H20V31H17Z" c="#c98548" /><P d="M31 18H26L24 24L27 31H32L29 24ZM20 18H23V31H20Z" c="#8d5426" /><P d="M5 31H20V36H5Z" c="#dd9c5e" /><P d="M20 31H35V36H20Z" c="#ab6a33" /></>),
   book: () => (<><P d="M9 7H34V36H9Z" c="#fffaf0" /><P d="M31 7H34V36H31Z" c="#d8ccb8" /><P d="M5 4H30V33H5Z" c="#2fa45f" /><P d="M18 4H30V33H18Z" c="#1f7f47" /><P d="M5 4H9V33H5Z" c="#176338" /><P d="M12 11H27V22H12Z" c="#ffd257" /><text x="19.500" y="19.500" textAnchor="middle" fontSize="7.500" fontWeight="800" fontFamily="system-ui, sans-serif" fill="#1c1512">SHS</text></>),
+  goldball: () => (
+    <>
+      {/* a golden ball on its little stand, like the ones on his shelf */}
+      <P d="M12 33H28L31 38H9Z" c="#6d4222" /><P d="M20 33H28L31 38H20Z" c="#4a2b14" /><P d="M15 29H25L27 33H13Z" c="#d99a1f" />
+      <P d="M14 2H26L35 11V22L26 31H14L5 22V11Z" c="#ffd257" /><P d="M20 2H26L35 11V22L26 31H20Z" c="#d99a1f" /><P d="M14 2H20L12 12L5 15V11Z" c="#fff0b0" />
+      <P d="M20 10L26 14.500L24 21.500H16L14 14.500Z" c="#b87a10" /><P d="M20 10L26 14.500L24 21.500H20Z" c="#8f5c08" />
+      <path d="M20 10V2.500M26 14.500L34.500 12M24 21.500L28 29M16 21.500L12 29M14 14.500L5.500 12" stroke="#b87a10" strokeWidth="1.300" />
+    </>
+  ),
 } satisfies Record<string, (id: number) => ReactNode>
 
 /** what's left on the face for a moment */
@@ -150,4 +159,5 @@ export const SPLAT_ART: Record<keyof typeof THROW_ART, () => ReactNode> = {
   batarang: () => (<><g className="throw__stuck">{THROW_ART.batarang()}</g><P d="M3 7L9 10L7 12ZM37 7L31 10L33 12ZM5 33L11 29L12 32Z" c="#1c1512" /></>),
   stool: () => (<><g transform="translate(10 -9) scale(.5)"><g className="throw__perch">{THROW_ART.stool()}</g></g><g className="throw__stars">{star(7, 16, 5)}{star(33, 14, 5)}</g></>),
   book: () => (<>{whack()}<g transform="translate(5 3) scale(.8)"><g className="throw__smack">{THROW_ART.book()}</g></g></>),
+  goldball: () => (<>{whack('#b87a10')}<g className="throw__stars">{star(8, 8, 6)}{star(32, 8, 6)}{star(20, 3, 5)}</g>{coin(6, 32, 3)}{coin(34, 31, 3.500)}</>),
 }

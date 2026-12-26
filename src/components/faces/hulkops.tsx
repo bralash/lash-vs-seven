@@ -159,7 +159,7 @@ export function Hulkops({ mood }: { mood: OpsMood }) {
 
 /** What Hulkops says: loud, short words, always about smashing, and himself in the third person. */
 export const HULKOPS_LINES: Lines = {
-  taunt: ['HULK SMASH!', 'PUNY HUMAN', 'HULK STRONGEST THERE IS', 'RAAAGH!'],
+  taunt: ['HULK LAUGH AT YOUR MOVE', 'PUNY HUMAN', 'HULK STRONGEST THERE IS', 'RAAAGH!'],
   taunted: ['GET OUT OF HULK FACE', 'HULK NOT LIKE THAT'],
   ulted: ['HULK NOT HURT', 'HULK… ANGRIER NOW'],
   hello_easy: ['Hulk play nice. Maybe', 'Hulk say hi'],

@@ -74,6 +74,11 @@
 @keyframes crew-swing { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
 .crew--spidops:is(.crew--shock, .crew--sulk, .crew--ouch) .crew-move { animation: none; }
 .crew--spidops.crew--win .crew-move { animation-duration: .8s; }
+/* GOAT points both fingers at the sky, and rolls the ball under his foot */
+.crew-sky { transform-origin: 150px 200px; animation: crew-sky .5s ease-in-out infinite alternate; }
+@keyframes crew-sky { to { transform: translateY(-7px); } }
+.crew .crew-ball { transform-box: fill-box; transform-origin: center; animation: crew-ball 2.6s ease-in-out infinite alternate; }
+@keyframes crew-ball { from { transform: translateX(-5px) rotate(-22deg); } to { transform: translateX(9px) rotate(30deg); } }
 /* Ghops checks over his shoulder */
 .crew-peek { transform-origin: 150px 160px; animation: crew-peek 6s ease-in-out infinite; }
 @keyframes crew-peek { 0%, 52%, 100% { transform: none; } 58%, 68% { transform: translateX(-9px) rotate(-5deg); } 76%, 86% { transform: translateX(9px) rotate(5deg); } }

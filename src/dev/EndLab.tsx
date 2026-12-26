@@ -17,7 +17,7 @@ import { LocalSessionProvider, WATCH_SESSION } from '../match/session'
 import type { RivalryView } from '../match/useRivalry'
 import type { CardInput } from '../match/shareCard'
 
-// Dev-only: every way a match can end, without playing one (route: /dev/end?show=win&game=chess).
+// Dev-only: every way a match can end, without playing one (route: /dev/end?show=win&game=chess, &me=goat for who you are).
 
 const SHOWS = ['win', 'lose', 'draw', 'four', 'left', 'dropped', 'me', 'gone3', 'rematch', 'oppgone', 'hill', 'hillwon', 'real', 'play'] as const
 const NAMES = ['Emmanuel', 'Seven', 'Abena', 'Kwabena-Junior']
@@ -84,6 +84,7 @@ const midSpar = (live: object, n: number) => ({ ...live, phase: 'play', turn: 2,
 export default function EndLab() {
   const [params, setParams] = useSearchParams()
   const [n, replay] = useState(0)
+  LOOKS.p0 = (params.get('me') as OpsStyle | null) ?? 'anansi'
   const show = (params.get('show') ?? 'win') as (typeof SHOWS)[number]
   const game = params.get('game') ?? 'tictactoe'
   const many = show === 'four' || show === 'gone3' || params.has('many')

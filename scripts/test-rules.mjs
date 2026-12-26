@@ -87,6 +87,7 @@ try {
   await expect('guest wears Batops without owning him', false, call(guest, 'PATCH', `${ROOM}/players/${G}`, { look: 'bat' }))
   await expect('guest wears Yaa Asantewops without owning her', false, call(guest, 'PATCH', `${ROOM}/players/${G}`, { look: 'queen' }))
   await expect('guest wears Addo D without owning him', false, call(guest, 'PATCH', `${ROOM}/players/${G}`, { look: 'addo' }))
+  await expect('guest wears GOAT without owning him', false, call(guest, 'PATCH', `${ROOM}/players/${G}`, { look: 'goat' }))
   await expect('guest wears four things', false, call(guest, 'PATCH', `${ROOM}/players/${G}`, { wear: 'crown,kente,gold,tux' }))
   await expect('guest wears something odd', false, call(guest, 'PATCH', `${ROOM}/players/${G}`, { wear: '<script>' }))
   // buying: the chips must drop by exactly the item's price, one item per write, named in `bought`

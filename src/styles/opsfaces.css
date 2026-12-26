@@ -182,4 +182,8 @@
 /* Addo D: his V for victory pops up beside his head */
 .opsf--addo { overflow: visible; }
 .opsf-vee { transform-box: fill-box; transform-origin: bottom center; animation: opsf-vee .4s var(--ease-snap, ease-out) both; }
+/* GOAT: keeps the ball up on his head while he thinks; his fingers go up past it */
+.opsf--goat { overflow: visible; }
+.opsf-keepup { animation: opsf-keepup .5s cubic-bezier(.2,.6,.4,1) infinite alternate; }
+@keyframes opsf-keepup { from { translate: 0 2px; } to { translate: 0 -12px; } }
 @keyframes opsf-vee { from { scale: .3; opacity: 0; } to { scale: 1; opacity: 1; } }

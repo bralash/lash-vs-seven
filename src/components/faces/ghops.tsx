@@ -17,18 +17,6 @@ const IRIS = '#8fb8d8'
 
 type Own = { /** shades on */ shades?: boolean; /** the skull print cracked */ cracked?: boolean; /** the comms light blinks */ comms?: boolean }
 
-/** The reticle that locks onto the board for his Airstrike (match/Ultimates.tsx). */
-export function ReticleArt({ size }: { size: number }) {
-  return (
-    <svg viewBox="-50 -50 100 100" width={size} height={size} fill="none">
-      <circle r="40" stroke="#e8291c" strokeWidth="3" />
-      <circle r="22" stroke="#e8291c" strokeWidth="2" strokeDasharray="6 5" />
-      <path d="M-48 0h20M28 0h20M0 -48v20M0 28v20" stroke="#e8291c" strokeWidth="3" />
-      <circle r="3" fill="#e8291c" />
-    </svg>
-  )
-}
-
 const FACES: Faces<Own> = {
   idle: { brow: 'flat', eyes: 'glare', mouth: 'flat' },
   think: { brow: 'think', eyes: 'side', mouth: 'flat', own: { comms: true } },

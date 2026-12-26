@@ -1,21 +1,25 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
-import type { OpsMood } from '../components/OpsFace'
+import { asLook, type OpsMood, type OpsStyle } from '../components/OpsFace'
 import { PotArt } from '../components/faces/anansops'
 import { CapArt, ChalkboardArt } from '../components/faces/addod'
 import { GoldenStoolArt, WarriorArt } from '../components/faces/asantewops'
 import { BAT_PATH, SignalArt } from '../components/faces/batops'
 import { TrotroArt } from '../components/faces/trotrops'
-import { ReticleArt } from '../components/faces/ghops'
+import { GoalArt } from '../components/faces/goat'
 import { FistArt } from '../components/faces/hulkops'
 import { TruckArt } from '../components/faces/opstimus'
 import { WebArt } from '../components/faces/spidops'
 import { GauntletArt } from '../components/faces/thanops'
+import { PAPER } from '../components/crew/paper'
+import { PaperFigure, PaperHead } from '../components/crew/paper/kit'
+import { asWear, type Wear } from '../components/faces/wardrobe'
 import { Portal } from '../components/Portal'
 import { useSound } from '../lib/sound'
 import { KEYS, load, save } from '../lib/storage'
 import type { Room } from '../lobby/rooms'
 import type { OpsSense } from './bot'
 import { ItemArt, throwsIn, type Item } from './Throws'
+import { BurstArt, CanisterArt, CubeArt, PuffArt, RocketFistArt } from './ultArt'
 
 /*
  * Ultimates: win a game in the match (a round of Spar, a game of a best-of-3; in a one-game match,
@@ -25,43 +29,53 @@ import { ItemArt, throwsIn, type Item } from './Throws'
  * stones and dusts half the board, which then puts itself back; Spidops' Thwip shoots a web from
  * his card and nets the whole board; Opstimus turns into his truck and roars across the board,
  * horn blaring, leaving tyre tracks; Hulkops' Smash brings a giant fist down on the board, which jumps
- * and shakes with a shockwave; Ghops calls in an Airstrike: a red reticle locks onto the board, then
- * three blasts shake it; Anansops spins his Web of Tales: threads tie up the board from its corners, then
+ * and shakes with a shockwave; Ghops drops a Smoke Screen: a canister clinks onto the board, smoke
+ * swallows it, and he steps out behind your card; Anansops spins his Web of Tales: threads tie up the board from its corners, then
  * the pot of all the world's wisdom tips over it and pours out gold; Trotrops' Kwaaa!: his trotro
  * screeches onto the board, skids to a stop while the mate calls the stops, and pulls off in a cloud
  * of dust; Batops' Night Fall: the lights go out, the bat-signal sweeps onto the board and a swarm of
  * bats flies across before the lights come back; Yaa Asantewops' War of the Golden Stool: the war drums
  * beat, the Golden Stool rises over the board in a blaze of gold and her warriors charge across
  * beneath it; Addo D's Free SHS: the school bell rings, a chalkboard drops over the board with FREE
- * SHS chalked on it, and graduation caps fly up all round. The robot faces fizz the screen
- * into static. Looks only: the game underneath never changes and taps go straight through. One
+ * SHS chalked on it, and graduation caps fly up all round; GOAT's Golazo: a goal goes up over the board with your
+ * rival in it, the ball weaves across from his card and bends into the top corner while they dive the
+ * wrong way, the crowd goes up, and he lifts his World Cup. Die's High Roller: a giant die tumbles onto the
+ * board, stops on a six, everything jumps, and it rolls away; Cyclops' Laser Stare burns a line back and forth
+ * across the board from her eye; Bot's Rocket Fist flies off her card, loops round the board and punches it.
+ * Ops' own face fizzes the screen into static. Looks only: the game underneath never changes and taps go straight through. One
  * use per win. Online it rides the reactions channel (k = 'ult'); anyone can mute incoming ones.
  */
 
-export type Ult = 'rage' | 'snap' | 'thwip' | 'rollout' | 'smash' | 'airstrike' | 'tales' | 'kwaa' | 'nightfall' | 'asante' | 'freeshs' | 'static'
+export type Ult = 'rage' | 'snap' | 'thwip' | 'rollout' | 'smash' | 'smoke' | 'tales' | 'kwaa' | 'nightfall' | 'asante' | 'freeshs' | 'golazo' | 'highroller' | 'stare' | 'rocketfist' | 'static'
 export const ULTS: Record<Ult, { name: string; said: string }> = {
   rage: { name: 'Spartan Rage', said: 'BOY.' },
   snap: { name: 'The Snap', said: 'Perfectly balanced.' },
   thwip: { name: 'Thwip', said: 'Thwip! Gotcha.' },
   rollout: { name: 'Roll Out', said: 'Opsbots, roll out!' },
   smash: { name: 'Hulk Smash', said: 'HULK SMASH!' },
-  airstrike: { name: 'Airstrike', said: 'Danger close.' },
+  smoke: { name: 'Smoke Screen', said: 'Behind you.' },
   tales: { name: 'Web of Tales', said: 'Ananse wins again.' },
   kwaa: { name: 'Kwaaa!', said: 'Circle! Circle! Everybody down!' },
   nightfall: { name: 'Night Fall', said: 'I’m Batops.' },
   asante: { name: 'War of the Golden Stool', said: 'Then we women will fight!' },
   freeshs: { name: 'Free SHS', said: 'The battle is the Lord’s!' },
+  golazo: { name: 'Golazo', said: 'GOOOAL!' },
+  highroller: { name: 'High Roller', said: 'Six! Pay up.' },
+  stare: { name: 'Laser Stare', said: 'Don’t blink.' },
+  rocketfist: { name: 'Rocket Fist', said: 'Special delivery.' },
   static: { name: 'Static', said: 'Bzzt.' },
 }
-export const ultOf = (look: string | null | undefined): Ult => (look === 'warrior' ? 'rage' : look === 'titan' ? 'snap' : look === 'spider' ? 'thwip' : look === 'prime' ? 'rollout' : look === 'brute' ? 'smash' : look === 'ghost' ? 'airstrike' : look === 'anansi' ? 'tales' : look === 'trotro' ? 'kwaa' : look === 'bat' ? 'nightfall' : look === 'queen' ? 'asante' : look === 'addo' ? 'freeshs' : 'static')
+export const ultOf = (look: string | null | undefined): Ult => (look === 'warrior' ? 'rage' : look === 'titan' ? 'snap' : look === 'spider' ? 'thwip' : look === 'prime' ? 'rollout' : look === 'brute' ? 'smash' : look === 'ghost' ? 'smoke' : look === 'anansi' ? 'tales' : look === 'trotro' ? 'kwaa' : look === 'bat' ? 'nightfall' : look === 'queen' ? 'asante' : look === 'addo' ? 'freeshs' : look === 'goat' ? 'golazo' : look === 'die' ? 'highroller' : look === 'cyclops' ? 'stare' : look === 'bot' ? 'rocketfist' : 'static')
 
 /** how long each show runs, and when it lands (the hit on the faces, the shake, the dust) */
-const SHOW_MS: Record<Ult, number> = { rage: 2700, snap: 3300, thwip: 2600, rollout: 2800, smash: 2600, airstrike: 2900, tales: 3100, kwaa: 3200, nightfall: 3300, asante: 3400, freeshs: 3200, static: 1700 }
-const IMPACT_MS: Record<Ult, number> = { rage: 420, snap: 1400, thwip: 520, rollout: 750, smash: 480, airstrike: 1000, tales: 1500, kwaa: 700, nightfall: 1300, asante: 1100, freeshs: 900, static: 150 }
+const SHOW_MS: Record<Ult, number> = { rage: 2700, snap: 3300, thwip: 2600, rollout: 2800, smash: 2600, smoke: 3400, tales: 3100, kwaa: 3200, nightfall: 3300, asante: 3400, freeshs: 3200, golazo: 4800, highroller: 2900, stare: 2900, rocketfist: 2700, static: 1700 }
+const IMPACT_MS: Record<Ult, number> = { rage: 420, snap: 1400, thwip: 520, rollout: 750, smash: 480, smoke: 1800, tales: 1500, kwaa: 700, nightfall: 1300, asante: 1100, freeshs: 900, golazo: 1500, highroller: 950, stare: 600, rocketfist: 1250, static: 150 }
+/** Laser Stare: how long the beam burns */
+const STARE_MS = 1400
 /** what the faces it lands on wear, like a throw */
-const MARK: Record<Ult, Item | null> = { rage: 'axe', snap: 'stone', thwip: 'web', rollout: null, smash: 'rubble', airstrike: 'flash', tales: 'web', kwaa: 'coins', nightfall: 'batarang', asante: 'stool', freeshs: 'book', static: null }
+const MARK: Record<Ult, Item | null> = { rage: 'axe', snap: 'stone', thwip: 'web', rollout: null, smash: 'rubble', smoke: 'flash', tales: 'web', kwaa: 'coins', nightfall: 'batarang', asante: 'stool', freeshs: 'book', golazo: 'ball', highroller: null, stare: null, rocketfist: null, static: null }
 /** the firing card's face while it plays */
-export const FIRE_MOOD: Record<Ult, OpsMood> = { rage: 'angry', snap: 'sorry', thwip: 'gotcha', rollout: 'gotcha', smash: 'angry', airstrike: 'smug', tales: 'smug', kwaa: 'hello', nightfall: 'smug', asante: 'gotcha', freeshs: 'gotcha', static: 'gotcha' }
+export const FIRE_MOOD: Record<Ult, OpsMood> = { rage: 'angry', snap: 'sorry', thwip: 'gotcha', rollout: 'gotcha', smash: 'angry', smoke: 'smug', tales: 'smug', kwaa: 'hello', nightfall: 'smug', asante: 'gotcha', freeshs: 'gotcha', golazo: 'win', highroller: 'win', stare: 'angry', rocketfist: 'gotcha', static: 'gotcha' }
 
 interface Show {
   n: number
@@ -305,6 +319,13 @@ interface Geo {
   bits: { x: number; y: number; d: number; c: string }[]
   /** Thwip: how wide the net is (a bit wider than the board) */
   span: number
+  /** Golazo: how wide the goal is, and who's in it */
+  goal: number
+  keeper: OpsStyle
+  /** what the character firing it has on */
+  wear: Wear
+  /** Smoke Screen: everyone else's face, to step out behind */
+  rivals: (Spot & { size: number; side: 1 | -1 })[]
 }
 
 const centre = (r: DOMRect): Spot => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
@@ -325,6 +346,7 @@ function Play({ s }: { s: Show }) {
   const { play } = useSound()
   const [geo, setGeo] = useState<Geo | null>(null)
   const axe = useRef<HTMLSpanElement>(null)
+  const ball = useRef<HTMLSpanElement>(null)
 
   useLayoutEffect(() => {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -403,15 +425,41 @@ function Play({ s }: { s: Show }) {
       later(IMPACT_MS.smash + 900, () => pieces.forEach((k) => k.classList.remove('ult-jump')))
       dusted = pieces
     }
-    if (s.ult === 'airstrike') {
-      // the reticle beeps as it locks on, then three blasts
-      for (let i = 0; i < 4; i++) later(150 + i * 200, () => play('tick'))
-      for (let i = 0; i < 3; i++)
-        later(IMPACT_MS.airstrike + i * 220, () => {
-          play('boom')
-          navigator.vibrate?.(70)
-          if (!calm) app?.animate([{ translate: '0 0' }, { translate: `${i % 2 ? 7 : -7}px 5px` }, { translate: '-4px -4px' }, { translate: '0 0' }], { duration: 300, easing: 'ease-out' })
-        })
+    if (s.ult === 'smoke') {
+      // the canister bounces twice and hisses, then he's there
+      ;[360, 620].forEach((ms) => later(ms, () => play('clink')))
+      later(720, () => play('net'))
+      later(IMPACT_MS.smoke, () => {
+        play('slap')
+        navigator.vibrate?.([40, 60, 90])
+      })
+    }
+    if (s.ult === 'highroller' || s.ult === 'rocketfist') {
+      // it lands: a thump, and every piece of the board jumps
+      const pieces = found?.pieces ?? []
+      const hit = IMPACT_MS[s.ult]
+      play('whoosh')
+      if (s.ult === 'highroller') [260, 520, 760].forEach((ms) => later(ms, () => play('woodMove')))
+      else later(500, () => play('whoosh'))
+      later(hit, () => {
+        play('boom')
+        navigator.vibrate?.([90, 40, 110])
+        if (calm) return
+        app?.animate([{ translate: '0 0' }, { translate: '6px 9px' }, { translate: '-5px -6px' }, { translate: '3px 3px' }, { translate: '0 0' }], { duration: 460, easing: 'ease-out' })
+        for (const k of pieces) {
+          ;(k as HTMLElement).style.setProperty('--ult-d', `${Math.round(Math.random() * 120)}ms`)
+          k.classList.add('ult-jump')
+        }
+      })
+      if (s.ult === 'highroller') later(hit + 200, () => play('findBig')), later(2250, () => play('whoosh'))
+      later(hit + 900, () => pieces.forEach((k) => k.classList.remove('ult-jump')))
+      dusted = pieces
+    }
+    if (s.ult === 'stare') {
+      // her eye charges, then burns
+      ;[0, 180, 360].forEach((ms) => later(ms, () => play('light')))
+      for (let i = 0; i < 6; i++) later(IMPACT_MS.stare + i * 230, () => play('buzz'))
+      later(IMPACT_MS.stare, () => navigator.vibrate?.([40, 30, 40, 30, 40, 30, 40]))
     }
     if (s.ult === 'tales') {
       // the threads shoot in from the corners, then the pot tips and the gold pours with a tinkle
@@ -462,6 +510,20 @@ function Play({ s }: { s: Show }) {
       })
       later(1500, () => play('start'))
     }
+    if (s.ult === 'golazo') {
+      // the whistle, three touches on the way, the shot, then the net and the crowd
+      play('whistle')
+      ;[420, 680, 940].forEach((ms) => later(ms, () => play('tap')))
+      later(IMPACT_MS.golazo - 330, () => play('kick'))
+      later(IMPACT_MS.golazo, () => {
+        play('net')
+        play('roar')
+        navigator.vibrate?.([60, 40, 120])
+      })
+      // and the cup
+      later(2750, () => play('findBig'))
+      later(3000, () => play('roar'))
+    }
     if (s.ult === 'static') {
       play('buzz')
       navigator.vibrate?.([30, 30, 30, 30, 30])
@@ -469,7 +531,20 @@ function Play({ s }: { s: Show }) {
       later(1000, () => app?.classList.remove('ult-glitch'))
     }
     const span = Math.min(Math.max(br ? Math.max(br.width, br.height) * 1.15 : Math.min(innerWidth, innerHeight) * 0.85, 220), Math.max(innerWidth, innerHeight) * 1.1)
-    setGeo({ at, from, bits, span })
+    const rivals = [...new Map([...document.querySelectorAll<HTMLElement>('[data-ops-face]')].map((e) => [e.dataset.opsFace, e] as const).filter(([id, e]) => id !== s.from && e.getBoundingClientRect().width > 0)).values()].map((e) => {
+      const r = e.getBoundingClientRect()
+      const size = Math.max(r.width * 1.15, 52)
+      const c = centre(r)
+      // over the shoulder away from their name (the rest of their card), if there's room
+      let card: Element | null = e.parentElement
+      while (card && card.getBoundingClientRect().width < r.width * 2.2) card = card.parentElement
+      const out = card && centre(card.getBoundingClientRect()).x < c.x ? 1 : -1
+      const reach = c.x + out * (r.width * 0.75 + size / 2)
+      const side = reach > 4 && reach < innerWidth - 4 ? out : -out
+      return { x: c.x + side * r.width * 0.75, y: Math.max(c.y - r.height * 0.15, size / 2 + 4), size, side } as Geo['rivals'][number]
+    })
+    const other = [...document.querySelectorAll<HTMLElement>('[data-ops-face]')].find((e) => e.dataset.opsFace !== s.from)
+    setGeo({ at, from, bits, span, goal: Math.min(Math.max(span * 0.95, 200), 320, innerWidth - 32, innerHeight * 0.75), keeper: asLook(other?.dataset.opsLook) ?? 'bot', wear: asWear(fe?.dataset.opsWear), rivals })
 
     return () => {
       timers.forEach(clearTimeout)
@@ -493,6 +568,92 @@ function Play({ s }: { s: Show }) {
       clearTimeout(back)
     }
   }, [geo, s.ult])
+
+  // the ball: weaves from his card down to the edge of the box, then bends into the top corner and drops in the net
+  useLayoutEffect(() => {
+    if (!geo || s.ult !== 'golazo' || !ball.current) return
+    const { at, goal } = geo
+    const o = geo.from ?? { x: at.x, y: -40 }
+    const spot = { x: at.x - goal * 0.3, y: Math.min(at.y + goal * 0.42, innerHeight - 24) }
+    const top = { x: at.x + goal * 0.37, y: at.y - goal * 0.17 }
+    const total = IMPACT_MS.golazo - 200 + 420
+    const shot = (IMPACT_MS.golazo - 200 - 330) / total
+    const net = (IMPACT_MS.golazo - 200) / total
+    const pos = (x: number, y: number, rot: number, sc: number, offset: number) => ({ transform: `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${rot}deg) scale(${sc})`, offset })
+    const len = Math.hypot(spot.x - o.x, spot.y - o.y) || 1
+    const sway = Math.min(46, len * 0.2)
+    const run = Array.from({ length: 25 }, (_, i) => {
+      const t = i / 24
+      const k = Math.sin(t * Math.PI * 3) * sway
+      return pos(o.x + (spot.x - o.x) * t - ((spot.y - o.y) / len) * k, o.y + (spot.y - o.y) * t + ((spot.x - o.x) / len) * k, t * 900, 0.75 + t * 0.45, t * shot)
+    })
+    const bend = Array.from({ length: 10 }, (_, i) => {
+      const t = (i + 1) / 10
+      // out wide first, then it comes back
+      const cx = at.x + goal * 0.62
+      const cy = at.y + goal * 0.1
+      const q = (a: number, b: number, c: number) => (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c
+      return pos(q(spot.x, cx, top.x), q(spot.y, cy, top.y), 900 + t * 700, 1.2 - t * 0.45, shot + (net - shot) * t)
+    })
+    const a = ball.current.animate([...run, ...bend, pos(top.x + 4, top.y + goal * 0.32, 1720, 0.75, 1)], { duration: total, delay: 200, easing: 'linear', fill: 'both' })
+    return () => a.cancel()
+  }, [geo, s.ult])
+
+  // the fist: out of her card, spiralling in round the board, nose first, into the middle of it
+  useLayoutEffect(() => {
+    if (!geo || s.ult !== 'rocketfist' || !ball.current) return
+    const { at } = geo
+    const o = geo.from ?? { x: at.x, y: innerHeight + 60 }
+    const d = Math.max(Math.hypot(o.x - at.x, o.y - at.y), 120)
+    const a0 = Math.atan2(o.y - at.y, o.x - at.x)
+    const spot = (t: number): Spot => {
+      const near = Math.min(1, t * 4)
+      const r = (most: number) => (d + (Math.min(d, most) - d) * near) * (1 - t)
+      const a = a0 + t * Math.PI * 2.5
+      return { x: at.x + Math.cos(a) * r(innerWidth * 0.42), y: at.y + Math.sin(a) * r(innerHeight * 0.4) }
+    }
+    let turn = 0
+    const steps = Array.from({ length: 41 }, (_, i) => {
+      const t = i / 40
+      const p = spot(t)
+      const q = i < 40 ? spot(Math.min(t + 0.02, 1)) : p
+      if (i < 40) {
+        const want = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI
+        turn += ((((want - turn) % 360) + 540) % 360) - 180
+      }
+      return { transform: `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) rotate(${turn}deg) scale(${0.45 + t * 0.85})` }
+    })
+    const a = ball.current.animate(steps, { duration: IMPACT_MS.rocketfist - 150, delay: 150, easing: 'cubic-bezier(.4,.1,.8,.8)', fill: 'both' })
+    return () => a.cancel()
+  }, [geo, s.ult])
+
+  // the stare: the beam's far end runs back and forth over the board, the scorch drawn right behind it
+  const scorch = useMemo(() => {
+    if (!geo || s.ult !== 'stare') return null
+    const w = Math.min(geo.span * 0.76, innerWidth - 40)
+    const h = Math.min(geo.span * 0.6, innerHeight * 0.5)
+    return [[-0.5, -0.5], [0.5, -0.24], [-0.46, 0.04], [0.5, 0.3]].map(([x, y]) => ({ x: geo.at.x + x * w, y: geo.at.y + y * h }))
+  }, [geo, s.ult])
+  useLayoutEffect(() => {
+    if (!geo || !scorch || !axe.current || !ball.current) return
+    const o = geo.from ?? { x: geo.at.x, y: -20 }
+    const legs = scorch.slice(1).map((p, i) => Math.hypot(p.x - scorch[i].x, p.y - scorch[i].y))
+    const all = legs.reduce((a, b) => a + b, 0)
+    const spots = Array.from({ length: 49 }, (_, i) => {
+      let left = (i / 48) * all
+      let k = 0
+      while (k < legs.length - 1 && left > legs[k]) left -= legs[k++]
+      const t = Math.min(1, left / legs[k])
+      return { x: scorch[k].x + (scorch[k + 1].x - scorch[k].x) * t, y: scorch[k].y + (scorch[k + 1].y - scorch[k].y) * t }
+    })
+    const run = { duration: STARE_MS, delay: IMPACT_MS.stare, easing: 'linear', fill: 'both' } as const
+    const beam = axe.current.animate(spots.map((p) => ({ transform: `translate(${o.x}px, ${o.y}px) rotate(${Math.atan2(p.y - o.y, p.x - o.x)}rad) scaleX(${Math.hypot(p.x - o.x, p.y - o.y) / 100})` })), run)
+    const spark = ball.current.animate(spots.map((p) => ({ transform: `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)` })), run)
+    return () => {
+      beam.cancel()
+      spark.cancel()
+    }
+  }, [geo, scorch])
 
   const cracks = useMemo(() => crackPaths(), [])
   if (!geo) return null
@@ -567,16 +728,55 @@ function Play({ s }: { s: Show }) {
           </span>
         </>
       )}
-      {s.ult === 'airstrike' && (
+      {s.ult === 'smoke' && (
         <>
-          <span className="ult__reticle">
-            <ReticleArt size={Math.min(geo.span, 300)} />
+          {/* the canister, the smoke over the board, and him stepping out behind everyone else */}
+          <span className="ult__canister">
+            <CanisterArt size={34} />
           </span>
-          {/* three blasts around the middle of the board */}
-          {[[-0.22, -0.12], [0.2, 0.06], [-0.04, 0.2]].map(([dx, dy], i) => (
-            <span key={i} className="ult__blast" style={{ '--bx': `${dx * geo.span}px`, '--by': `${dy * geo.span}px`, '--i': i } as CSSProperties} />
+          {Array.from({ length: 16 }, (_, i) => {
+            // rings of puffs, middle first
+            const a = i * 2.4
+            const r = Math.sqrt(i / 16) * geo.span * 0.46
+            return (
+              <span key={i} className="ult__puff" style={{ '--px': `${Math.cos(a) * r}px`, '--py': `${Math.sin(a) * r}px`, '--i': i, width: geo.span * 0.42 } as CSSProperties}>
+                <PuffArt tone={i} />
+              </span>
+            )
+          })}
+          {geo.rivals.map((r, i) => (
+            <span key={i} className="ult__behind" style={{ left: r.x, top: r.y, '--side': r.side } as CSSProperties}>
+              <PaperHead who={PAPER.ghost} mood="smug" size={r.size} wear={geo.wear} />
+            </span>
           ))}
-          <div className="ult__flash ult__flash--blast" />
+        </>
+      )}
+      {s.ult === 'highroller' && (
+        <span className="ult__die">
+          <CubeArt size={Math.min(geo.span * 0.44, 150, innerHeight * 0.34)} />
+        </span>
+      )}
+      {s.ult === 'stare' && scorch && (
+        <>
+          <svg className="ult__scorch" width="100%" height="100%">
+            <path d={`M${scorch.map((p) => `${p.x} ${p.y}`).join('L')}`} pathLength={1} stroke="#2a1712" strokeWidth="11" />
+            <path d={`M${scorch.map((p) => `${p.x} ${p.y}`).join('L')}`} pathLength={1} stroke="#ff7a3c" strokeWidth="4" />
+          </svg>
+          {geo.from && <span className="ult__charge" style={{ left: geo.from.x, top: geo.from.y }} />}
+          <span ref={axe} className="ult__laser" />
+          <span ref={ball} className="ult__spark">
+            <BurstArt size={46} />
+          </span>
+        </>
+      )}
+      {s.ult === 'rocketfist' && (
+        <>
+          <span className="ult__pow">
+            <BurstArt size={Math.min(geo.span * 0.85, 260, innerHeight * 0.6)} />
+          </span>
+          <span ref={ball} className="ult__rocket">
+            <RocketFistArt width={Math.min(150, innerWidth * 0.4)} />
+          </span>
         </>
       )}
       {s.ult === 'tales' && (
@@ -658,6 +858,27 @@ function Play({ s }: { s: Show }) {
             <span key={i} className="ult__cap" style={{ '--i': i, '--cx': `${((i * 41) % 100) / 100 - 0.5}`, '--rot': `${((i * 67) % 90) - 45}deg` } as CSSProperties}>
               <CapArt size={Math.min(44, innerWidth * 0.11)} />
             </span>
+          ))}
+        </>
+      )}
+      {s.ult === 'golazo' && (
+        <>
+          {/* the goal goes up, your rival dives the wrong way, the ball goes in, and it rains paper */}
+          <span className="ult__goal" style={{ '--w': `${geo.goal}px` } as CSSProperties}>
+            <GoalArt width={geo.goal} />
+            <span className="ult__keeper">
+              <PaperFigure who={PAPER[geo.keeper]} mood="panic" plain still />
+            </span>
+          </span>
+          <span ref={ball} className="ult__ball">
+            <ItemArt item="ball" size={Math.max(30, geo.goal * 0.14)} />
+          </span>
+          {/* full time: he lifts his World Cup */}
+          <span className="ult__lift" style={{ '--w': `${Math.min(geo.goal * 0.9, innerHeight * 0.56)}px` } as CSSProperties}>
+            <PaperFigure who={PAPER.goat} mood="win" wear={geo.wear} plain />
+          </span>
+          {Array.from({ length: 26 }, (_, i) => (
+            <span key={i} className="ult__ticker" style={{ '--i': i, left: `${(i * 37 + 4) % 100}%`, background: ['#7cc3ee', '#fffdf6', '#f3b83a', '#549fd0'][i % 4] } as CSSProperties} />
           ))}
         </>
       )}

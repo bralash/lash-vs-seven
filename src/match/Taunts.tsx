@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent, type MouseEvent } from 'react'
 import { OpsFace, type OpsMood, type OpsStyle } from '../components/OpsFace'
 import { asWear, type Wear } from '../components/faces/wardrobe'
+import { ShirtArt } from '../components/faces/goat'
+import { TruckArt } from '../components/faces/opstimus'
+import { GauntletArt } from '../components/faces/thanops'
 import { PAPER } from '../components/crew/paper'
 import { PaperHead } from '../components/crew/paper/kit'
 import { Portal } from '../components/Portal'
@@ -9,8 +12,8 @@ import { linesFor } from './opsLines'
 
 /*
  * Hold your own Ops on your score card and it hops out, walks over to someone else's card and
- * taunts them for a couple of seconds: Kratops shouts in their face, Thanops snaps, Spidops hangs
- * upside down and waves, Opstimus salutes, Hulkops pounds his fists, Ghops flickers like a ghost, Anansops sways and spins a tale, Trotrops bangs the side of his tro, Batops swoops down out of the dark, Yaa Asantewops rallies her warriors in a blaze of gold, Addo D waves his V for victory, the robots dance. A speech bubble says it in the
+ * taunts them for a couple of seconds: Kratops shouts in their face, Thanops snaps his fingers and their card flickers, Spidops hangs
+ * upside down and waves, Opstimus turns into a tiny truck and honks, Hulkops pounds his fists, Ghops flickers like a ghost, Anansops sways and spins a tale, Trotrops bangs the side of his tro, Batops swoops down out of the dark, Yaa Asantewops rallies her warriors in a blaze of gold, Addo D waves his V for victory, GOAT holds up his shirt so they can read it, the robots dance. A speech bubble says it in the
  * character's words. The face being visited goes angry and shakes until the visitor walks home.
  * Looks only; the game underneath never changes. With more than one other card, you tap whose to
  * visit after the hold. Online it goes over the reactions channel (k = 'taunt', `at` = whose card),
@@ -26,6 +29,8 @@ const COOLDOWN_MS = 10_000
 export const WALK_MS = 900
 const TAUNT_MS = 2200
 const BACK_MS = 800
+/** Thanops: the snap, once the stones have lit (the same as in his ultimate's gauntlet) */
+const SNAP_MS = 1350
 const VISIT_MS = WALK_MS + TAUNT_MS + BACK_MS
 /** tap a card within this long of being asked whose to visit */
 const PICK_MS = 5000
@@ -49,7 +54,7 @@ const ACT: Partial<Record<OpsStyle, { mood: OpsMood; act: string }>> = {
   warrior: { mood: 'angry', act: 'shout' },
   titan: { mood: 'win', act: 'snap' },
   spider: { mood: 'hello', act: 'hang' },
-  prime: { mood: 'hello', act: 'salute' },
+  prime: { mood: 'hello', act: 'honk' },
   brute: { mood: 'angry', act: 'pound' },
   ghost: { mood: 'smug', act: 'vanish' },
   anansi: { mood: 'smug', act: 'tale' },
@@ -57,6 +62,7 @@ const ACT: Partial<Record<OpsStyle, { mood: OpsMood; act: string }>> = {
   bat: { mood: 'smug', act: 'swoop' },
   queen: { mood: 'gotcha', act: 'rally' },
   addo: { mood: 'gotcha', act: 'vsign' },
+  goat: { mood: 'smug', act: 'shirt' },
 }
 const DANCE = { mood: 'giggle' as OpsMood, act: 'dance' }
 
@@ -264,7 +270,7 @@ function Visitor({ v }: { v: Visit }) {
   const el = useRef<HTMLDivElement>(null)
   const { play } = useSound()
   const [stage, setStage] = useState<'walk' | 'taunt' | 'back'>('walk')
-  const [geo, setGeo] = useState<{ size: number; below: boolean } | null>(null)
+  const [geo, setGeo] = useState<{ size: number; below: boolean; /** which side of the card it's standing */ side: number } | null>(null)
   const { mood, act } = ACT[v.look] ?? DANCE
 
   useLayoutEffect(() => {
@@ -280,7 +286,7 @@ function Visitor({ v }: { v: Visit }) {
     if (bx + side * size * 1.15 < size / 2 || bx + side * size * 1.15 > innerWidth - size / 2) side = -side
     const x1 = bx + side * size * 1.15
     const y1 = b.top + b.height / 2
-    setGeo({ size, below: y1 < 140 })
+    setGeo({ size, below: y1 < 140, side })
 
     const at = (x: number, y: number) => `translate(${x}px, ${y}px) translate(-50%, -50%)`
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -292,7 +298,11 @@ function Visitor({ v }: { v: Visit }) {
       })
     const there = el.current.animate(calm ? [{ transform: at(x1, y1) }] : hops(x0, y0, x1, y1), { duration: WALK_MS, easing: 'linear', fill: 'forwards' })
     play('whoosh')
-    const t1 = setTimeout(() => setStage('taunt'), WALK_MS)
+    const t1 = setTimeout(() => {
+      setStage('taunt')
+      if (act === 'honk') play('horn')
+    }, WALK_MS)
+    const snap = act === 'snap' ? setTimeout(() => play('snap'), WALK_MS + SNAP_MS) : undefined
     let home: Animation | undefined
     const t2 = setTimeout(() => {
       setStage('back')
@@ -303,6 +313,7 @@ function Visitor({ v }: { v: Visit }) {
       home?.cancel()
       clearTimeout(t1)
       clearTimeout(t2)
+      clearTimeout(snap)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -310,7 +321,11 @@ function Visitor({ v }: { v: Visit }) {
   const face: OpsMood = stage === 'taunt' ? mood : stage === 'walk' ? 'smug' : 'gotcha'
   return (
     <div ref={el} className={`taunt__ops${stage === 'taunt' ? ` taunt__ops--${act}` : ''}`} style={{ '--s': `${geo?.size ?? 40}px` } as CSSProperties}>
-      {v.paper ? <PaperHead who={PAPER[v.look]} mood={face} size={geo?.size ?? 40} wear={v.wear} /> : <OpsFace look={v.look} mood={face} size={geo?.size ?? 40} wear={v.wear} />}
+      {stage === 'taunt' && act === 'honk' ? (
+        <span className="taunt__truck" style={{ '--side': geo?.side ?? 1 } as CSSProperties}><TruckArt width={(geo?.size ?? 40) * 1.7} /></span>
+      ) : v.paper ? <PaperHead who={PAPER[v.look]} mood={face} size={geo?.size ?? 40} wear={v.wear} /> : <OpsFace look={v.look} mood={face} size={geo?.size ?? 40} wear={v.wear} />}
+      {stage === 'taunt' && act === 'snap' && <span className="taunt__gauntlet" style={{ '--side': geo?.side ?? 1 } as CSSProperties}><GauntletArt size={(geo?.size ?? 40) * 0.8} /></span>}
+      {stage === 'taunt' && act === 'shirt' && <span className="taunt__shirt"><ShirtArt /></span>}
       {stage === 'taunt' && (
         <span className={`taunt__said${geo?.below ? ' taunt__said--below' : ''}`}>
           <b>{v.mine ? 'You' : v.name}</b> {tauntLine(v.look, v.n)}

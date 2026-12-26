@@ -149,7 +149,7 @@ export function AddoD({ mood }: { mood: OpsMood }) {
 
 /** What Addo D says: the statesman, formal and warm, with the lines Ghana knows him for. */
 export const ADDOD_LINES: Lines = {
-  taunt: ['Fellow Ghanaians'],
+  taunt: ['Fellow Ghanaians', 'We have the men', 'Four more to do more'],
   taunted: ['I have been through tougher campaigns', 'Order, order'],
   ulted: ['Noted, my brother', 'I have survived worse'],
   hello_easy: ['Akwaaba, my good friend', 'Let us play in peace'],

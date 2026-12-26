@@ -29,6 +29,8 @@ export const ADDED: Record<string, string> = {
   tilapia: '2026-12-26',
   ball: '2026-12-26',
   fufu: '2026-12-26',
+  // a new character
+  goat: '2026-12-26',
 }
 const NEW_DAYS = 3
 

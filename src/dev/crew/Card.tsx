@@ -17,6 +17,7 @@ const ABOUT: Record<string, [title: string, line: string, fact: string]> = {
   batops: ['The Detective', 'It’s kente on the inside.', 'Throws batarangs'],
   yaa: ['The Queen Mother', 'If you won’t go forward, she will.', 'Throws an Asante stool'],
   addo: ['The President', 'Reads the board, then reads you.', 'Throws textbooks'],
+  goat: ['The Number 10', 'Walks for ten minutes. Then it’s over.', 'Throws golden balls'],
 }
 
 export function Card({ who, n, mood }: { who: PaperCharacter; n: number; mood: Mood }) {

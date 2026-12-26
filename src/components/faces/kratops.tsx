@@ -82,7 +82,7 @@ export function Kratops({ mood }: { mood: OpsMood }) {
 
 /** What Kratops says: few words, all of them stern. */
 export const KRATOPS_LINES: Lines = {
-  taunt: ['BOY.', 'Kneel', 'Is this your best?'],
+  taunt: ['The gods were harder', 'Kneel', 'Is this your best?'],
   taunted: ['Leave my card', 'Do not test me', 'BOY. Out.'],
   ulted: ['You will pay for that', 'Hm. Again, boy'],
   hello_easy: ['Ready, boy?', 'Let us begin'],

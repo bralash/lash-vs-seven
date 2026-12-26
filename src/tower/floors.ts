@@ -61,8 +61,10 @@ const FIGHTS: Record<string, Fight> = {
 
 const NAMES: Partial<Record<OpsStyle, string>> = {
   bot: 'Bot', cyclops: 'Cyclops', die: 'Die', prime: 'Opstimus', warrior: 'Kratops', titan: 'Thanops', spider: 'Spidops',
-  brute: 'Hulkops', ghost: 'Ghops', anansi: 'Anansops', trotro: 'Trotrops', bat: 'Batops', queen: 'Yaa Asantewops', addo: 'Addo D',
+  brute: 'Hulkops', ghost: 'Ghops', anansi: 'Anansops', trotro: 'Trotrops', bat: 'Batops', queen: 'Yaa Asantewops', addo: 'Addo D', goat: 'GOAT',
 }
+/** Characters who came after the hills opened, and the first season they can guard a camp: a season under way keeps the guardians it was dealt. */
+const JOINED: Partial<Record<OpsStyle, number>> = { goat: 684 } // January 2027
 const LEVELS: Level[] = ['easy', 'medium', 'medium', 'medium', 'medium', 'hard', 'hard', 'hard', 'hard']
 const REWARDS = [10, 20, 30, 40, 50, 60, 70, 85, 100]
 const CHECKPOINTS = new Set([4, 7])
@@ -127,7 +129,7 @@ export function floorsFor(season: number): Floor[] {
   if (season <= FIRST_SEASON) deal = SEASON_ONE
   else {
     const games = shuffle(SEASON_ONE.slice(1).map(([g]) => g), season)
-    const crew = shuffle(Object.keys(NAMES) as OpsStyle[], season * 7 + 3)
+    const crew = shuffle((Object.keys(NAMES) as OpsStyle[]).filter((look) => season >= (JOINED[look] ?? 0)), season * 7 + 3)
     deal = [['tictactoe', crew[0]], ...games.map((g, i): [string, OpsStyle] => [g, crew[i + 1]])]
   }
   const out = [...deal.map(([g, look], i) => floor(i + 1, FIGHTS[g], look)), BOSS]

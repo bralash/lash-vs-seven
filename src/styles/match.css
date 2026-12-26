@@ -542,7 +542,10 @@ html.scroll-locked .mt-banner.mt-banner--self {
 .mt-score__ops--ult-snap svg { filter: drop-shadow(0 0 5px #b98cff); }
 .mt-score__ops--ult-thwip svg { filter: drop-shadow(0 0 5px #ff4d57); }
 .mt-score__ops--ult-rollout svg { filter: drop-shadow(0 0 5px #5fd4ff); }
-.mt-score__ops--ult-airstrike svg { filter: drop-shadow(0 0 5px #e8291c); }
+.mt-score__ops--ult-smoke svg { filter: drop-shadow(0 0 5px #aeab86); }
+.mt-score__ops--ult-highroller svg { filter: drop-shadow(0 0 5px #f2c94c); }
+.mt-score__ops--ult-stare svg { filter: drop-shadow(0 0 6px #ff5a3c); }
+.mt-score__ops--ult-rocketfist svg { filter: drop-shadow(0 0 5px #47a5d6); }
 .mt-score__ops--ult-smash svg { filter: drop-shadow(0 0 5px #7dff3a); animation: ult-rage-face .14s steps(2) infinite; }
 .mt-score__ops--ult-static svg { animation: ult-fizz .12s steps(2) infinite; }
 @keyframes ult-fizz { 50% { translate: -1px 1px; filter: hue-rotate(90deg) saturate(2); } }
@@ -566,8 +569,10 @@ html.scroll-locked .mt-banner.mt-banner--self {
 .ult--rollout .ult__said strong { background: #8fb4ff; font-size: clamp(22px, 7vw, 38px); }
 .ult--static .ult__said { animation-delay: .5s; }
 .ult--smash .ult__said { animation-delay: .7s; }
-.ult--airstrike .ult__said { animation-delay: 1.6s; }
-.ult--airstrike .ult__said strong { background: #c9cdd2; }
+.ult--smoke .ult__said { animation-delay: 2s; }
+.ult--highroller .ult__said { animation-delay: 1.15s; }
+.ult--stare .ult__said { animation-delay: 1.1s; }
+.ult--rocketfist .ult__said { animation-delay: 1.45s; }
 .ult--smash .ult__said strong { background: #9be36b; }
 .ult__said strong { padding: 6px 16px 4px; border: var(--edge) solid var(--ink); background: var(--hit); box-shadow: 6px 6px 0 var(--ink); font: 400 clamp(28px, 9vw, 48px)/1.1 var(--display); text-align: center; rotate: -3deg; }
 .ult--snap .ult__said strong { background: #d9c2ff; font-size: clamp(20px, 6.5vw, 34px); }
@@ -604,12 +609,41 @@ html.scroll-locked .mt-banner.mt-banner--self {
 @keyframes ult-ring { 0% { opacity: 1; scale: .5; } 100% { opacity: 0; scale: 14; border-width: 1px; } }
 .ult-jump { animation: ult-jump .55s cubic-bezier(.3,1.6,.5,1) var(--ult-d, 0ms) both !important; }
 @keyframes ult-jump { 0% { translate: 0 0; } 30% { translate: 0 -14px; rotate: -4deg; } 60% { translate: 0 2px; rotate: 3deg; } 100% { translate: 0 0; rotate: 0deg; } }
-/* Airstrike: a red reticle shrinks onto the board, then three blasts go off one after another */
-.ult__reticle { position: absolute; left: var(--x); top: var(--y); display: flex; translate: -50% -50%; animation: ult-lock .9s cubic-bezier(.3,.7,.4,1) both, ult-tear .3s ease-in 1s both; }
-@keyframes ult-lock { 0% { scale: 2.4; opacity: 0; rotate: -30deg; } 40% { opacity: 1; } 100% { scale: 1; rotate: 0deg; } }
-.ult__blast { position: absolute; left: calc(var(--x) + var(--bx)); top: calc(var(--y) + var(--by)); width: 120px; height: 120px; border: var(--edge) solid var(--ink); border-radius: 50%; background: radial-gradient(circle, #fff 0 20%, #ffd23f 35%, #ff5a1f 60%, #6b6b6b 85%); translate: -50% -50%; opacity: 0; animation: ult-blast .7s ease-out both; animation-delay: calc(1s + var(--i) * .22s); }
-@keyframes ult-blast { 0% { opacity: 1; scale: .1; } 40% { opacity: 1; scale: 1.15; } 100% { opacity: 0; scale: 1.6; filter: grayscale(1) blur(4px); } }
-.ult__flash--blast { background: #fff; animation: ult-white .5s ease-out 1s both; }
+/* Smoke Screen (Ghops): a canister bounces onto the board, smoke swallows it, and he's behind you */
+.ult__canister { position: absolute; left: var(--x); top: var(--y); display: flex; translate: -50% -50%; animation: ult-canister .75s linear both, ult-tear .3s ease-in 1.4s forwards; }
+@keyframes ult-canister { 0% { translate: -50% -70vh; rotate: -400deg; animation-timing-function: ease-in; } 48% { translate: -50% -50%; rotate: -90deg; animation-timing-function: ease-out; } 66% { translate: -50% -130%; rotate: -20deg; animation-timing-function: ease-in; } 83%, 100% { translate: -50% -50%; rotate: 78deg; } }
+.ult__puff { position: absolute; left: var(--x); top: var(--y); opacity: 0; animation: ult-puff 2s ease-out calc(.75s + var(--i) * 32ms) both; }
+.ult__puff svg { display: block; width: 100%; height: auto; }
+@keyframes ult-puff { 0% { opacity: 0; translate: -50% -50%; scale: .1; } 14% { opacity: 1; } 32% { translate: calc(-50% + var(--px)) calc(-50% + var(--py)); scale: 1; rotate: 20deg; } 52% { opacity: 1; translate: calc(-50% + var(--px)) calc(-50% + var(--py) - 6px); scale: 1.04; rotate: 34deg; } 88%, 100% { opacity: 0; translate: calc(-50% + var(--px) * 1.25) calc(-50% + var(--py) * 1.25 - 20px); scale: .8; rotate: 50deg; } }
+.ult__behind { position: absolute; display: flex; translate: -50% -50%; animation: ult-behind 1.3s ease-out 1.8s both; }
+@keyframes ult-behind { 0% { opacity: 0; translate: calc(-50% + var(--side) * 26px) -40%; filter: brightness(.2); } 14% { opacity: 1; translate: -50% -50%; filter: brightness(.3); } 30%, 84% { opacity: 1; filter: none; rotate: calc(var(--side) * -9deg); } 100% { opacity: 0; translate: calc(-50% + var(--side) * 20px) -40%; } }
+/* High Roller (Die): a giant die tumbles on, stops on a six, the board jumps, and it rolls off */
+.ult__die { position: absolute; left: var(--x); top: calc(var(--y) - 10px); translate: -50% -50%; perspective: 700px; animation: ult-die 2.8s linear both; filter: drop-shadow(0 16px 12px #1c151255); }
+@keyframes ult-die { 0% { translate: calc(-50% - 75vw) -150%; animation-timing-function: ease-in; } 12% { translate: calc(-50% - 45vw) -40%; animation-timing-function: ease-out; } 20% { translate: calc(-50% - 26vw) -110%; animation-timing-function: ease-in; } 33%, 78% { translate: -50% -50%; animation-timing-function: ease-in; } 100% { translate: calc(-50% + 90vw) -30%; } }
+.ult__cube { position: relative; display: block; transform-style: preserve-3d; animation: ult-cube 2.8s linear both; }
+.ult__cube svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 9%; }
+@keyframes ult-cube { 0% { transform: rotateX(-740deg) rotateY(-520deg) rotateZ(-90deg); } 33% { transform: rotateX(-22deg) rotateY(-24deg) rotateZ(0deg); } 37% { transform: rotateX(-30deg) rotateY(-30deg); } 41%, 78% { transform: rotateX(-22deg) rotateY(-24deg); animation-timing-function: ease-in; } 100% { transform: rotateX(-60deg) rotateY(420deg) rotateZ(90deg); } }
+/* Laser Stare (Cyclops): her eye charges, then a beam burns a line back and forth over the board */
+.ult__charge { position: absolute; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle, #fff 0 12%, #ff8a5c 30%, #ff3b2f66 50%, transparent 68%); translate: -50% -50%; animation: ult-charge-up .6s ease-in both, ult-tear .2s ease-in 2s forwards; }
+@keyframes ult-charge-up { from { scale: 1.9; opacity: 0; } to { scale: .7; opacity: 1; } }
+.ult__laser { position: absolute; top: -5px; left: 0; width: 100px; height: 10px; background: linear-gradient(transparent, #ff3b2f 22%, #fff3d6 40% 60%, #ff3b2f 78%, transparent); transform-origin: 0 50%; animation: ult-laser 1.4s linear .6s both; }
+@keyframes ult-laser { 0% { opacity: 0; } 4%, 96% { opacity: 1; } 100% { opacity: 0; } }
+.ult__spark { position: absolute; top: 0; left: 0; display: flex; animation: ult-laser 1.4s linear .6s both; }
+.ult__spark svg { animation: ult-spark .12s steps(2) infinite; }
+@keyframes ult-spark { 50% { rotate: 22deg; scale: .78; } }
+.ult__scorch { position: absolute; inset: 0; }
+.ult__scorch path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: ult-crack 1.4s linear .6s forwards; }
+.ult__scorch path + path { animation: ult-crack 1.4s linear .6s forwards, ult-strand-go .7s ease-in 2s forwards; }
+/* before it starts, a round line cap would leave a dot */
+.ult__scorch { animation: ult-laser-on .01s linear .62s both; }
+@keyframes ult-laser-on { from { opacity: 0; } to { opacity: 1; } }
+/* Rocket Fist (Bot): it flies off her card, loops in round the board and lands one on it */
+.ult__rocket { position: absolute; top: 0; left: 0; display: flex; animation: ult-rocket-go .35s ease-in 2.1s both; }
+@keyframes ult-rocket-go { from { translate: 0 0; opacity: 1; } to { translate: 0 -70vh; opacity: 1; } }
+.ult__flame { transform-origin: 42px 35px; animation: ult-flame .1s steps(2) infinite; }
+@keyframes ult-flame { 50% { scale: .7 .85; } }
+.ult__pow { position: absolute; left: var(--x); top: var(--y); display: flex; translate: -50% -50%; opacity: 0; animation: ult-pow 1s ease-out 1.23s forwards; }
+@keyframes ult-pow { 0% { opacity: 1; scale: .15; } 22% { opacity: 1; scale: 1.1; rotate: 12deg; } 34%, 72% { opacity: 1; scale: 1; rotate: 8deg; } 100% { opacity: 0; scale: 1.15; } }
 /* Static: the robots fizz the screen */
 .ult__noise { position: absolute; inset: 0; opacity: .5; mix-blend-mode: multiply; animation: ult-noise 1s steps(1) both; }
 @keyframes ult-noise { 0% { opacity: .55; } 30% { opacity: .35; } 60% { opacity: .6; } 99% { opacity: .3; } 100% { opacity: 0; } }
@@ -620,7 +654,7 @@ html.scroll-locked .mt-banner.mt-banner--self {
 .ult__chip b { font-weight: 500; }
 .ult__chip button { flex: none; padding: 4px 8px; border: 2px solid var(--ink); background: var(--hit); font: 500 11px/1.2 var(--mono); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
-  .ult__axe, .ult__crack, .ult__speck, .ult__noise, .ult__strand, .ult__truck, .ult__tracks, .ult__fist, .ult__ring, .ult__reticle, .ult__blast, .ult__threads, .ult__pot, .ult__gold, .ult__tro, .ult__skid, .ult__dust, .ult__stop, .ult__beam, .ult__bats, .ult__drum, .ult__warrior, .ult__cap { display: none; }
+  .ult__axe, .ult__crack, .ult__speck, .ult__noise, .ult__strand, .ult__truck, .ult__tracks, .ult__fist, .ult__ring, .ult__canister, .ult__laser, .ult__spark, .ult__charge, .ult__rocket, .ult__threads, .ult__pot, .ult__gold, .ult__tro, .ult__skid, .ult__dust, .ult__stop, .ult__beam, .ult__bats, .ult__drum, .ult__warrior, .ult__cap, .ult__ball, .ult__ticker { display: none; }
   .ult__web { animation: none; }
   .ult-dust { animation-duration: .01s !important; }
 }
@@ -644,8 +678,15 @@ html.scroll-locked .mt-banner.mt-banner--self {
 .taunt__ops--hang > svg { rotate: 180deg; animation: taunt-sway 1s ease-in-out infinite alternate; transform-origin: 50% -40%; }
 .taunt__ops--hang::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 1.5px; height: 60vh; background: #fff; box-shadow: 0 0 0 .5px var(--ink); }
 @keyframes taunt-sway { from { rotate: 170deg; } to { rotate: 190deg; } }
-.taunt__ops--salute > svg { animation: taunt-bow 1.1s ease-in-out both; }
-@keyframes taunt-bow { 40%, 70% { rotate: 14deg; translate: 0 3px; } }
+/* Opstimus folds up into a tiny truck, facing their card, and honks */
+.taunt__truck { display: flex; translate: calc(var(--side) * var(--s) * .25) 0; scale: calc(var(--side) * -1) 1; }
+.taunt__truck svg { animation: taunt-truck .35s var(--ease-snap, ease-out) both, taunt-honk .16s ease-in-out .35s infinite alternate; transform-origin: 30% 100%; }
+@keyframes taunt-truck { from { scale: .3 1.5; rotate: -30deg; } to { scale: 1; rotate: 0deg; } }
+@keyframes taunt-honk { to { translate: 2px -2px; rotate: -2deg; } }
+/* Thanops holds the gauntlet up, the stones light, he snaps, and the face he came for crumbles and comes back */
+.taunt__gauntlet { position: absolute; left: calc(50% + var(--side) * var(--s) * .62); top: 50%; display: flex; translate: -50% -50%; animation: ult-snap-hand .3s ease-in-out 1.25s; }
+.mt-score__ops--snapped svg { animation: taunted .14s steps(2) infinite, taunt-dusted 1.1s ease-in-out 2.25s both; }
+@keyframes taunt-dusted { 0%, 100% { opacity: 1; filter: none; } 12% { opacity: .15; filter: grayscale(1) blur(2px); } 22% { opacity: .8; } 34%, 66% { opacity: .06; filter: grayscale(1) blur(4px); translate: 6px -5px; } 82% { opacity: .7; } }
 .taunt__ops--dance > svg { animation: taunt-dance .3s steps(2) infinite; }
 .taunt__ops--vanish > svg { animation: taunt-vanish .7s steps(1) infinite; }
 @keyframes taunt-vanish { 0%, 40% { opacity: 1; } 45%, 60% { opacity: .1; translate: 4px 0; } 65%, 100% { opacity: 1; translate: 0 0; } }
@@ -659,7 +700,7 @@ html.scroll-locked .mt-banner.mt-banner--self {
 .taunt__pick { position: fixed; bottom: max(20px, env(safe-area-inset-bottom)); left: 50%; z-index: 66; display: flex; align-items: center; gap: 10px; translate: -50% 0; width: max-content; padding: 6px 6px 6px 12px; border: var(--edge) solid var(--ink); background: var(--hit); box-shadow: var(--shadow-sm); font: 500 12px/1.3 var(--mono); animation: react-in .32s var(--ease-snap, ease-out) both; }
 .taunt__pick button { padding: 4px 8px; border: 2px solid var(--ink); background: var(--slot); font: 500 11px/1.2 var(--mono); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
-  .taunt__ops > svg { animation: none !important; }
+  .taunt__ops > svg, .taunt__truck svg { animation: none !important; }
 }
 
 /* Anansops' gum: the face is gummed up and stretched, then springs back */
@@ -804,6 +845,39 @@ html.scroll-locked .mt-banner.mt-banner--self {
 @keyframes ult-chalk { 0% { translate: -50% -100vh; rotate: -6deg; } 28% { translate: -50% -50%; rotate: 2deg; } 33% { rotate: -1deg; } 38%, 86% { translate: -50% -50%; rotate: 0deg; opacity: 1; } 100% { translate: -50% -50%; opacity: 0; } }
 .ult__cap { position: absolute; left: calc(var(--x) + var(--cx) * 260px); top: calc(var(--y) + 120px); display: flex; opacity: 0; animation: ult-cap 1.5s cubic-bezier(.2,.8,.5,1) both; animation-delay: calc(1.25s + var(--i) * 50ms); }
 @keyframes ult-cap { 0% { opacity: 0; translate: -50% 0; rotate: 0deg; } 6% { opacity: 1; } 55% { translate: -50% -260px; rotate: var(--rot); } 85% { opacity: 1; } 100% { opacity: 0; translate: -50% -180px; rotate: calc(var(--rot) * 3); } }
+
+/* GOAT's golden ball: it clangs off the head, which rocks back with stars going round */
+.mt-score__ops--goldball svg { animation: ops-header .8s ease-out; transform-origin: bottom center; }
+.throw__splat--goldball { inset: -8px; }
+
+/* GOAT's taunt: he holds his shirt up in front of them, name and number out */
+.taunt__ops--shirt > svg { animation: taunt-bob .5s ease-in-out infinite alternate; }
+.taunt__shirt { position: absolute; left: 50%; top: 52%; width: calc(var(--s) * 1.5); translate: -50% 0; transform-origin: 50% 0; animation: taunt-shirt .35s var(--ease-snap, ease-out) both; }
+.taunt__shirt svg { display: block; width: 100%; height: auto; animation: taunt-shirt-show .5s ease-in-out .35s infinite alternate; }
+@keyframes taunt-shirt { from { scale: 1 .1; opacity: 0; } to { scale: 1 1; opacity: 1; } }
+@keyframes taunt-shirt-show { from { rotate: -3deg; } to { rotate: 3deg; translate: 0 -2px; } }
+/* words under the shirt, not on it */
+.taunt__ops--shirt .taunt__said--below { top: calc(100% + 10px + var(--s) * .9); }
+
+/* Golazo (GOAT): the goal goes up over the board, the ball weaves in from his card and bends into the
+   top corner while the keeper dives the wrong way, and paper comes down from the stands */
+.ult--golazo .ult__said { animation-delay: 1.65s; }
+.ult--golazo .ult__said strong { background: #a5d8f5; }
+.mt-score__ops--ult-golazo svg { filter: drop-shadow(0 0 5px #7cc3ee); }
+.ult__goal { position: absolute; left: var(--x); top: var(--y); display: flex; width: var(--w); translate: -50% -50%; animation: ult-goal .4s var(--ease-snap, ease-out) both, ult-tear .3s ease-in 2.4s forwards; }
+@keyframes ult-goal { from { opacity: 0; scale: .6; translate: -50% -20%; } to { opacity: 1; scale: 1; translate: -50% -50%; } }
+.ult__net { transform-box: fill-box; transform-origin: 88% 22%; animation: ult-net-bulge .7s ease-out 1.5s both; }
+@keyframes ult-net-bulge { 0% { scale: 1; } 20% { scale: 1.07 1.12; translate: 4px -3px; } 50% { scale: .98; } 100% { scale: 1; } }
+.ult__keeper { position: absolute; left: 50%; bottom: 1%; width: 34%; translate: -50% 0; transform-origin: 50% 90%; animation: ult-keeper .5s cubic-bezier(.2,.7,.4,1) 1.2s both; }
+@keyframes ult-keeper { 0% { rotate: 0deg; } 100% { translate: -85% 0; rotate: -68deg; } }
+.ult__ball { position: absolute; top: 0; left: 0; display: flex; will-change: transform; animation: ult-strand-go .25s ease-in 2.45s forwards; }
+/* full time: the goal comes down and he lifts his World Cup in a blaze of light */
+.ult__lift { position: absolute; left: var(--x); top: calc(var(--y) - 24px); width: var(--w); translate: -50% -50%; animation: ult-lift .5s var(--ease-snap, ease-out) 2.65s both; }
+.ult__lift::before { content: ''; position: absolute; inset: -22%; border-radius: 50%; background: repeating-conic-gradient(#ffe39a 0 12deg, #fff6d9 12deg 24deg); -webkit-mask: radial-gradient(circle, #000 45%, transparent 70%); mask: radial-gradient(circle, #000 45%, transparent 70%); animation: taunt-rays 9s linear infinite; }
+.ult__lift svg { position: relative; display: block; width: 100%; height: auto; }
+@keyframes ult-lift { from { opacity: 0; scale: .5; translate: -50% -10%; } to { opacity: 1; scale: 1; translate: -50% -50%; } }
+.ult__ticker { position: absolute; top: -14px; width: 9px; height: 13px; opacity: 0; animation: ult-ticker 1.7s linear 2 both; animation-delay: calc(1.5s + var(--i) * 18ms); }
+@keyframes ult-ticker { 0% { opacity: 1; } 100% { opacity: 1; translate: 18px 102vh; rotate: 540deg; } }
 
 /* ── HUD for three or four players ─────────────────────── */
 /* phones: the cards two by two either side of the clock; wide screens: one row with the clock in the middle */
