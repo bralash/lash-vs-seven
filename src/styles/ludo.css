@@ -31,6 +31,25 @@ html:has(.ldt) { --place: #7a4128; }
 .ldt-bar--go { background: var(--yard); color: var(--on); cursor: pointer; }
 .ldt-bar--go:active { scale: .96; }
 .ldt-bar:focus-visible { outline: 3px solid #1c1512; outline-offset: 2px; }
+/* dice in hand, when there's more than one: tap to choose which to use */
+.ldt-hand { display: flex; flex: 0 1 auto; gap: 6px; min-width: 0; }
+.ldt-pip { flex: 0 1 46px; width: 46px; min-width: 26px; aspect-ratio: 1; padding: 5px; border: 3px solid transparent; border-radius: 12px; background: #fffaf0; color: #1c1512; opacity: .62; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: translate .12s, opacity .12s; }
+.ldt-pip svg { display: block; width: 100%; fill: currentColor; }
+.ldt-pip[aria-pressed="true"] { border-color: #1c1512; opacity: 1; translate: 0 -3px; }
+.ldt-pip:disabled { opacity: .85; cursor: default; }
+.ldt-pip:focus-visible { outline: 3px solid #1c1512; outline-offset: 2px; }
+.ldt-hand + .ldt-bar { min-width: 0; padding-inline: 12px; font-size: 17px; }
+/* kick, or leave them? Over the plates under the board, so the board stays in sight */
+.ldt:has(.ldt-ask) .ldt-foot { visibility: hidden; }
+.chm--room > .ldt-ask { position: relative; z-index: 3; margin-top: -70px; grid-row: bl-start / foot-end; grid-column: 1 / -1; align-self: end; justify-self: center; width: min(100%, 460px); padding: 8px 10px 10px; border-radius: 22px; background: #fffaf0; color: #1c1512; font-family: "Bricolage Grotesque", system-ui, sans-serif; box-shadow: 0 6px 22px rgb(40 18 6 / .35); }
+.ldt-ask__top { display: flex; justify-content: center; align-items: center; min-height: 28px; padding: 0 34px; font-size: 17px; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+.ldt-ask__close { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: 0; background: none; color: inherit; font-size: 16px; cursor: pointer; }
+.ldt-ask__row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 6px; }
+.ldt-ask__btn { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 5px 6px; border: 0; border-radius: 14px; background: #ecdcbc; color: #1c1512; font: 500 13px/1.15 "Bricolage Grotesque", system-ui, sans-serif; text-align: center; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.ldt-ask__btn b { font-size: 16px; letter-spacing: -.02em; }
+.ldt-ask__btn--kick { background: #c81f12; color: #fff; }
+.ldt-ask__btn:active { scale: .97; }
+.ldt-ask__btn:focus-visible, .ldt-ask__close:focus-visible { outline: 3px solid #1c1512; outline-offset: 2px; }
 .ldt-heads { position: absolute !important; left: -9999px; top: 0; }
 .ldt .ldt-foot .ld-die { flex: none; }
 .play .ldt.ldt--flat { --ch-room: 260px; }
@@ -48,6 +67,9 @@ html:has(.ldt) { --place: #7a4128; }
   .chm--room.ldt { --ch-room: 212px; gap: 4px 6px; }
   .play .chm.ldt .ldt-plate .mt-score { min-height: 40px; }
   .ldt-bar { min-height: 46px; }
+  .ldt-pip { flex-basis: 40px; width: 40px; padding: 4px; }
+  .ldt-foot { gap: 8px; }
+  .ldt-hand + .ldt-bar { font-size: 15px; }
 }
 @media (width < 900px) {
   .play .chm.ldt .mt-score__name { font-size: 15px; }
@@ -60,6 +82,7 @@ html:has(.ldt) { --place: #7a4128; }
 @media (width >= 900px) {
   html.scroll-locked:has(.ldt) .mt-banner.mt-away { top: 12px; bottom: auto; }
   .play .chm--room.ldt { --ch-room: 160px; --ch-tall: .9; --ch-max: calc(100vw - 500px) !important; grid-template: "tl stage tr" 1fr "bl stage br" 1fr "foot foot foot" auto / minmax(0, 1fr) auto minmax(0, 1fr); align-content: start; }
+  .chm--room > .ldt-ask { grid-area: foot; }
   .ldt .ldt-plate { width: min(100%, 230px); margin-block: 40px; }
   .ldt-plate--tl, .ldt-plate--bl { justify-self: end !important; }
   .ldt-plate--tr, .ldt-plate--br { justify-self: start !important; }
@@ -70,6 +93,7 @@ html:has(.ldt) { --place: #7a4128; }
 @media (width < 900px) and (orientation: landscape) and (height < 500px) {
   .play .chm--room.ldt { --ch-room: 76px; --ch-tall: .92; --ch-max: calc(100vw - 336px) !important; grid-template: "tl tr stage" auto "bl br stage" auto "foot foot stage" 1fr / 150px 150px minmax(0, 1fr); gap: 6px 10px; }
   .ldt-foot { align-items: start; }
+  .chm--room > .ldt-ask { grid-column: bl-start / br-end; align-self: start; }
   .play .chm.ldt .mt-score__name { font-size: 13.5px; }
   .play .chm.ldt .ldt-plate .mt-score { padding-right: 5px; }
 }

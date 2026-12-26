@@ -1,11 +1,16 @@
 import { BOT_SEAT, pick, squash, type Brain, type Level, type Moment, type OpsSense, type Said } from '../../match/bot'
 import type { Seat } from './engine'
-import { HOME, backKick, colorsOf, homeCount, move, movable, other, roll, type Color, type Live } from './engine'
+import { HOME, colorsOf, handOf, homeCount, mayRollAgain, move, other, plays, roll, type Live, type Play } from './engine'
 import type { LudoState } from './LudoMatch'
 
 /** How often Ops just moves any token; whether she looks at what you could hit next. */
 const SLIP: Record<Level, number> = { easy: 0.45, medium: 0.1, hard: 0 }
 const CAREFUL: Record<Level, boolean> = { easy: false, medium: false, hard: true }
+/** How often she takes a six's extra roll before moving. It never costs anything (the six keeps), so Hard always does. */
+const HOLD: Record<Level, number> = { easy: 0.25, medium: 0.7, hard: 1 }
+/** with several dice in hand: positions kept at each step of working out the turn, and how many are looked at closely */
+const WIDE = 60
+const CLOSE = 30
 
 /** home column starts here (as in the engine): nobody can touch a token past it */
 const COLUMN = 52
@@ -21,19 +26,8 @@ function worth(live: Live, seat: Seat): number {
 /** the race from `seat`'s side: their lead over the other player */
 const standing = (live: Live, seat: Seat) => worth(live, seat) - worth(live, other(seat))
 
-interface Option {
-  c: Color
-  i: number
-  dir: 'forward' | 'back'
-}
-
-function options(live: Live): Option[] {
-  const v = live.die?.v ?? 0
-  return movable(live).flatMap(({ c, i }) => [
-    { c, i, dir: 'forward' as const },
-    ...(backKick(live, c, i, v) !== null ? [{ c, i, dir: 'back' as const }] : []),
-  ])
-}
+/** `seat` about to move with just this one roll */
+const with1 = (live: Live, seat: Seat, v: number): Live => ({ ...live, turn: seat, rolled: true, hand: [v], again: v === 6, die: { v, s: seat, n: 0 } })
 
 /**
  * What the other player could take off `seat` on their next roll, on average: for each die value,
@@ -45,10 +39,10 @@ function exposure(live: Live, seat: Seat): number {
   const base = worth(live, seat)
   let total = 0
   for (let v = 1; v <= 6; v++) {
-    const rolled: Live = { ...live, turn: them, rolled: true, die: { v, s: them, n: 0 } }
+    const rolled = with1(live, them, v)
     let worst = 0
-    for (const o of options(rolled)) {
-      const after = move(rolled, them, o.c, o.i, o.dir)
+    for (const p of plays(rolled)) {
+      const after = move(rolled, them, p)
       if (after) worst = Math.max(worst, base - worth(after, seat))
     }
     total += worst
@@ -56,30 +50,53 @@ function exposure(live: Live, seat: Seat): number {
   return total / 6
 }
 
-/** The moves tied for best with the die showing. */
-export function bestMoves(live: Live, seat: Seat, level: Level): Option[] {
-  const scored = options(live).map((o) => {
-    const after = move(live, seat, o.c, o.i, o.dir)!
-    let s = standing(after, seat)
-    // a six means she goes again, so danger only counts once the turn passes
-    if (CAREFUL[level] && after.turn !== seat && after.winner === undefined) s -= 1.5 * exposure(after, seat)
-    return { o, s }
-  })
-  const top = Math.max(...scored.map((x) => x.s))
-  return scored.filter((x) => x.s >= top - 1e-9).map((x) => x.o)
+/** the same tokens in the same places with the same dice left, whichever of them got there first */
+const spotKey = (live: Live) => colorsOf(live, BOT_SEAT).concat(colorsOf(live, other(BOT_SEAT))).map((c) => [...(live.tokens[c] ?? [])].sort((a, b) => a - b).join()).join('/') + '|' + handOf(live).join() + live.turn
+
+/**
+ * The best first move with the dice in hand, playing the whole hand out: which dice go to which token,
+ * together or apart, and whether each kick is worth it (a line kick can cost her most of a lap).
+ */
+export function bestMoves(live: Live, seat: Seat, level: Level): Play[] {
+  type Line = { first: Play; at: Live; s: number }
+  let open: Line[] = [{ first: null as unknown as Play, at: live, s: 0 }]
+  const done: Line[] = []
+  while (open.length) {
+    const next = new Map<string, Line>()
+    for (const l of open)
+      for (const p of plays(l.at)) {
+        const at = move(l.at, seat, p)
+        if (!at) continue
+        const line = { first: l.first ?? p, at, s: standing(at, seat) }
+        const key = spotKey(at)
+        if (!next.has(key)) next.set(key, line)
+      }
+    open = []
+    for (const l of [...next.values()].sort((a, b) => b.s - a.s).slice(0, WIDE)) (l.at.rolled && l.at.turn === seat && l.at.winner === undefined ? open : done).push(l)
+  }
+  if (CAREFUL[level]) {
+    done.sort((a, b) => b.s - a.s)
+    done.splice(CLOSE)
+    // with a roll still to come she goes again, so danger only counts once the turn passes
+    for (const l of done) if (l.at.turn !== seat && l.at.winner === undefined) l.s -= 1.5 * exposure(l.at, seat)
+  }
+  const top = Math.max(...done.map((l) => l.s))
+  return done.filter((l) => l.s >= top - 1e-9).map((l) => l.first)
 }
 
 export const ludoBrain: Brain = (state, level) => {
   const live = (state as unknown as LudoState).live
   if (!live || live.winner !== undefined || live.turn !== BOT_SEAT) return null
-  if (!live.rolled) {
+  // a six's extra roll first, unless a move wins it now
+  const wins = plays(live).find((p) => move(live, BOT_SEAT, p)?.winner === BOT_SEAT)
+  if (!live.rolled || (!wins && mayRollAgain(live) && Math.random() < HOLD[level])) {
     const v = 1 + Math.floor(Math.random() * 6)
     return (cur: Live) => roll(cur, BOT_SEAT, v)
   }
-  const opts = options(live)
+  const opts = plays(live)
   if (!opts.length) return null
-  const o = Math.random() < SLIP[level] ? pick(opts) : pick(bestMoves(live, BOT_SEAT, level))
-  return (cur: Live) => move(cur, BOT_SEAT, o.c, o.i, o.dir)
+  const p = wins ?? (Math.random() < SLIP[level] ? pick(opts) : pick(bestMoves(live, BOT_SEAT, level)))
+  return (cur: Live) => move(cur, BOT_SEAT, p)
 }
 
 /** How the race looks to Ops, for her reactions: the race standing she plays by, knocks home, and her rolls. */
@@ -110,11 +127,11 @@ export const ludoSense: OpsSense = {
 
 /** What `seat`'s best move with a roll of `v` would do from `before` (a position waiting for their roll). */
 function rollOutcome(before: Live, seat: Seat, v: number): { value: number; hit: boolean; home: boolean } {
-  const rolled: Live = { ...before, turn: seat, rolled: true, die: { v, s: seat, n: 0 } }
+  const rolled = with1(before, seat, v)
   let best = { value: standing(before, seat), hit: false, home: false }
   let first = true
-  for (const o of options(rolled)) {
-    const after = move(rolled, seat, o.c, o.i, o.dir)
+  for (const p of plays(rolled)) {
+    const after = move(rolled, seat, p)
     if (!after) continue
     const value = standing(after, seat)
     if (first || value > best.value)

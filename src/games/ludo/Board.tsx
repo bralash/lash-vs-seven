@@ -222,6 +222,15 @@ export function LudoBoard({ colors, bottom, tokens, pickable, selected, dests, p
 
 const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }
 
+/** one flat face, for the dice in hand */
+export function Pips({ v }: { v: number }) {
+  return (
+    <svg viewBox="0 0 3 3" aria-hidden="true">
+      {(PIPS[v] ?? []).map((k) => <circle key={k} cx={(k % 3) + 0.5} cy={Math.floor(k / 3) + 0.5} r={0.33} />)}
+    </svg>
+  )
+}
+
 function DieFace({ v }: { v: number }) {
   return (
     <span className={`ld-die__face ld-die__face--${v}`}>

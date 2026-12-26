@@ -7,10 +7,11 @@ import { preload3D, useScene3D } from '../../match/board3d/useScene3D'
 import { usePlayerLook, usePlayerWear } from '../../match/looks'
 import { ScoreCard } from '../../match/ScoreCard'
 import type { Seated } from '../../match/types'
-import { Die3D, LudoBoard, type Dest, type TokenView } from './Board'
+import { Die3D, LudoBoard, Pips, type Dest, type TokenView } from './Board'
 import type { LudoScene, Noise } from './board3d/scene'
-import { HOME, YARD, allColors, colorsOf, exitBlocked, homeCount, move, orderOf, progress, roll, type Color, type Live, type Seat } from './engine'
-import { PAINT, cornerOf, doing, homeOf, keyOf, oneWay, turnFor, waysOf, type Way } from './ways'
+import { HOME, YARD, allColors, canRoll as rollable, colorsOf, exitBlocked, handOf, homeCount, move, orderOf, progress, roll, seatOf, spend, type Color, type Live, type Seat } from './engine'
+import { Ask } from './Ask'
+import { PAINT, cornerOf, doing, homeOf, keyOf, landings, oneWay, sameMove, turnFor, waysOf, type Way } from './ways'
 
 const load = () => import('./board3d/scene')
 export const preloadBarber = () => preload3D(load)
@@ -20,6 +21,8 @@ const SOUND: Record<Noise, Parameters<ReturnType<typeof useSound>['play']>[0]> =
 const ALONE_MS = 260
 /** a tap this many squares away still counts: a square is ~22px on a phone */
 const REACH = 1.35
+/** with a six in hand, a tap this close to the die (in the middle of the yard) rolls it again */
+const DIE_REACH = 1.15
 /** on the flat board: how long the die tumbles, and a token takes per square */
 const SHAKE_MS = 650
 const STEP_MS = 110
@@ -52,6 +55,10 @@ export function LudoTable({ live, match, seats, me, hands, on, change, onEnd }: 
   const [shown, setShown] = useState({ key, live })
   const [beat, setBeat] = useState<Noise | null>(null)
   const [held, setHeld] = useState<{ c: Color; i: number } | null>(null)
+  /** which of the dice in hand are being used (places in the hand), once they've chosen */
+  const [using, setUsing] = useState<number[] | null>(null)
+  /** a move that could kick, waiting to hear whether it should */
+  const [asked, setAsked] = useState<Way | null>(null)
   const now = useRef({ sound, match })
   now.current = { sound, match }
 
@@ -66,6 +73,8 @@ export function LudoTable({ live, match, seats, me, hands, on, change, onEnd }: 
   useLayoutEffect(() => {
     setBeat(null)
     setHeld(null)
+    setUsing(null)
+    setAsked(null)
     scene?.set(live, match)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, key])
@@ -122,11 +131,40 @@ export function LudoTable({ live, match, seats, me, hands, on, change, onEnd }: 
   const who = live.turn
   const over = live.winner !== undefined
   const free = settled && on && !over && hands && (me === null || who === me)
-  const canRoll = free && !live.rolled
+  const canRoll = free && rollable(live)
   const ways = useMemo(() => (free && live.rolled ? waysOf(live) : []), [free, key]) // eslint-disable-line react-hooks/exhaustive-deps
-  const lone = ways.length > 0 && oneWay(ways, live)
-  const offered = useMemo(() => (lone ? [] : held ? ways.filter((w) => w.c === held.c && w.i === held.i) : ways), [ways, lone, held])
-  useLayoutEffect(() => scene?.mark({ ways: offered, roll: canRoll }), [scene, offered, canRoll])
+  /** a six in hand and its roll not taken: moving now and rolling first are both open */
+  const both = canRoll && ways.length > 0
+  const lone = !both && ways.length > 0 && oneWay(ways, live)
+
+  // the dice in hand: with more than one, they say which to use; to begin with, whatever kicks, or a six for the yard, or the lot
+  const hand = handOf(settled ? live : shown.live)
+  const chosen = useMemo(() => {
+    if (using) return using
+    const all = hand.map((_, k) => k)
+    const sum = hand.reduce((a, b) => a + b, 0)
+    const n = ways.find((w) => w.kicks.length)?.n ?? ways.find((w) => live.tokens[w.c]?.[w.i] === 0)?.n ?? (ways.some((w) => w.n === sum) ? sum : ways[0]?.n)
+    if (n === undefined) return []
+    const left = spend(hand, n) ?? []
+    return all.filter((k) => {
+      const at = left.indexOf(hand[k])
+      if (at >= 0) left.splice(at, 1)
+      return at < 0
+    })
+  }, [using, ways]) // eslint-disable-line react-hooks/exhaustive-deps
+  const total = chosen.reduce((t, k) => t + hand[k], 0)
+  const usable = useMemo(() => ways.filter((w) => w.n === total), [ways, total])
+  const moves = useMemo(() => landings(usable), [usable])
+  /** the one move there is could kick: straight to the question */
+  const only = !both && hand.length === 1 && moves.length === 1 && !lone ? moves[0] : null
+  const asking = asked ?? only
+  const answers = useMemo(() => (asking ? usable.filter((w) => sameMove(w, asking)) : []), [asking, usable])
+  const offered = useMemo(
+    () => (lone ? [] : asking ? answers : held ? moves.filter((w) => w.c === held.c && w.i === held.i) : moves),
+    [moves, lone, held, asking, answers],
+  )
+  // again whenever a position has been played out: the board drops its marks for each new one, the first after a refresh too
+  useLayoutEffect(() => scene?.mark({ ways: offered, roll: canRoll && !asking }), [scene, offered, canRoll, asking, shown])
 
   const end = useRef(onEnd)
   end.current = onEnd
@@ -139,16 +177,34 @@ export function LudoTable({ live, match, seats, me, hands, on, change, onEnd }: 
     // an even chance of each: 252 is the last multiple of six in a byte
     let r = 255
     while (r >= 252) r = crypto.getRandomValues(new Uint8Array(1))[0]
-    change((l) => roll(l, who, 1 + (r % 6)))
+    change((l) => (same(l) ? roll(l, who, 1 + (r % 6)) : undefined))
   }
-  const go = (w: Way) => {
+  /** nothing has happened since what's on the screen: after a six, a second quick tap would roll or move again */
+  const same = (l: Live) => (l.die?.n ?? 0) === (live.die?.n ?? 0) && (l.last?.n ?? 0) === (live.last?.n ?? 0)
+  const play = (w: Way) => {
     setHeld(null)
-    change((l) => move(l, who, w.c, w.i, w.back ? 'back' : 'forward'))
+    setAsked(null)
+    change((l) => (same(l) ? move(l, who, w) : undefined))
+  }
+  /** make this move, or ask first if there's a kick to decide on */
+  const go = (w: Way) => {
+    const its = usable.filter((x) => sameMove(x, w))
+    if (its.length > 1) {
+      sound('tap')
+      setAsked(w)
+    } else if (its[0]) play(its[0])
+  }
+  const toggle = (k: number) => {
+    const next = chosen.includes(k) ? chosen.filter((x) => x !== k) : [...chosen, k]
+    sound('tap')
+    setHeld(null)
+    setAsked(null)
+    setUsing(next.length ? next : [k])
   }
   // only one thing to do: it's done after a beat
   useEffect(() => {
     if (!lone) return
-    const t = setTimeout(() => go(ways[0]), ALONE_MS)
+    const t = setTimeout(() => play(ways[0]), ALONE_MS)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lone, ways])
@@ -167,22 +223,35 @@ export function LudoTable({ live, match, seats, me, hands, on, change, onEnd }: 
   /* ── fingers on the 3D board (the flat one has its own) ── */
   /** a token that can go forward or back: show just those two, and let them choose */
   const pick = (c: Color, i: number) => {
-    const its = ways.filter((w) => w.c === c && w.i === i)
+    const its = moves.filter((w) => w.c === c && w.i === i)
     if (its.length > 1) {
       sound('tap')
       setHeld(held ? null : { c, i })
     } else if (its[0]) go(its[0])
   }
+  /** is this tap for the die? With a move open too, only right on it */
+  const onDie = (p: [number, number] | null) => {
+    const [x, y] = YARD[colorsOf(live, who)[0] ?? 'yellow']
+    return !both || (!!p && Math.hypot(p[0] - x - 3, p[1] - y - 3) < DIE_REACH)
+  }
   const down = (e: PointerEvent) => {
-    if (e.button || !scene || !canRoll) return
+    if (e.button || !scene || !canRoll || asking || !onDie(scene.at(e.clientX, e.clientY))) return
     e.currentTarget.setPointerCapture(e.pointerId)
     scene.shake(true)
   }
   const up = (e: PointerEvent) => {
     if (e.button || !scene) return
-    if (canRoll) return throwIt()
-    const p = offered.length ? scene.at(e.clientX, e.clientY) : null
-    if (!p) return
+    scene.shake(false)
+    const p = scene.at(e.clientX, e.clientY)
+    if (asking) {
+      // a tap on one of the squares it could end up on answers; anywhere else puts the question away
+      const near = p ? answers.filter((w) => { const [x, y] = scene.spot(w.c, w.i, w.end); return Math.hypot(p[0] - x, p[1] - y) < 0.8 }) : []
+      if (near.length === 1) play(near[0])
+      else if (!near.length) setAsked(null)
+      return
+    }
+    if (canRoll && onDie(p)) return throwIt()
+    if (!p || !offered.length) return
     let hit: { w: Way; token: boolean } | undefined
     let far = REACH
     const near = (w: Way, [x, y]: [number, number], token: boolean) => {
@@ -212,11 +281,13 @@ export function LudoTable({ live, match, seats, me, hands, on, change, onEnd }: 
     if (throwing) return !beat ? `${name(d.s)} rolled…` : d.none ? `${d.v}, no move` : `${name(d.s)} rolled ${d.v}`
     if (!settled) return beat === 'kick' ? 'Kicked!' : `${name(roller)} rolled ${d?.v ?? ''}`
     const bonus = d?.v === 6 && d.s === who && !d.none
-    if (canRoll) return bonus ? 'Six! Roll again' : who === me ? 'Roll' : `${name(who)}, roll`
+    if (both && !held) return usable.length ? 'Roll again, or move' : `No move with ${total}. Roll again`
+    if (canRoll && !held) return bonus ? 'Six! Roll again' : who === me ? 'Roll' : `${name(who)}, roll`
     if (live.rolled && free && !lone) {
       if (held) return 'Forward, or back to kick?'
-      if (ways.some((w) => w.kicks.length)) return `${d!.v}: you can kick!`
-      return `${d!.v}: pick a token${d!.v === 6 && exitBlocked(live, who) ? ' · way out blocked' : ''}`
+      if (!usable.length) return `No move with ${total}`
+      if (usable.some((w) => w.kicks.length)) return `${total}: you can kick!`
+      return `${total}: pick a token${total === 6 && exitBlocked(live, who) ? ' · way out blocked' : ''}`
     }
     return live.rolled ? `${name(who)} rolled ${d!.v}` : `${name(who)} ${who === me ? 'are' : 'is'} rolling…`
   })()
@@ -297,7 +368,25 @@ export function LudoTable({ live, match, seats, me, hands, on, change, onEnd }: 
         </div>
       </div>
 
+      {asking && settled && (
+        <Ask
+          answers={answers}
+          name={(c) => seats[seatOf(live, c)]?.name ?? 'them'}
+          onAnswer={play}
+          onClose={only ? undefined : () => setAsked(null)}
+        />
+      )}
+
       <div className="ldt-foot">
+        {hand.length > 1 && !over && (
+          <div className="ldt-hand" role="group" aria-label={free ? 'Your dice: tap to choose which to use' : 'Dice in hand'}>
+            {hand.map((v, k) => (
+              <button key={k} type="button" className="ldt-pip" aria-pressed={free && chosen.includes(k)} aria-label={String(v)} disabled={!free || !ways.length} onClick={() => toggle(k)}>
+                <Pips v={v} />
+              </button>
+            ))}
+          </div>
+        )}
         <button
           type="button"
           className={`ldt-bar${canRoll ? ' ldt-bar--go' : ''}`}
