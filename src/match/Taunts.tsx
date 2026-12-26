@@ -13,7 +13,7 @@ import { linesFor } from './opsLines'
 /*
  * Hold your own Ops on your score card and it hops out, walks over to someone else's card and
  * taunts them for a couple of seconds: Kratops shouts in their face, Thanops snaps his fingers and their card flickers, Spidops hangs
- * upside down and waves, Opstimus turns into a tiny truck and honks, Hulkops pounds his fists, Ghops flickers like a ghost, Anansops sways and spins a tale, Trotrops bangs the side of his tro, Batops swoops down out of the dark, Yaa Asantewops rallies her warriors in a blaze of gold, Addo D waves his V for victory, GOAT holds up his shirt so they can read it, the robots dance. A speech bubble says it in the
+ * upside down and waves, Opstimus turns into a tiny truck and honks, Hulkops pounds his fists, Ghops flickers like a ghost, Anansops sways and spins a tale, Trotrops bangs the side of his tro, Batops swoops down out of the dark, Yaa Asantewops rallies her warriors in a blaze of gold, Addo D waves his V for victory, GOAT holds up his shirt so they can read it, Bot's head pops up on a spring, Cyclops runs a scan over them, Die rolls round on the spot, Ops dances. A speech bubble says it in the
  * character's words. The face being visited goes angry and shakes until the visitor walks home.
  * Looks only; the game underneath never changes. With more than one other card, you tap whose to
  * visit after the hold. Online it goes over the reactions channel (k = 'taunt', `at` = whose card),
@@ -49,8 +49,11 @@ interface Visit {
   mine: boolean
 }
 
-/** what each character does when it gets there (anything not listed: the robots' dance) */
+/** what each character does when it gets there (anything not listed: Ops' dance) */
 const ACT: Partial<Record<OpsStyle, { mood: OpsMood; act: string }>> = {
+  bot: { mood: 'giggle', act: 'spring' },
+  cyclops: { mood: 'smug', act: 'scan' },
+  die: { mood: 'win', act: 'roll' },
   warrior: { mood: 'angry', act: 'shout' },
   titan: { mood: 'win', act: 'snap' },
   spider: { mood: 'hello', act: 'hang' },
@@ -301,6 +304,9 @@ function Visitor({ v }: { v: Visit }) {
     const t1 = setTimeout(() => {
       setStage('taunt')
       if (act === 'honk') play('horn')
+      if (act === 'spring') play('pong')
+      if (act === 'scan') play('light')
+      if (act === 'roll') play('woodMove')
     }, WALK_MS)
     const snap = act === 'snap' ? setTimeout(() => play('snap'), WALK_MS + SNAP_MS) : undefined
     let home: Animation | undefined
@@ -321,6 +327,10 @@ function Visitor({ v }: { v: Visit }) {
   const face: OpsMood = stage === 'taunt' ? mood : stage === 'walk' ? 'smug' : 'gotcha'
   return (
     <div ref={el} className={`taunt__ops${stage === 'taunt' ? ` taunt__ops--${act}` : ''}`} style={{ '--s': `${geo?.size ?? 40}px` } as CSSProperties}>
+      {stage === 'taunt' && act === 'scan' && <span className="taunt__scan" style={{ '--side': geo?.side ?? 1 } as CSSProperties} />}
+      {stage === 'taunt' && act === 'spring' && (
+        <svg className="taunt__spring" viewBox="0 0 20 30" preserveAspectRatio="none"><path d="M4 30L16 26L4 21L16 16L4 11L16 6L10 0" stroke="#22638d" strokeWidth="3" fill="none" strokeLinejoin="round" vectorEffect="non-scaling-stroke" /></svg>
+      )}
       {stage === 'taunt' && act === 'honk' ? (
         <span className="taunt__truck" style={{ '--side': geo?.side ?? 1 } as CSSProperties}><TruckArt width={(geo?.size ?? 40) * 1.7} /></span>
       ) : v.paper ? <PaperHead who={PAPER[v.look]} mood={face} size={geo?.size ?? 40} wear={v.wear} /> : <OpsFace look={v.look} mood={face} size={geo?.size ?? 40} wear={v.wear} />}

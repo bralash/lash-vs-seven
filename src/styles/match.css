@@ -879,6 +879,41 @@ html.scroll-locked .mt-banner.mt-banner--self {
 .ult__ticker { position: absolute; top: -14px; width: 9px; height: 13px; opacity: 0; animation: ult-ticker 1.7s linear 2 both; animation-delay: calc(1.5s + var(--i) * 18ms); }
 @keyframes ult-ticker { 0% { opacity: 1; } 100% { opacity: 1; translate: 18px 102vh; rotate: 540deg; } }
 
+/* Bot's spanner knocks the head sideways and shakes its nuts loose */
+.mt-score__ops--spanner svg { animation: ops-header .8s ease-out; transform-origin: bottom center; }
+.throw__splat--spanner { inset: -8px; }
+.throw__nut { transform-box: fill-box; transform-origin: center; animation: throw-nut .9s ease-in calc(.15s + var(--i) * .07s) both; }
+@keyframes throw-nut { 0% { translate: 0 0; } 30% { translate: 0 -5px; rotate: 90deg; } 100% { translate: 0 14px; rotate: 320deg; opacity: 0; } }
+.throw__zap { animation: ult-fizz .16s steps(2) infinite; }
+/* Cyclops' spare eye sticks to the face and has a look round before it slides off */
+.mt-score__ops--eyeball svg { animation: ops-thud .9s var(--ease-snap, ease-out); transform-origin: bottom center; }
+.throw__eye { transform-box: view-box; transform-origin: 20px 20px; scale: .8; animation: throw-eye 1.4s ease-in both; }
+@keyframes throw-eye { 0%, 70% { translate: 0 0; } 100% { translate: 0 9px; } }
+.throw__pupil { animation: throw-pupil 1.1s steps(1) both; }
+@keyframes throw-pupil { 0% { translate: 0 0; } 18% { translate: -5px 0; } 45% { translate: 5px -1px; } 72% { translate: 0 4px; } 100% { translate: 0 4px; } }
+/* Die's dice bounce off the forehead and settle on two ones */
+.mt-score__ops--dice svg { animation: ops-header .8s ease-out; transform-origin: bottom center; }
+.throw__splat--dice { inset: -8px; }
+.throw__bounce { transform-box: fill-box; transform-origin: center; animation: throw-bounce .7s linear calc(var(--i) * .09s) both; }
+@keyframes throw-bounce { 0% { translate: 0 -14px; rotate: -200deg; animation-timing-function: ease-out; } 35% { translate: 0 -22px; rotate: -90deg; animation-timing-function: ease-in; } 70% { translate: 0 0; rotate: 0deg; animation-timing-function: ease-out; } 84% { translate: 0 -5px; animation-timing-function: ease-in; } 100% { translate: 0 0; rotate: 0deg; } }
+
+/* Bot's taunt: her head pops up on a spring and wobbles */
+.taunt__ops--spring > svg:not(.taunt__spring) { position: relative; animation: taunt-pop .3s var(--ease-snap, ease-out) both, taunt-wobble .5s ease-in-out .3s infinite alternate; transform-origin: 50% 150%; }
+@keyframes taunt-pop { from { translate: 0 0; } to { translate: 0 calc(var(--s) * -.42); } }
+@keyframes taunt-wobble { from { rotate: -13deg; } to { rotate: 13deg; } }
+.taunt__ops > .taunt__spring { position: absolute; left: 30%; top: 46%; width: 40%; height: 60%; transform-origin: 50% 100%; animation: taunt-spring .3s var(--ease-snap, ease-out) both, taunt-coil .5s ease-in-out .3s infinite alternate; }
+@keyframes taunt-spring { from { scale: 1 .1; } to { scale: 1; } }
+@keyframes taunt-coil { from { rotate: -7deg; } to { rotate: 7deg; } }
+/* her words go above the head, up where it's popped to */
+.taunt__ops--spring .taunt__said:not(.taunt__said--below) { bottom: calc(100% + 8px + var(--s) * .45); }
+/* Cyclops' taunt: a beam from her eye runs up and down whoever she came for */
+.taunt__scan { position: absolute; left: 50%; top: 50%; width: calc(var(--s) * 1.75); height: calc(var(--s) * 1.2); translate: 0 -50%; background: linear-gradient(90deg, #ff5c86cc, #ff5c8655); clip-path: polygon(0 48%, 100% 0, 100% 100%, 0 52%); transform-origin: 0 50%; scale: calc(var(--side) * -1) 1; animation: taunt-scan .55s ease-in-out infinite alternate; }
+@keyframes taunt-scan { from { clip-path: polygon(0 48%, 100% 0, 100% 22%, 0 52%); } to { clip-path: polygon(0 48%, 100% 78%, 100% 100%, 0 52%); } }
+.taunt__ops--scan > svg { position: relative; animation: taunt-bob .5s ease-in-out infinite alternate; }
+/* Die's taunt: she rolls over and over on the spot, stopping face up each time */
+.taunt__ops--roll > svg { animation: taunt-roll 1.1s ease-in-out infinite; }
+@keyframes taunt-roll { 0% { rotate: 0deg; translate: 0 0; } 30% { translate: 0 -12px; } 60%, 100% { rotate: 360deg; translate: 0 0; } }
+
 /* ── HUD for three or four players ─────────────────────── */
 /* phones: the cards two by two either side of the clock; wide screens: one row with the clock in the middle */
 .mt-hud.mt-hud--many { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }

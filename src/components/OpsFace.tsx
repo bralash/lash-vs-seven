@@ -51,9 +51,9 @@ const HE: Pronouns = { they: 'he', them: 'him', their: 'his' }
 
 export const OPS_STYLES: { id: OpsStyle; name: string; blurb: string; pronouns: Pronouns; /** chips to unlock it; the robot faces are free */ price?: number }[] = [
   { id: 'screen', name: 'Screen', blurb: 'A little monitor with pixel eyes. Thinking shows a loading bar.', pronouns: SHE },
-  { id: 'bot', name: 'Bot', blurb: 'Classic robot head in Seven blue: antenna, round eyes, grille mouth.', pronouns: SHE },
-  { id: 'cyclops', name: 'Cyclops', blurb: 'One big camera eye that watches the board.', pronouns: SHE },
-  { id: 'die', name: 'Die', blurb: 'A die whose pips are her eyes. Thinking rolls through the faces.', pronouns: SHE },
+  { id: 'bot', name: 'Bot', blurb: 'Classic robot head in Seven blue: antenna, round eyes, grille mouth. She throws spanners, and her fist has a rocket in it.', pronouns: SHE },
+  { id: 'cyclops', name: 'Cyclops', blurb: 'One big camera eye that watches the board. She has spare eyes to throw, and a stare that burns.', pronouns: SHE },
+  { id: 'die', name: 'Die', blurb: 'A die whose pips are her eyes. Thinking rolls through the faces. She throws dice, and they always come up snake eyes.', pronouns: SHE },
   { id: 'prime', name: 'Opstimus', blurb: 'A robot leader in a blue helmet with tall antennae and bright blue eyes. His battle mask slides shut when he means business; he throws Energon cubes, and for his ultimate he turns into a truck.', pronouns: HE, price: 400 },
   { id: 'warrior', name: 'Kratops', blurb: 'Ash-grey god of war with a red stripe of war paint. He doesn’t throw tomatoes: he throws his axe, and it comes back.', pronouns: HE, price: 300 },
   { id: 'titan', name: 'Thanops', blurb: 'A purple titan with a ridged chin and a gold gauntlet. Six stones glow when he’s winning; he snaps when he wins, and when he loses they fall out.', pronouns: HE, price: 400 },

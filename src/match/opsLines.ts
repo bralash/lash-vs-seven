@@ -46,7 +46,12 @@ export type LineKey =
 
 export type Lines = Partial<Record<LineKey, string[]>>
 
-const BY_LOOK: Partial<Record<OpsStyle, Lines>> = { warrior: KRATOPS_LINES, titan: THANOPS_LINES, spider: SPIDOPS_LINES, prime: OPSTIMUS_LINES, brute: HULKOPS_LINES, ghost: GHOPS_LINES, anansi: ANANSOPS_LINES, trotro: TROTROPS_LINES, bat: BATOPS_LINES, queen: ASANTEWOPS_LINES, addo: ADDOD_LINES, goat: GOAT_LINES }
+/** the free robots only have their own taunts; the rest is Ops' usual words */
+const BOT_LINES: Lines = { taunt: ['Beep boop. You lose', 'Skill not found', 'Try restarting'] }
+const CYCLOPS_LINES: Lines = { taunt: ['Scan done. No threat', 'I saw that move. Sadly', 'Eye see everything'] }
+const DIE_LINES: Lines = { taunt: ['Feeling lucky?', 'I’m on a roll', 'You rolled a one'] }
+
+const BY_LOOK: Partial<Record<OpsStyle, Lines>> = { bot: BOT_LINES, cyclops: CYCLOPS_LINES, die: DIE_LINES, warrior: KRATOPS_LINES, titan: THANOPS_LINES, spider: SPIDOPS_LINES, prime: OPSTIMUS_LINES, brute: HULKOPS_LINES, ghost: GHOPS_LINES, anansi: ANANSOPS_LINES, trotro: TROTROPS_LINES, bat: BATOPS_LINES, queen: ASANTEWOPS_LINES, addo: ADDOD_LINES, goat: GOAT_LINES }
 
 export const linesFor = (look: OpsStyle): Lines => BY_LOOK[look] ?? {}
 

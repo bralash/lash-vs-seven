@@ -20,6 +20,21 @@ const star = (x: number, y: number, r: number, c = '#ffc531', d = '#e8960c') => 
     <P d="M0-1L.29-.4L.95-.31L.47.15L.59.81L0 .5L-.59.81L-.47.15L-.95-.31L-.29-.4Z" c={c} /><P d="M0-1L.29-.4L.95-.31L.47.15L.59.81L0 .5Z" c={d} />
   </g>
 )
+/** a small six-sided nut, flat on */
+const nut = (x: number, y: number, r: number) => (
+  <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${r})`}>
+    <P d="M-.5-.9H.5L1 0L.5 .9H-.5L-1 0Z" c="#b9e4f6" /><P d="M0-.9H.5L1 0L.5 .9H0Z" c="#2f83b5" /><P d="M-.2-.4H.2L.45 0L.2 .4H-.2L-.45 0Z" c="#123a57" />
+  </g>
+)
+/** Die's little red die, seen from its corner: the numbers on its top, left and right (1 or 3) */
+const smallDie = (left: number) => (
+  <>
+    <P d="M20 3L36 11L20 20L4 11Z" c="#ffb3a3" /><P d="M4 11L20 20V38L4 28Z" c="#dd4f3e" /><P d="M36 11L20 20V38L36 28Z" c="#8d2620" />
+    <P d="M20 8.500L25 11L20 14L15 11Z" c="#fffdf5" />
+    {(left === 1 ? [[12, 24.500]] : [[7.500, 18], [12, 24.500], [16.500, 31]]).map(([x, y]) => <P key={y} d={`M${x - 1.800} ${y - 3}L${x + 1.800} ${y - 1}V${y + 3}L${x - 1.800} ${y + 1}Z`} c="#fffdf5" />)}
+    {[[24, 30.500], [32, 18.500]].map(([x, y]) => <P key={y} d={`M${x - 1.600} ${y - 1}L${x + 1.600} ${y - 3}V${y + 1}L${x - 1.600} ${y + 3}Z`} c="#f5ead0" />)}
+  </>
+)
 /** little wedges flying off a knock */
 const whack = (c = '#1c1512') => <P d="M2 9L11 13L10 15ZM1 21L10 20V22ZM4 33L11 27L12 29ZM38 9L29 13L30 15ZM39 21L30 20V22ZM36 33L29 27L28 29Z" c={c} />
 const drips = (c: string) => <g className="throw__drips"><P d="M10 29L12 33L10 36L8 33Z" c={c} /><P d="M20 31L22 35L20 38L18 35Z" c={c} /><P d="M30 28L32 32L30 35L28 32Z" c={c} /></g>
@@ -132,6 +147,20 @@ export const THROW_ART = {
       <path d="M20 10V2.500M26 14.500L34.500 12M24 21.500L28 29M16 21.500L12 29M14 14.500L5.500 12" stroke="#b87a10" strokeWidth="1.300" />
     </>
   ),
+  spanner: () => (
+    <g transform="rotate(40 20 20)">
+      <P d="M16 12H24V31H16Z" c="#7ec8ea" /><P d="M20 12H24V31H20Z" c="#2f83b5" /><P d="M18.500 15H21.500V28H18.500Z" c="#22638d" />
+      <P d="M9 1L16 0V6L20 9L24 6V0L31 1L33 8L28 15H12L7 8Z" c="#b9e4f6" /><P d="M24 0L31 1L33 8L28 15H20V9L24 6Z" c="#47a5d6" />
+      <P d="M15 28H25L29 34L25 40H15L11 34Z" c="#b9e4f6" /><P d="M20 28H25L29 34L25 40H20Z" c="#47a5d6" /><P d="M18 31H22L24 34L22 37H18L16 34Z" c="#123a57" />
+    </g>
+  ),
+  eyeball: () => (
+    <>
+      <P d="M13 3H27L37 13V27L27 37H13L3 27V13Z" c="#fffdf8" /><P d="M27 3L37 13V27L27 37H20L31 20L20 3Z" c="#fbd0dd" /><P d="M3 27L13 37H27L30 32L14 31Z" c="#f4a7bf" />
+      <P d="M13 10H24L31 17V25L24 31H13L7 25V17Z" c="#c95c81" /><P d="M13 10H24L31 17L19 20L7 25V17Z" c="#e67f9f" /><P d="M16 15H22L26 19V23L22 27H16L12 23V19Z" c="#4a1730" /><P d="M21 14H25L27 17L24 20L20 18Z" c="#fff" />
+    </>
+  ),
+  dice: () => (<><g transform="translate(-1 11) scale(.72) rotate(-12 20 20)">{smallDie(3)}</g><g transform="translate(14 -1) scale(.66) rotate(14 20 20)">{smallDie(1)}</g></>),
 } satisfies Record<string, (id: number) => ReactNode>
 
 /** what's left on the face for a moment */
@@ -160,4 +189,14 @@ export const SPLAT_ART: Record<keyof typeof THROW_ART, () => ReactNode> = {
   stool: () => (<><g transform="translate(10 -9) scale(.5)"><g className="throw__perch">{THROW_ART.stool()}</g></g><g className="throw__stars">{star(7, 16, 5)}{star(33, 14, 5)}</g></>),
   book: () => (<>{whack()}<g transform="translate(5 3) scale(.8)"><g className="throw__smack">{THROW_ART.book()}</g></g></>),
   goldball: () => (<>{whack('#b87a10')}<g className="throw__stars">{star(8, 8, 6)}{star(32, 8, 6)}{star(20, 3, 5)}</g>{coin(6, 32, 3)}{coin(34, 31, 3.500)}</>),
+  spanner: () => (<>{whack('#22638d')}{[[7, 8, 4.500], [33, 7, 5], [35, 31, 4], [6, 32, 5]].map(([x, y, r], i) => <g key={i} className="throw__nut" style={{ '--i': i } as CSSProperties}>{nut(x, y, r)}</g>)}<path className="throw__zap" d="M15 1L20 7L16 9L23 16" stroke="#ffd54a" strokeWidth="2.600" fill="none" strokeLinejoin="round" /></>),
+  eyeball: () => (
+    // it sticks where it lands, and has a look round
+    <g className="throw__eye">
+      <P d="M13 5H27L36 14V26L27 35H13L4 26V14Z" c="#fffdf8" /><P d="M27 5L36 14V26L27 35H20L31 20L20 5Z" c="#fbd0dd" /><P d="M4 26L13 35H27L30 31L14 30Z" c="#f4a7bf" />
+      <g className="throw__pupil"><P d="M16 12H24L29 17V24L24 29H16L11 24V17Z" c="#c95c81" /><P d="M18 16H23L26 19V23L23 26H18L15 23V19Z" c="#4a1730" /><P d="M22 14H25L27 17L24 19L21 17Z" c="#fff" /></g>
+      {drips('#f4a7bf')}
+    </g>
+  ),
+  dice: () => (<>{whack('#8d2620')}<g className="throw__bounce" style={{ '--i': 0 } as CSSProperties}><g transform="translate(-3 17) scale(.55)">{smallDie(1)}</g></g><g className="throw__bounce" style={{ '--i': 1 } as CSSProperties}><g transform="translate(21 15) scale(.55)">{smallDie(1)}</g></g></>),
 }

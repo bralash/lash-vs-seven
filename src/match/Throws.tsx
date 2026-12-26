@@ -16,7 +16,8 @@ import { SPLAT_ART, THROW_ART } from './throwArt'
  * squashes the face flat for a moment; Ghops lobs a flashbang that blinds the face white; Anansops flings a
  * ball of sticky gum that gums the face up and stretches it; Trotrops pelts it with small-small coins;
  * Batops' batarang spins in and sticks, quivering; Yaa Asantewops' stool lands on the head and sits there; Addo D's Free SHS textbook thwacks the face;
- * GOAT's golden ball clangs off it and leaves it seeing stars.
+ * GOAT's golden ball clangs off it and leaves it seeing stars; Bot's spanner shakes its nuts loose; Cyclops'
+ * spare eye sticks to it and looks round; Die's dice bounce off and come up snake eyes.
  *
  * The shop sells throwables (SHOP_THROWS) that anyone can throw instead: a chalewote slipper that
  * slaps the face round, a water balloon that soaks it, a custard pie that covers it, a Fan Ice that
@@ -47,8 +48,8 @@ export const SHOP_THROWS: { id: ShopThrow; name: string; price: number; blurb: s
 const SHOP_IDS = new Set<string>(SHOP_THROWS.map((t) => t.id))
 export const isShopThrow = (v: unknown): v is ShopThrow => typeof v === 'string' && SHOP_IDS.has(v)
 
-/** each character's own throw (anyone else grabs a tomato, a rock or a paper ball) */
-const OWN: Partial<Record<OpsStyle, Item>> = { warrior: 'axe', titan: 'stone', spider: 'web', prime: 'cube', brute: 'rubble', ghost: 'flash', anansi: 'gum', trotro: 'coins', bat: 'batarang', queen: 'stool', addo: 'book', goat: 'goldball' }
+/** each character's own throw (Ops herself grabs a tomato, a rock or a paper ball) */
+const OWN: Partial<Record<OpsStyle, Item>> = { bot: 'spanner', cyclops: 'eyeball', die: 'dice', warrior: 'axe', titan: 'stone', spider: 'web', prime: 'cube', brute: 'rubble', ghost: 'flash', anansi: 'gum', trotro: 'coins', bat: 'batarang', queen: 'stool', addo: 'book', goat: 'goldball' }
 export const ownThrow = (look: OpsStyle | null | undefined): Item | null => (look && OWN[look]) || null
 
 const PICK_KEY = 'lvs_throw'
@@ -151,7 +152,7 @@ function land(f: Flight) {
   landers.forEach((l) => l(f))
 }
 
-/** What this card throws: Kratops his axe, Thanops a stone, Spidops a web, Opstimus a cube, Hulkops rubble, Ghops a flashbang, Anansops gum, Trotrops coins, Batops a batarang, Yaa Asantewops a stool, Addo D a textbook, GOAT a golden ball, anyone else whatever comes to hand. */
+/** What this card throws: Kratops his axe, Thanops a stone, Spidops a web, Opstimus a cube, Hulkops rubble, Ghops a flashbang, Anansops gum, Trotrops coins, Batops a batarang, Yaa Asantewops a stool, Addo D a textbook, GOAT a golden ball, Bot a spanner, Cyclops a spare eye, Die a pair of dice, anyone else whatever comes to hand. */
 export function itemFrom(id: string | null): Item {
   const el = faceEl(id)
   const own = el instanceof HTMLElement ? ownThrow(el.dataset.opsLook as OpsStyle) : null
@@ -212,7 +213,7 @@ export function ThrowLayer({ me, deliver, onHit, view }: { me: string | null; de
     layer = mine
     const onLand = (f: Flight) => {
       if (f.back) return
-      props.current.play(f.item === 'ball' ? 'kick' : f.item === 'goldball' ? 'clink' : 'splat')
+      props.current.play(f.item === 'ball' ? 'kick' : f.item === 'goldball' || f.item === 'spanner' ? 'clink' : f.item === 'dice' ? 'woodTake' : 'splat')
       if (f.to === props.current.me && !f.mine) navigator.vibrate?.(60)
       props.current.onHit?.(f)
     }
@@ -277,7 +278,7 @@ function Flying({ f }: { f: Flight }) {
 }
 
 /** how far each thing turns on its way (degrees) */
-const SPIN: Partial<Record<Item, number>> = { axe: 1080, stone: 720, web: 160, cube: 450, rubble: 380, flash: 600, gum: 260, coins: 700, batarang: 1440, stool: 500, book: 620, goldball: 540, paper: 300, rock: 540, slipper: 900, balloon: 40, pie: 0, fanice: 420, kenkey: 300, egg: 480, tilapia: 760, ball: 720, fufu: 40 }
+const SPIN: Partial<Record<Item, number>> = { spanner: 900, eyeball: 420, dice: 760, axe: 1080, stone: 720, web: 160, cube: 450, rubble: 380, flash: 600, gum: 260, coins: 700, batarang: 1440, stool: 500, book: 620, goldball: 540, paper: 300, rock: 540, slipper: 900, balloon: 40, pie: 0, fanice: 420, kenkey: 300, egg: 480, tilapia: 760, ball: 720, fufu: 40 }
 
 export function ItemArt({ item, size = 34, id = 0 }: { item: Item; size?: number; id?: number }) {
   return <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">{THROW_ART[item](id)}</svg>
