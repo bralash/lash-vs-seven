@@ -35,7 +35,7 @@ export function ShareResult({ card, message }: Props) {
 }
 
 /** A picture on its way out: a preview, then the phone's share sheet (or download / copy). `draw` runs once. */
-export function ShareDialog({ title, draw, file: name, message, onClose }: { title: string; draw: () => Promise<Blob>; /** its file name, without the .png */ file: string; message: string; onClose: () => void }) {
+export function ShareDialog({ title, draw, preview, file: name, message, onClose }: { title: string; draw: () => Promise<Blob>; /** a small copy to show while the real one is on its way */ preview?: string; /** its file name, without the .png */ file: string; message: string; onClose: () => void }) {
   const [blob, setBlob] = useState<Blob | null>(null)
   const [url, setUrl] = useState<string | null>(null)
   const [note, setNote] = useState('')
@@ -62,8 +62,8 @@ export function ShareDialog({ title, draw, file: name, message, onClose }: { tit
 
   const fileName = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`
   const file = blob ? new File([blob], fileName, { type: 'image/png' }) : null
-  const canShareFile = !!file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })
-  const canCopy = !!blob && typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write
+  const canShareFile = typeof navigator.canShare === 'function' && (file ? navigator.canShare({ files: [file] }) : !!preview && !failed)
+  const canCopy = (!!blob || (!!preview && !failed)) && typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write
 
   const share = async () => {
     if (!file) return
@@ -95,11 +95,11 @@ export function ShareDialog({ title, draw, file: name, message, onClose }: { tit
     <Modal title={title} onClose={onClose}>
       <div className="share">
         <div className="share__preview" aria-busy={!url}>
-          {url ? <img src={url} alt={title} /> : <p className="hint">{failed ? 'Couldn’t draw the card' : 'Drawing your card…'}</p>}
+          {url || (preview && !failed) ? <img src={url ?? preview} alt={title} /> : <p className="hint">{failed ? preview ? 'Couldn’t load the picture. Check your internet and try again.' : 'Couldn’t draw the card' : 'Drawing your card…'}</p>}
         </div>
         <div className="share__actions">
           {canShareFile && (
-            <button type="button" className="btn btn--primary" onClick={share} data-autofocus>
+            <button type="button" className="btn btn--primary" onClick={share} disabled={!file} data-autofocus>
               <ShareIcon /> Share
             </button>
           )}
@@ -107,7 +107,7 @@ export function ShareDialog({ title, draw, file: name, message, onClose }: { tit
             Download
           </button>
           {canCopy && (
-            <button type="button" className="btn" onClick={copy}>
+            <button type="button" className="btn" onClick={copy} disabled={!blob}>
               Copy image
             </button>
           )}

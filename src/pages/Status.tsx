@@ -52,6 +52,7 @@ export function StatusPage() {
         <ShareDialog
           title="Share it"
           draw={() => fetch(`/status/${open.id}.png`).then((r) => { if (!r.ok || !r.headers.get('content-type')?.includes('image')) throw new Error('picture'); return r.blob() })}
+          preview={`/status/${open.id}.webp`}
           file={`lash-vs-seven-${open.id}`}
           message={`${open.say} https://lash-vs-seven.web.app`}
           onClose={() => setOpen(null)}
