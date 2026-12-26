@@ -78,10 +78,12 @@ function othelloSample(): CardInput {
 // a real generated puzzle
 function sudokuSample(): CardInput {
   const { puzzle, solution } = generate('medium')
+  const owner = [1, 1, 0, 1, -1, 0, 0, 1, 1]
+  const grid = [...puzzle].map((v, i) => (owner[Math.floor(i / 27) * 3 + Math.floor((i % 9) / 3)] >= 0 ? solution[i] : v)).join('')
   return {
-    game: 'Sudoku', winner: 1, scoreLine: '38/51 — 6:42', headline: 'SOLVED IN 6:42', link: 'lash-vs-seven.web.app/sudoku',
-    players: players({ score: '38/51', meta: 'filled' }, { score: '6:42', meta: 'solved' }),
-    detail: { kind: 'sudoku', puzzle, solution, seat: 1, stats: [['Time', '6:42'], ['Difficulty', 'Medium']] },
+    game: 'Sudoku', winner: 1, scoreLine: '3 — 5', headline: '5 BOXES TO 3', link: 'lash-vs-seven.web.app/sudoku',
+    players: players({ score: '3', meta: 'boxes' }, { score: '5', meta: 'boxes' }),
+    detail: { kind: 'sudoku', puzzle, grid, owner, stats: [['Time', '4:12'], ['Puzzle', 'Medium']] },
   }
 }
 

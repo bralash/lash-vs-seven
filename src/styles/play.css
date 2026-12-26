@@ -101,12 +101,12 @@ html:has(.lobby.play), html:has(.lobby.play) body { background: var(--ground); }
 }
 
 /* ── between them: the round, the clock, what's left ── */
-.play :is(.ttt-turn, .c4-turn, .ot-turn, .db-turn, .cw-turn, .qr-turn, .bw-mid, .mem-mid, .hm-round, .bs-game, .sp-round, .ampe-to, .so-round, .ring-to, .poolm-frame, .dash-to, .fbm-to, .golf-hole, .tb-to, .pong-game, .ppm-game, .su-clock, .mt-clock) {
+.play :is(.ttt-turn, .c4-turn, .ot-turn, .db-turn, .cw-turn, .qr-turn, .bw-mid, .mem-mid, .hm-round, .bs-game, .sp-round, .ampe-to, .so-round, .ring-to, .poolm-frame, .dash-to, .fbm-to, .golf-hole, .tb-to, .pong-game, .ppm-game, .mt-clock) {
   align-self: end; min-width: 62px; max-width: 104px; min-height: 46px; padding: 5px 8px 6px; border: 0; border-radius: 14px; background: #fffaf099; box-shadow: none; color: var(--ink); text-align: center; line-height: 1.1;
 }
-.play :is(.ttt-turn, .c4-turn, .ot-turn, .db-turn, .cw-turn, .qr-turn, .bw-mid, .mem-mid, .hm-round, .bs-game, .sp-round, .ampe-to, .so-round, .ring-to, .poolm-frame, .dash-to, .fbm-to, .golf-hole, .tb-to, .pong-game, .ppm-game, .su-clock, .mt-clock) .label { font: 600 12.5px/1.15 var(--display); color: inherit; }
+.play :is(.ttt-turn, .c4-turn, .ot-turn, .db-turn, .cw-turn, .qr-turn, .bw-mid, .mem-mid, .hm-round, .bs-game, .sp-round, .ampe-to, .so-round, .ring-to, .poolm-frame, .dash-to, .fbm-to, .golf-hole, .tb-to, .pong-game, .ppm-game, .mt-clock) .label { font: 600 12.5px/1.15 var(--display); color: inherit; }
 .play :is(.bw-mid, .mem-mid, .hm-round, .bs-game, .sp-round) strong { font: 800 22px/1 var(--display); letter-spacing: -.04em; color: inherit; }
-.play :is(.sp-round__to, .ampe-to__n, .so-round__n, .poolm-to, .dash-to__scene, .tb-to__arena, .pong-to, .ppm-to, .su-clock__t, .golf-hole > span:last-child, .fbm-to) { font-family: var(--display); font-weight: 700; color: inherit; }
+.play :is(.sp-round__to, .ampe-to__n, .so-round__n, .poolm-to, .dash-to__scene, .tb-to__arena, .pong-to, .ppm-to, .golf-hole > span:last-child, .fbm-to) { font-family: var(--display); font-weight: 700; color: inherit; }
 .play .sp-round__to { font-size: 12.5px; font-weight: 500; }
 .play .mt-clock__n { font: 800 34px/.95 var(--display); letter-spacing: -.05em; }
 .play .mt-clock--hot { background: #ffd9d3; color: #b3251a; }
@@ -136,7 +136,7 @@ html:has(.lobby.play), html:has(.lobby.play) body { background: var(--ground); }
 /* ── the boards: paper, with a thick edge you can see ── */
 .play :is(.ttt-board, .c4-board, .ck-board, .ot-board, .db-board, .ow-board, .wh-board:not(.wh-board--3d), .ag-pool, .dr-board) { border-radius: 24px; box-shadow: var(--shadow-lg); }
 .play :is(.bw-boards, .bw-set__word, .mem-board, .hm-stage, .sp-table, .so-strip) { border-radius: 24px; }
-.play :is(.cw-grid, .su-board) { border-radius: 14px; }
+.play .cw-grid { border-radius: 14px; }
 .play :is(.bs-grid, .ld-board, .qr-board) { border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-lg); }
 .play :is(.fbm-pitch, .golf-course, .dash-board, .tb-board) { border-radius: 20px; overflow: hidden; }
 
@@ -158,12 +158,12 @@ html:has(.lobby.play), html:has(.lobby.play) body { background: var(--ground); }
 .play > main .link-btn { font: 600 15px var(--display); letter-spacing: -.01em; text-transform: none; }
 
 /* keyboards */
-.play :is(.bw-key, .hm-key, .cw-key, .su-key, .su-tool) { border: 0; border-radius: 10px; background: #fffaf0; box-shadow: 0 3px 0 var(--under); font-family: var(--display); font-weight: 700; }
+.play :is(.bw-key, .hm-key, .cw-key) { border: 0; border-radius: 10px; background: #fffaf0; box-shadow: 0 3px 0 var(--under); font-family: var(--display); font-weight: 700; }
 .play :is(.bw-key--wide, .cw-key--act) { font-weight: 700; font-size: 14px; }
 .play :is(.bw-key--hit, .hm-key--hit) { background: #1f8a4c; color: #fff; }
 .play .bw-key--near { background: #ffc531; }
 .play :is(.bw-key--miss, .hm-key--miss) { background: color-mix(in oklab, var(--ground), #1c1512 34%); box-shadow: none; color: #fffaf0b3; }
-.play :is(.cw-key--go, .su-tool--on) { background: var(--ink); color: #fffaf0; }
+.play :is(.cw-key--go) { background: var(--ink); color: #fffaf0; }
 .play .cw-key--go:disabled { background: #fffaf080; color: #1c151299; opacity: 1; }
 .play :is(.hm-key--pending) { background: #ffc531; }
 
@@ -213,14 +213,6 @@ html:has(.lobby.play), html:has(.lobby.play) body { background: var(--ground); }
 /* memory */
 .play .mem-card__back { border: 0; border-radius: 14px; background: var(--tile-hi); box-shadow: none; color: color-mix(in oklab, var(--ground) 72%, #1c1512); }
 .play .mem-card__face { border: 0; border-radius: 14px; }
-/* sudoku */
-.play .su-board { border-width: 3px; border-color: var(--deep); background: var(--deep); }
-.play .su-race__track { height: 9px; border: 0; border-radius: 9px; overflow: hidden; background: #fffaf0; }
-.play :is(.su-race, .su-target) { font: 600 14px var(--display); letter-spacing: -.01em; }
-.play :is(.su-banner, .su-handoff__card) { border: 0; border-radius: 24px; }
-.play .su-banner { background: var(--ink); color: #fffaf0; font: 700 18px/1.2 var(--display); }
-.play .su-handoff__card { border-radius: 32px; box-shadow: none; }
-.play .su-handoff__line { font: 700 20px/1.2 var(--display); letter-spacing: -.02em; }
 /* battleship */
 .play .bs-grid__bg { fill: #1d3d63; }
 .play .bs-sea { fill: #2c5d92; }

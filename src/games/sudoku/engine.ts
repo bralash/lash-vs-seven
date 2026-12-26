@@ -1,15 +1,20 @@
 /**
  * Sudoku. Grids are 81-char strings, row by row: '1'–'9', or '.' for empty.
- * Puzzles are generated on the host's device at start, always with exactly one solution.
+ * Puzzles are made on the host's device at start, always with exactly one solution and never needing a guess.
+ * Whoever finishes a 3×3 box first keeps it; first to five of the nine wins.
  */
 
 export type Difficulty = 'easy' | 'medium' | 'hard'
-/** Clues left in the puzzle (same as the legacy game). */
-export const CLUES: Record<Difficulty, number> = { easy: 36, medium: 30, hard: 24 }
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
 export const COUNTDOWN_MS = 3_000
-/** Pause on the finished board before the results take over. */
-export const RESULT_MS = 1800
+/** Pause on the board after the last box before the results take over. */
+export const RESULT_MS = 2400
+/** boxes to win, of the nine */
+export const TO_WIN = 5
+/** one phone: how long a go lasts */
+export const TURN_MS = 40_000
+/** a wrong number in the race costs a wait, longer each time, so guessing never pays */
+export const waitFor = (slips: number) => Math.min(20, 5 * slips) * 1000
 
 export const rowOf = (i: number) => Math.floor(i / 9)
 export const colOf = (i: number) => i % 9
@@ -102,62 +107,129 @@ export function countSolutions(grid: string, limit = 2): number {
   return n
 }
 
-export function solve(grid: string): string | null {
-  let out: string | null = null
-  search(toCells(grid), (cells) => {
-    out = toGrid(cells)
-    return false
-  })
-  return out
+export const BOXES: number[][] = Array.from({ length: 9 }, (_, b) => [...Array(81).keys()].filter((i) => boxOf(i) === b))
+const LINES: number[][] = [rowOf, colOf].flatMap((of) => Array.from({ length: 9 }, (_, k) => [...Array(81).keys()].filter((i) => of(i) === k)))
+const UNITS = [...BOXES, ...LINES]
+const BOX_NAMES = ['top left', 'top', 'top right', 'left', 'middle', 'right', 'bottom left', 'bottom', 'bottom right']
+export const boxName = (b: number) => `${BOX_NAMES[b]} box`
+
+/* ── puzzles graded by what you have to know, never by guessing ── */
+
+const bits = (m: number) => {
+  let n = 0
+  for (; m; m &= m - 1) n++
+  return n
 }
 
 /**
- * A fresh puzzle and its solution. Some grids can't be carved down to the target without losing
- * uniqueness, so a few attempts are made and the one with the fewest clues is kept (each takes ~ms).
+ * What it takes to solve a puzzle by thought alone: 1 = "where can this number go in this box?" is
+ * always enough; 2 = you also look along rows and columns, or at a square with one number left;
+ * 3 = you need notes (pairs, or a number pinned to one line of a box); null = harder, or a guess.
  */
-export function generate(difficulty: Difficulty, rand: () => number = Math.random): { puzzle: string; solution: string } {
-  let best = carve(difficulty, rand)
-  for (let k = 0; k < 8 && clueCount(best.puzzle) > CLUES[difficulty]; k++) {
-    const next = carve(difficulty, rand)
-    if (clueCount(next.puzzle) < clueCount(best.puzzle)) best = next
+export function grade(puzzle: string): 1 | 2 | 3 | null {
+  const grid = [...puzzle].map((v) => (v === '.' ? 0 : Number(v)))
+  const can = grid.map((v, i) => (v ? 0 : PEERS[i].reduce((m, p) => m & ~(1 << grid[p]), 0b1111111110)))
+  let left = grid.filter((v) => !v).length
+  let worst: 1 | 2 | 3 = 1
+  const put = (i: number, d: number) => {
+    grid[i] = d
+    can[i] = 0
+    left--
+    for (const p of PEERS[i]) can[p] &= ~(1 << d)
   }
-  return best
+  /** the only place left for some digit in one of these units */
+  const only = (units: number[][]) => {
+    for (const u of units) {
+      for (let d = 1; d <= 9; d++) {
+        const at = u.filter((i) => can[i] & (1 << d))
+        if (at.length === 1) {
+          put(at[0], d)
+          return true
+        }
+      }
+    }
+    return false
+  }
+  const lone = () => {
+    const i = can.findIndex((m) => bits(m) === 1)
+    if (i >= 0) put(i, Math.log2(can[i]))
+    return i >= 0
+  }
+  const thin = () => {
+    let any = false
+    const drop = (i: number, m: number) => {
+      if (can[i] & m) {
+        can[i] &= ~m
+        any = true
+      }
+    }
+    for (const u of UNITS) {
+      for (let d = 1; d <= 9; d++) {
+        const at = u.filter((i) => can[i] & (1 << d))
+        if (at.length < 2 || at.length > 3) continue
+        for (const v of UNITS) if (v !== u && at.every((i) => v.includes(i))) for (const i of v) if (!at.includes(i)) drop(i, 1 << d)
+      }
+      for (const a of u) {
+        if (bits(can[a]) !== 2) continue
+        const twin = u.find((b) => b > a && can[b] === can[a])
+        if (twin !== undefined) for (const i of u) if (i !== a && i !== twin) drop(i, can[a])
+      }
+    }
+    return any
+  }
+  while (left) {
+    if (only(BOXES)) continue
+    if (only(LINES) || lone()) worst = worst === 3 ? 3 : 2
+    else if (thin()) worst = 3
+    else return null
+  }
+  return worst
 }
 
-const clueCount = (grid: string) => grid.replace(/\./g, '').length
+/** squares to fill in each box, fewest and most: every box is worth about the same work */
+const BLANKS: Record<Difficulty, [number, number, clues: number]> = { easy: [3, 5, 41], medium: [4, 6, 34], hard: [4, 7, 27] }
+const WANT: Record<Difficulty, number> = { easy: 1, medium: 2, hard: 3 }
 
-/** One attempt: removes clues one at a time, keeping only removals that leave a single solution. */
-function carve(difficulty: Difficulty, rand: () => number): { puzzle: string; solution: string } {
+interface Puzzle {
+  puzzle: string
+  solution: string
+}
+
+function carve(level: Difficulty, rand: () => number): Puzzle | null {
   let solution = ''
   search(new Array(81).fill(0), (cells) => {
     solution = toGrid(cells)
     return false
   }, (digits) => shuffled(digits, rand))
-
-  const cells = toCells(solution)
+  const [least, most, clues] = BLANKS[level]
+  const cells: string[] = [...solution]
+  const blanks = new Array(9).fill(0)
   let filled = 81
   for (const i of shuffled([...Array(81).keys()], rand)) {
-    if (filled <= CLUES[difficulty]) break
-    const keep = cells[i]
-    cells[i] = 0
-    if (countSolutions(toGrid(cells)) === 1) filled--
-    else cells[i] = keep
+    if (filled <= clues) break
+    if (blanks[boxOf(i)] >= most) continue
+    cells[i] = '.'
+    if (countSolutions(cells.join('')) === 1) {
+      filled--
+      blanks[boxOf(i)]++
+    } else cells[i] = solution[i]
   }
-  return { puzzle: toGrid(cells), solution }
+  return blanks.every((n) => n >= least) ? { puzzle: cells.join(''), solution } : null
 }
 
-/** Cells whose digit repeats in their row, column or box. */
-export function conflicts(grid: string): Set<number> {
-  const out = new Set<number>()
-  for (let i = 0; i < 81; i++) {
-    if (grid[i] === '.') continue
-    for (const p of PEERS[i]) if (grid[p] === grid[i]) out.add(i)
+/** A fresh puzzle that takes exactly what its level promises (about 1–100 ms). */
+export function generate(level: Difficulty, rand: () => number = Math.random): Puzzle {
+  let near: Puzzle | null = null
+  for (let k = 0; k < 400; k++) {
+    const p = carve(level, rand)
+    const g = p && grade(p.puzzle)
+    if (!p || !g) continue
+    if (g === WANT[level]) return p
+    if (g < WANT[level]) near ??= p
+    if (near && k > 150) break
   }
-  return out
+  return near ?? generate('easy', rand)
 }
-
-/** Full and clash-free — with a unique-solution puzzle, that can only be the solution. */
-export const isSolved = (grid: string) => !grid.includes('.') && conflicts(grid).size === 0
 
 /** "4:07" / "1:02:33" from milliseconds. */
 export function clock(ms: number) {

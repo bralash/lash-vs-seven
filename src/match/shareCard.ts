@@ -34,8 +34,8 @@ export type CardDetail =
   | { kind: 'checkers'; board: string; last?: number; stats: [string, string][] }
   /** Chess: the final board, the last move marked, plus stats */
   | { kind: 'chess'; board: string; last?: [number, number]; stats: [string, string][] }
-  /** Sudoku: the solved grid, clues in ink and the rest in the winner's colour, plus stats */
-  | { kind: 'sudoku'; puzzle: string; solution: string; seat: Seat01; stats: [string, string][] }
+  /** Sudoku: the board as it ended, each finished box in the colour of whoever finished it, plus stats */
+  | { kind: 'sudoku'; puzzle: string; grid: string; owner: number[]; stats: [string, string][] }
   /** Othello: the final board, with the last square played marked, plus stats */
   | { kind: 'othello'; board: string; last?: number; stats: [string, string][] }
   /** Oware: the final pits (seat 1's row across the top, right to left), plus stats */
@@ -606,8 +606,9 @@ const BOARDS: { [K in Exclude<CardDetail['kind'], 'rounds' | 'battleword'>]: (ct
       const cx = x + at(i % 9)
       const cy = y + at(Math.floor(i / 9))
       const given = d.puzzle[i] !== '.'
-      rounded(ctx, cx, cy, cell, cell, 4, given ? '#f0e4c9' : C.paper)
-      text(ctx, d.solution[i], cx + cell / 2, cy + cell * 0.78, cell * 0.8, given ? C.ink : SEAT[d.seat][1], { align: 'center', weight: 700 })
+      const who = d.owner[Math.floor(i / 27) * 3 + Math.floor((i % 9) / 3)]
+      rounded(ctx, cx, cy, cell, cell, 4, who >= 0 ? BLOCK[who][0] : given ? '#f0e4c9' : C.paper)
+      if (d.grid[i] !== '.') text(ctx, d.grid[i], cx + cell / 2, cy + cell * 0.78, cell * 0.8, C.ink, { align: 'center', weight: 700 })
     }
     return s
   },

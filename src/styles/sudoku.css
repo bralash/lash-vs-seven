@@ -1,191 +1,111 @@
-.sum {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 12px;
-  width: min(560px, 100%);
-  margin: 0 auto;
-  padding-bottom: 32px;
-}
-.sum > * { width: 100%; }
+/* Sudoku: first to five boxes. Nine paper sheets, the numbers under them, on play.css's look. */
+/* ── the match: players, one line of news, the board, the numbers ── */
+.play > .su { --mine: #c43d08; --yours: #2546cf; --gap: 10px; --key: 54px;
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: var(--gap); width: 100%; }
+.su > .mt-hud { width: min(100%, 520px); }
+.su-to { display: grid; align-self: end; align-content: center; justify-items: center; min-width: 58px; min-height: 46px; padding: 5px 8px 6px; border-radius: 14px; background: #fffaf099; line-height: 1; }
+.su-to span { font-size: 12.5px; font-weight: 600; }
+.su-to b { font-size: 22px; font-weight: 800; letter-spacing: -.04em; }
 
-/* ── HUD: progress bars + clock ────────────────────────── */
-.su-hud { display: flex; gap: 10px; align-items: stretch; }
-.su-hud__bars { flex: 1; min-width: 0; display: grid; gap: 6px; align-content: center; }
-.su-race {
-  display: grid;
-  grid-template-columns: minmax(0, 7.5em) 1fr auto;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--mono);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: .06em;
-}
-.su-race__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.su-race--you .su-race__name { font-weight: 500; }
-.su-race__track { height: 14px; border: var(--edge) solid var(--ink); background: var(--slot); overflow: hidden; }
-.su-race__fill { display: block; height: 100%; transition: width .3s var(--ease-out); }
-.su-race--0 .su-race__fill { background: var(--lash); }
-.su-race--1 .su-race__fill { background: var(--seven); }
-.su-race__n { min-width: 3.6em; text-align: right; }
-.su-target { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin: 0; }
-.su-target b { font-family: var(--display); font-weight: 400; font-size: 15px; }
+.play .su-say { position: relative; white-space: nowrap; text-overflow: ellipsis; min-height: 36px; max-width: 100%; padding: 6px 18px 7px; border-radius: 99px; overflow: hidden; background: #fffaf099; font-size: 16.5px; font-weight: 700; line-height: 23px; letter-spacing: -.02em; text-align: center; }
+.play .su-say--dark { background: var(--ink); color: #fffaf0; }
+.play .su-say--near0 { background: var(--soft0); }
+.play .su-say--near1 { background: var(--soft1); }
+.play .su-say--bad { background: #ffd9d3; color: #a32a1f; }
+/* taking turns: the go running out */
+.su-say > i { position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; background: currentColor; opacity: .55; transform: scaleX(var(--left)); transform-origin: left; transition: transform .2s linear; }
+.su-say > i.hot { background: #d9331f; opacity: 1; }
 
-.su-clock {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  min-width: 92px;
-  padding: 6px 10px;
-  background: var(--board);
-  color: var(--paper);
-  box-shadow: var(--shadow-sm);
-}
-.su-clock .label { color: var(--paper-2); font-size: 10px; }
-.su-clock__t { font-family: var(--display); font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-/* pass & play: past the first player's time */
-.su-clock--behind .su-clock__t { color: var(--lash); }
+/* ── nine sheets on the table ── */
+.su-board { --w: min(100%, 520px, max(250px, calc(100svh - 382px))); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px 7px; width: var(--w); container-type: inline-size; }
+.su-box { position: relative; display: grid; gap: 4px; perspective: 700px; }
+.su-sheet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; border-radius: 11px; overflow: hidden; background: #d8cbb2; box-shadow: 0 3px 0 var(--under); }
+.su-cell { position: relative; display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; background: #fffaf0; color: var(--ink); font: 700 clamp(17px, 6.600cqi, 34px)/1 var(--display); letter-spacing: -.03em; touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; transition: background-color .12s; }
+.play .su-cell b { font-weight: 700; letter-spacing: -.03em; }
+.su-cell--clue { background: #eee3cb; }
+.play .su-cell--by0 b { color: var(--mine); }
+.play .su-cell--by1 b { color: var(--yours); }
+.su-cell--near { background: #fdeebf; }
+.su-cell--clue.su-cell--near { background: #eddca8; }
+.su-cell--same { background: #ffd23f; }
+.su-cell--sel { z-index: 1; background: #ffc531; box-shadow: inset 0 0 0 3px var(--ink); }
+.home .su-cell:focus-visible { outline: 0; }
+.su-cell > b { animation: su-in .22s var(--spring); }
+@keyframes su-in { from { transform: scale(1.7) rotate(-9deg); opacity: 0; } }
+.su-cell > .su-no { animation: su-no .45s linear; }
+.play .su-cell > .su-no { color: #d0281a; }
+.su-no--gone { position: absolute; animation: su-no .45s linear, su-gone .3s .9s forwards !important; }
+@keyframes su-no { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+@keyframes su-gone { to { opacity: 0; } }
+.su-notes { position: absolute; inset: 2px; display: grid; grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); place-items: center; font-size: clamp(8px, 2.750cqi, 14px); font-weight: 600; line-height: 1; letter-spacing: 0; color: #594d43; }
+.su-notes i { font-style: normal; }
+.su-notes i.on { color: #c22b1e; font-weight: 800; }
 
-/* ── Board ─────────────────────────────────────────────── */
-.su-play { display: grid; gap: 12px; justify-items: center; }
-.su-board {
-  --box: 3px;
-  width: min(100%, 520px, max(260px, calc(100dvh - 330px)));
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) var(--box) repeat(3, minmax(0, 1fr)) var(--box) repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  padding: 2px;
-  background: var(--ink);
-  border: 3px solid var(--ink);
-  box-shadow: var(--shadow-lg);
-  /* digits size from the board's own width (cqi), so they fit however big the board is drawn */
-  container-type: inline-size;
-}
-.su-cell {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: var(--paper);
-  font-family: var(--display);
-  font-size: clamp(13px, 6cqi, 30px);
-  line-height: 1;
-  color: var(--ink);
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  cursor: pointer;
-}
-.su-board--locked .su-cell { cursor: default; }
-.su-cell--given { background: #e9dfc6; }
-.su-cell--mine.su-cell--0 { color: var(--lash); }
-.su-cell--mine.su-cell--1 { color: var(--seven); }
-.su-cell--peer { background: #fbf1d4; }
-.su-cell--given.su-cell--peer { background: #e6d9b5; }
-.su-cell--same { background: color-mix(in srgb, var(--hit) 55%, var(--paper)); }
-.su-cell--sel { background: var(--hit); box-shadow: inset 0 0 0 3px var(--ink); }
-.su-cell--clash { color: var(--strike) !important; background: color-mix(in srgb, var(--strike) 16%, var(--paper)); }
-.su-cell--clash.su-cell--sel { background: color-mix(in srgb, var(--strike) 30%, var(--hit)); }
-.su-cell:focus-visible { outline: 3px solid var(--seven); outline-offset: -3px; }
-.su-digit { animation: su-pop .16s var(--ease-snap) both; }
-.su-cell--given .su-digit { animation: none; }
-@keyframes su-pop { from { transform: scale(.5); } }
+/* finished: the sheet turns over in their colour, and their head pops up for a moment */
+.su-box--0 { --c: var(--soft0); } .su-box--1 { --c: var(--soft1); }
+:is(.su-box--0, .su-box--1) .su-sheet { background: color-mix(in oklab, var(--c), #1c1512 22%); animation: su-flip .6s var(--spring); }
+:is(.su-box--0, .su-box--1) .su-cell { background: var(--c); }
 
-/* pencil marks: a tiny 3×3 of the candidates */
-.su-notes {
-  position: absolute;
-  inset: 2px;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
-  place-items: center;
-  font-family: var(--mono);
-  font-size: clamp(6px, 2.3cqi, 12px);
-  font-weight: 500;
-  color: var(--ink-soft);
-}
-.su-notes i { font-style: normal; line-height: 1; }
+.play :is(.su-box--0, .su-box--1) .su-cell b:not(.su-no) { color: var(--ink); }
+:is(.su-box--0, .su-box--1) .su-cell--same { background: #ffd23f; }
+@keyframes su-flip { from { transform: rotateY(-180deg); } }
+.su-stamp { position: absolute; z-index: 3; top: 45%; left: 50%; pointer-events: none; animation: su-stamp 1.500s both; }
+.su-stamp > * { display: block; }
+@keyframes su-stamp { 0%, 20% { transform: translate(-50%, -50%) scale(0); } 38% { transform: translate(-50%, -56%) scale(1.150); } 48%, 80% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 100% { transform: translate(-50%, -110%) scale(.7); opacity: 0; } }
 
-/* ── Number pad ────────────────────────────────────────── */
-.su-pad { width: min(100%, 520px, max(260px, calc(100dvh - 330px))); display: grid; gap: 8px; container-type: inline-size; }
-.su-pad__digits { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: clamp(3px, 1vw, 6px); }
-.su-key {
-  display: grid;
-  place-items: center;
-  gap: 1px;
-  min-width: 0;
-  padding: 6px 0 4px;
-  border: var(--edge) solid var(--ink);
-  background: var(--slot);
-  box-shadow: 0 3px 0 var(--ink);
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-.su-key:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
-.su-key__d { font-family: var(--display); font-size: clamp(16px, 6.4cqi, 30px); line-height: 1; }
-.su-pad--0 .su-key__d { color: var(--lash); }
-.su-pad--1 .su-key__d { color: var(--seven); }
-.su-key__left { font-family: var(--mono); font-size: 10px; color: var(--dim); }
-.su-key--done { opacity: .4; }
-.su-key:disabled { opacity: .5; }
+/* how far the other player is with this box */
+.su-pips { display: flex; gap: 3px; height: 6px; padding: 0 5px; }
+.su-pips i { flex: 1; border-radius: 9px; background: #1c151226; }
+.su-pips i.on { background: #2d5bff; }
+.su-pips--0 i.on { background: #e2470f; }
+.su-pips--near i.on { animation: su-near .5s ease-in-out infinite alternate; }
+@keyframes su-near { to { background: #1c1512; } }
 
-.su-pad__tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.su-tool {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 42px;
-  border: var(--edge) solid var(--ink);
-  background: var(--paper);
-  font-family: var(--display);
-  font-size: clamp(12px, 4.4cqi, 16px);
-  white-space: nowrap;
-  text-transform: uppercase;
-  box-shadow: 0 3px 0 var(--ink);
-  touch-action: manipulation;
-}
-.su-tool:active:not(:disabled) { transform: translateY(3px); box-shadow: none; }
-.su-tool--on { background: var(--ink); color: var(--paper); }
+/* ── the numbers: two rows a thumb can hit ── */
+.su-pad { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 6px; width: min(100%, 520px); }
+.su-key { display: grid; place-items: center; align-content: center; gap: 2px; min-width: 0; height: var(--key); padding: 0; border: 0; border-radius: 14px; background: #fffaf0; box-shadow: 0 4px 0 var(--under); color: var(--ink); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.su-key b { font-size: 26px; line-height: .9; }
+.play .su-key b { font-weight: 800; }
+.su-key small { font-size: 12px; font-weight: 600; line-height: 1; color: #6b5f55; }
+.su-key:active:not(:disabled), .su-key--held { transform: translateY(4px); box-shadow: none; }
+.su-key--held { background: var(--ink); color: #ffd23f; }
+.su-key--held small { color: #fffaf0; }
+.su-key:disabled { background: #fffaf066; box-shadow: none; opacity: .7; }
+.su-pad--pencil .su-key:not(.su-key--held, :disabled) { background: #ffe39a; }
+.su-pad .su-key--pencil[aria-pressed="true"] { background: var(--ink) !important; color: #fffaf0; }
+.su-key--pencil[aria-pressed="true"] small { color: #ffe39a; }
+.su-pad--wait .su-key { opacity: .35; }
+.su-wait { position: absolute; inset: auto 0 calc(50% - 5px); height: 10px; border-radius: 9px; background: #d9331f; transform-origin: left; transition: transform .2s linear; }
 
-.su-banner {
-  margin: 0;
-  padding: 10px 14px;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  font-family: var(--display);
-  font-size: clamp(18px, 4.6vw, 24px);
-  text-transform: uppercase;
-  text-align: center;
-  animation: stamp-in .35s var(--ease-snap) both;
-}
+/* the board to look back at */
+.su-recap { display: grid; justify-items: center; padding: 14px; border-radius: 24px; background: #fff; }
+.su-recap .su-board { --w: min(100%, 230px); --under: #0000; gap: 4px; }
+.su-recap .su-cell { font-size: 14px; }
+.su-recap { --soft0: #ff9466; --soft1: #93aaff; }
+.su-recap .su-sheet { animation: none; }
 
-/* ── Pass & play hand-off ──────────────────────────────── */
-.su-handoff { padding-top: clamp(16px, 8vh, 80px); }
-.su-handoff__card {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  padding: 28px 22px;
-  border: var(--edge) solid var(--ink);
-  background: var(--slot);
-  box-shadow: var(--shadow-lg);
-  text-align: center;
-}
-.su-handoff__name { font-size: clamp(44px, 12vw, 80px); line-height: .95; animation: stamp-in .4s var(--ease-snap) both; }
-.su-handoff__name--0 { color: var(--lash); }
-.su-handoff__name--1 { color: var(--seven); }
-.su-handoff__line { font-family: var(--display); font-size: clamp(18px, 4.6vw, 24px); text-transform: uppercase; margin: 0; }
-
-/* ── Results ───────────────────────────────────────────── */
-
-/* ── Phones during the match: pinned to one screen ─────── */
 @media (width < 900px) {
-  html.scroll-locked .sum { flex: 1; min-height: 0; padding-bottom: 0; gap: 10px; align-content: start; }
-  html.scroll-locked .sum .su-board,
-  html.scroll-locked .sum .su-pad { width: min(100%, max(240px, calc(100dvh - 300px))); }
+  html.scroll-locked .su { min-height: calc(100svh - 82px); align-content: space-between; }
+}
+/* short phones */
+@media (width < 900px) and (height < 620px) {
+  .play > .su { --gap: 6px; --key: 41px; }
+  .su .mt-who { --who: 22px; }
+  .play .su-say { min-height: 29px; padding-block: 4px 5px; font-size: 15px; line-height: 20px; }
+  .su-board { --w: min(100%, max(240px, calc(100svh - 312px))); }
+  .su-key b { font-size: 21px; }
+  .su-key small { font-size: 11px; }
+  .su-pad { gap: 7px 6px; }
+}
+/* a big screen: the board on the left as tall as it goes, everything else beside it */
+@media (width >= 900px) {
+  .play > .su { --key: clamp(70px, 13svh, 112px); grid-template: "hud board" auto "say board" auto "pad board" auto ". board" 1fr / minmax(300px, 360px) auto; justify-content: center; justify-items: stretch; gap: 18px 44px; }
+  .su > .mt-hud { grid-area: hud; width: 100%; }
+  .su > .su-say { grid-area: say; justify-self: center; }
+  .su > .su-board { grid-area: board; width: min(56vw, 720px, max(420px, calc(100svh - 134px))); gap: 7px 10px; }
+  .su > .su-pad { grid-area: pad; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+  .su-key--pencil { grid-column: span 3; height: 58px; display: flex; justify-content: center; align-items: center; gap: 8px; }
+  .su-key--pencil small { font-size: 16px; }
+  .su-key b { font-size: 34px; }
+  .su-pips { height: 8px; }
 }
