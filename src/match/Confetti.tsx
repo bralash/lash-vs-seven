@@ -1,4 +1,5 @@
-import { useEffect, useMemo, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { Chip } from '../components/Chip'
 import type { ChipValue } from './chips'
 import { KEYS, load } from '../lib/storage'
@@ -12,10 +13,24 @@ const GHANA = ['#ce1126', '#fcd116', '#006b3f']
  * What plays when you win: the confetti, or the win you picked from the shop (flair.tsx). Every game's
  * results screen shows this for the winner. `win` shows a given one (the shop's "Tap to try").
  * Hidden entirely for reduced-motion users.
+ *
+ * It's put on the page's body, since a results screen slides in and anything fixed inside it would be fixed to that
+ * (often long) screen and not to the phone's. Once everything has landed it's taken away.
  */
 export function Confetti({ win }: { win?: WinId | null } = {}) {
   const picked = useWinPick()
-  const w = win === undefined ? picked : win
+  const [over, setOver] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    let here = true
+    Promise.allSettled(box.current!.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => here && setOver(true))
+    return () => void (here = false)
+  }, [])
+  if (over) return null
+  return createPortal(<div ref={box} className="win-play"><Win w={win === undefined ? picked : win} /></div>, document.body)
+}
+
+function Win({ w }: { w: WinId | null }) {
   if (w === 'chiprain') return <ChipRain />
   if (w === 'akwaaba') return <Akwaaba />
   if (w === 'fireworks') return <Fireworks />

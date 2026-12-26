@@ -250,6 +250,8 @@ html.scroll-locked .mt-banner.mt-banner--self {
 /* ── Actions ───────────────────────────────────────────── */
 
 /* ── Confetti ──────────────────────────────────────────── */
+/* it sits on the body, outside the screens that set these */
+.win-play { --display: "Bricolage Grotesque", system-ui, sans-serif; --mono: var(--display); }
 .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 30; }
 .confetti i {
   position: absolute;
