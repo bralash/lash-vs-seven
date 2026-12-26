@@ -135,6 +135,12 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
     g.fillText(rankLabel(c), x + 62, y + 96)
     draw(g, SHAPES[suitOf(c)], x + 60, y + 146, 3.9)
     draw(g, SHAPES[suitOf(c)], x + 164, y + 250, 9)
+    // a line round the edge, so one card on another doesn't run into it
+    g.strokeStyle = '#a98d68'
+    g.lineWidth = 5
+    g.beginPath()
+    g.roundRect(x + 2.5, y + 2.5, cw - 5, ch - 5, 20)
+    g.stroke()
   })
   {
     // the back: kente blocks
@@ -190,6 +196,27 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
   }
   const paper = keep(new THREE.MeshStandardMaterial({ map: faces.t, roughness: 0.62, side: THREE.FrontSide }))
   const backGeo = face(CARDS.length).rotateY(Math.PI)
+  /**
+   * The shade a card throws on the one under it. Cards in a pile lie too close together for the lantern's own
+   * shadows to show, and slow phones go without those, so it's painted: dark at the card's edge, gone a little way out.
+   */
+  const SHADE = 0.24
+  const shadeGeo = keep(new THREE.PlaneGeometry(W + SHADE * 2, H + SHADE * 2))
+  const shade = (() => {
+    const px = 128
+    const { g, t } = sheet((W + SHADE * 2) * px, (H + SHADE * 2) * px)
+    const at = SHADE * px
+    g.fillStyle = '#1d0f08'
+    const steps = 14
+    for (let i = 0; i < steps; i++) {
+      const out = at * (1 - i / steps) * 0.94
+      g.globalAlpha = 0.012 + 0.09 * (i / steps) ** 1.6
+      g.beginPath()
+      g.roundRect(at - out, at - out, W * px + out * 2, H * px + out * 2, 0.13 * px + out)
+      g.fill()
+    }
+    return keep(new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }))
+  })()
   /** a card lying in its own flat plane, face towards +z */
   const makeCard = (c: number | null) => {
     const g = new THREE.Group()
@@ -199,7 +226,11 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
     b.position.z = -0.008
     f.castShadow = b.castShadow = true
     f.receiveShadow = true
-    if (c !== null) g.add(f)
+    if (c !== null) {
+      const under = new THREE.Mesh(shadeGeo, shade)
+      under.position.z = -0.012
+      g.add(f, under)
+    }
     g.add(b)
     scene.add(g)
     return g

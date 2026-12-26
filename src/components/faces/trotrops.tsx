@@ -29,7 +29,7 @@ export function TrotroArt({ width }: { width: number }) {
       <path d="M14 14h76" stroke={INK} strokeWidth="2.5" />
       {/* the body: cream, a yellow stripe, the cab sloping down at the front (right) */}
       <path d="M8 15h86l18 16v22H8z" fill="#f1e9d6" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
-      <rect x="8" y="38" width="104" height="5" fill={TOWEL} />
+      <rect x="9" y="33.5" width="102" height="10" fill={TOWEL} />
       <path d="M94 17l14 13H94z" fill="#bfe6ff" stroke={INK} strokeWidth="2" />
       {[14, 30].map((x) => (
         <rect key={x} x={x} y="19" width="13" height="11" fill="#bfe6ff" stroke={INK} strokeWidth="2" />
@@ -43,8 +43,10 @@ export function TrotroArt({ width }: { width: number }) {
         <path d="M71 27l9-5" stroke={SKIN} strokeWidth="4" strokeLinecap="round" />
         <path d="M71 27l9-5" stroke={INK} strokeWidth="1" strokeLinecap="round" opacity=".5" />
       </g>
-      {/* the slogan on the back */}
-      <text x="12" y="49" fontSize="5.5" fontWeight="800" fontFamily="system-ui, sans-serif" fill={INK}>NO CONDITION IS PERMANENT</text>
+      {/* the slogan on the stripe, half on each side of the door; textLength keeps it there in any font */}
+      {([['NO CONDITION', 11, 35], ['IS PERMANENT', 69.5, 39]] as const).map(([half, x, w]) => (
+        <text key={x} x={x} y="40.8" fontSize="6.2" fontWeight="800" fontFamily='"Bricolage Grotesque", system-ui, sans-serif' textLength={w} lengthAdjust="spacingAndGlyphs" fill={INK}>{half}</text>
+      ))}
       {[26, 92].map((x) => (
         <g key={x}>
           <circle cx={x} cy="56" r="10" fill={INK} />
