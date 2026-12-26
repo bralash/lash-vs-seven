@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEve
 import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { PAPER } from '../components/crew/paper'
 import { PaperHead } from '../components/crew/paper/kit'
-import type { Wear } from '../components/faces/wardrobe'
 import { HowToPlay, type RulesDemo } from '../components/HowToPlay'
 import { ArrowLeft, Copy, Exit, Maximize, Minimize } from '../components/Icons'
 import { TopBar } from '../components/TopBar'
@@ -22,7 +21,6 @@ import {
   normalizeCode,
   peekRoom,
   seatedPlayers,
-  setNoWatch,
   startMatch,
   stakeAgreed,
   stillIn,
@@ -43,10 +41,10 @@ import { OpsReactions } from '../match/OpsReactions'
 import { Reactions } from '../match/Reactions'
 import { SelfOffline } from '../match/SelfOffline'
 import { BOT_NAME, type Brain, type OpsSense } from '../match/bot'
-import type { OpsStyle } from '../components/OpsFace'
 import { ICONS } from '../pages/home/icons'
 import { usePageColour } from '../lib/pageColour'
-import { Note, Panel, Picture, Somebody, useMyself, Wait } from './parts'
+import { FaceOff, Note, Panel, Picture, Somebody, useMyself, Wait, type Standing } from './parts'
+import { RoomSettings } from './RoomSettings'
 import { StakePanel } from './StakePanel'
 import { LooksProvider, WearsProvider, looksFor, wearsFor } from '../match/looks'
 import { LocalSessionProvider, WATCH_SESSION } from '../match/session'
@@ -62,14 +60,15 @@ import { playedGame } from '../lib/recent'
 
 export interface MatchOption {
   label: string
-  choices: { value: string; label: string }[]
+  /** `short`: how the waiting room's tile says it, if the label is long; `swatch`: a colour to show for it */
+  choices: { value: string; label: string; short?: string; swatch?: string }[]
   initial: string
 }
 
 /** One or more host settings, normalised to a list. */
 export const optionList = (o?: MatchOption | MatchOption[]) => (Array.isArray(o) ? o : o ? [o] : [])
 
-/** The host's settings as segmented buttons — used in the waiting room and the pass & play setup. */
+/** A match's settings as segmented buttons, for setting up a game on this device (the waiting room has RoomSettings). */
 export function OptionPicker({ options, choices, onChange }: { options: MatchOption[]; choices: string[]; onChange: (next: string[]) => void }) {
   return (
     <>
@@ -139,11 +138,12 @@ const FAILURE_COPY: Record<JoinFailure, string> = {
   offline: 'Couldn’t reach the server. Check your connection and try again.',
 }
 
-type Invite =
+type There = Pick<Standing, 'name' | 'look' | 'wear'>
+export type Invite =
   | { state: 'checking' }
-  | { state: 'ok'; hostName: string; rejoin: boolean; look?: OpsStyle; wear?: Wear }
-  /** `watch`: the match can be watched instead (it's started, or full), and who's hosting it */
-  | { state: 'bad'; error: JoinFailure; watch?: string }
+  | { state: 'ok'; hostName: string; rejoin: boolean; /** everyone else already in it, the host first */ there: There[] }
+  /** `watch`: the match can be watched instead (it's started, or full), who's hosting it, and who's in it */
+  | { state: 'bad'; error: JoinFailure; watch?: string; there?: There[] }
 
 /** Set while leaving would cost someone something (a live match, or a guest waiting on the host). */
 interface LeaveGuard {
@@ -294,13 +294,13 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
         // watching it before a refresh: straight back to watching
         if (watchable && room.watchers?.[playerId()]) return setWatching({ code: urlCode, name: load(KEYS.name)?.trim() || room.watchers[playerId()].name })
         const host = room && Object.values(room.players ?? {}).find((p) => p.seat === 0)
-        return setInvite({ state: 'bad', error: res.error, watch: watchable ? (host?.name ?? 'Someone') : undefined })
+        return setInvite({ state: 'bad', error: res.error, watch: watchable ? (host?.name ?? 'Someone') : undefined, there: watchable ? standing(room) : undefined })
       }
       const me = res.room.players?.[playerId()]
       // Already seated (e.g. page refresh) — go straight back in, unless they chose to leave.
       if (me && !hasLeft(game.slug, urlCode)) return setInRoom(urlCode)
       const host = seatedPlayers(res.room)[0]
-      setInvite({ state: 'ok', hostName: host?.name ?? 'Someone', rejoin: !!me, look: host ? looksFor(res.room)[host.id] : undefined, wear: host ? wearsFor(res.room)[host.id] : undefined })
+      setInvite({ state: 'ok', hostName: host?.name ?? 'Someone', rejoin: !!me, there: standing(res.room).filter((p) => p.id !== playerId()) })
     })
     return () => {
       alive = false
@@ -752,9 +752,16 @@ function StartScreen({
   )
 }
 
+/** everyone with a seat, dressed as they are */
+function standing(room: Room): (There & { id: string })[] {
+  const looks = looksFor(room)
+  const wears = wearsFor(room)
+  return seatedPlayers(room).flatMap((p) => (p ? [{ id: p.id, name: p.name, look: looks[p.id] ?? 'bot', wear: wears[p.id] }] : []))
+}
+
 /* ── Invite link: "You've been challenged" ──────────────────────────────── */
 
-function InviteScreen({
+export function InviteScreen({
   game,
   code,
   invite,
@@ -775,6 +782,10 @@ function InviteScreen({
   const me = useMyself()
   const { play } = useSound()
 
+  const onName = (n: string) => {
+    setName(n)
+    if (error === 'name') setError(null)
+  }
   const onJoin = async (e: FormEvent) => {
     e.preventDefault()
     const n = commit()
@@ -813,17 +824,15 @@ function InviteScreen({
       onWatch(code, n)
     }
     return (
-      <main className="lb screen-in">
-        <Panel game={game} kind="say">
-          <div className="lb-top__text">
-            <Picture slug={game.slug} />
-            <h1>Watch the match?</h1>
-            <p>{invite.error === 'full' ? `Room ${code} is full` : `${invite.watch}’s ${game.name} match has started`}</p>
-          </div>
-          <Somebody {...me} mood="wow" />
-        </Panel>
+      <main className="lb lb--duo screen-in">
+        <FaceOff
+          game={game}
+          title="Watch the match?"
+          line={invite.error === 'full' ? `Room ${code} is full` : `${invite.watch}’s match has started`}
+          cast={(invite.there ?? []).map((p) => ({ ...p, mood: 'smug' }))}
+        />
         <form className="lb-do" onSubmit={watch}>
-          <NameField value={name} onChange={setName} autoFocus={!name} placeholder="Watcher" />
+          <NameField value={name} onChange={onName} autoFocus={!name} placeholder="Watcher" />
           <button type="submit" className="soft-go lb-go">Watch</button>
           <p className="lb-error" role="alert">{error === 'name' ? 'Add your name first.' : ''}</p>
           <p className="lb-hint">The players will see you’re watching</p>
@@ -847,18 +856,18 @@ function InviteScreen({
   // ok: the challenge, from whoever sent it
   const rejoin = invite.state === 'ok' && invite.rejoin
   const from = invite.state === 'ok' ? invite : null
+  // your place is only a shadow until you say you're in
+  const you: Standing = { ...me, name: name.trim() || (rejoin ? 'You' : 'You?'), mood: 'hello', shadow: !rejoin && !busy }
   return (
-    <main className="lb screen-in">
-      <Panel game={game} kind="say">
-        <div className="lb-top__text">
-          <Picture slug={game.slug} />
-          <h1>{rejoin ? 'Rejoin the match?' : `${from?.hostName ?? 'Someone'} wants to play`}</h1>
-          <p>{rejoin ? `You left ${game.name}, room ${code}` : `${game.name} · room ${code}`}</p>
-        </div>
-        {rejoin ? <Somebody {...me} mood="hello" /> : <Somebody look={from?.look ?? 'bot'} wear={from?.wear} mood="hello" />}
-      </Panel>
+    <main className="lb lb--duo screen-in">
+      <FaceOff
+        game={game}
+        title={rejoin ? 'Rejoin the match?' : `${from?.hostName ?? 'Someone'} wants to play`}
+        line={rejoin ? `You left room ${code}` : undefined}
+        cast={[...(from?.there ?? []).map((p) => ({ ...p, mood: 'hello' as const })), you]}
+      />
       <form className="lb-do" onSubmit={onJoin}>
-        <NameField value={name} onChange={setName} autoFocus={!name} placeholder="Player 2" />
+        <NameField value={name} onChange={onName} autoFocus={!name} placeholder="Player 2" />
         <button type="submit" className="soft-go lb-go" disabled={busy}>{busy ? 'Joining…' : rejoin ? 'Rejoin' : 'I’m in'}</button>
         <p className="lb-error" role="alert">{error === 'name' ? 'Add your name first.' : ''}</p>
       </form>
@@ -1075,19 +1084,7 @@ function WaitingRoom({
       </Panel>
 
       <div className="lb-do" aria-live="polite">
-        {isHost && (options.length > 0 || game.watch) && (
-          <div className="lb-set">
-            <OptionPicker options={options} choices={choices} onChange={setChoices} />
-            {game.watch && (
-              <OptionPicker
-                options={[{ label: 'Watchers', initial: 'on', choices: [{ value: 'on', label: 'Can watch' }, { value: 'off', label: 'Off' }] }]}
-                choices={[room.noWatch ? 'off' : 'on']}
-                onChange={([v]) => setNoWatch(game.slug, code, v === 'off').catch(() => {})}
-              />
-            )}
-          </div>
-        )}
-        <StakePanel room={room} />
+        {isHost ? <RoomSettings game={game} room={room} options={options} choices={choices} onChange={setChoices} /> : <StakePanel room={room} />}
         {isHost ? (
           <button type="button" className="soft-go lb-go lb-start" disabled={!ready || !agreed || starting} onClick={start}>
             {starting ? 'Starting…' : !ready ? `Waiting for ${challengeFor ?? 'a friend'}` : !agreed ? 'Waiting for everyone to agree' : many ? `Start with ${seated} players` : 'Start match'}
@@ -1109,7 +1106,7 @@ function WaitingRoom({
 }
 
 /** the room's code, on four bits of paper */
-const Code = ({ code }: { code: string }) => (
+export const Code = ({ code }: { code: string }) => (
   <div className="lb-code" role="img" aria-label={`Room code ${code.split('').join(' ')}`}>
     Room
     <div aria-hidden="true">{code.split('').map((ch, i) => <span key={i} style={{ animationDelay: `${i * 70}ms` }}>{ch}</span>)}</div>
@@ -1117,7 +1114,7 @@ const Code = ({ code }: { code: string }) => (
 )
 
 /** Everybody in the room as their character, side by side. An empty place is a shadow until someone hops in. */
-function Seats({ room, pid, fewest, expecting }: { room: Room; pid: string; fewest: number; /** who the room was opened for */ expecting?: string | null }) {
+export function Seats({ room, pid, fewest, expecting }: { room: Room; pid: string; fewest: number; /** who the room was opened for */ expecting?: string | null }) {
   const seats = seatedPlayers(room)
   const looks = looksFor(room)
   const wears = wearsFor(room)

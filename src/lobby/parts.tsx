@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { PAPER } from '../components/crew/paper'
 import type { Look } from '../components/crew/paper/faces'
 import { PaperFigure } from '../components/crew/paper/kit'
@@ -35,6 +35,47 @@ export const Picture = ({ slug }: { slug: string }) => (
 export const Somebody = ({ look, wear, mood }: { look: OpsStyle; wear?: Wear; mood: Look }) => (
   <span className="lb-who" aria-hidden="true"><PaperFigure who={PAPER[look]} wear={wear} mood={mood} plain /></span>
 )
+
+/** somebody standing on the game, in FaceOff */
+export interface Standing {
+  name: string
+  look: OpsStyle
+  wear?: Wear
+  mood: Look
+  /** not here yet: only their shadow */
+  shadow?: boolean
+}
+
+/** games whose own colour is too near the block's orange get a blue one */
+const BLUE_BLOCK = ['#ff9a7c', '#ff7a5c', '#e0a878', '#ffa9c8']
+
+/** Everybody on one big block with the game's name on its front: what an invite link opens. */
+export function FaceOff({ game, title, line, cast }: { game: GameMeta; title: ReactNode; line?: ReactNode; cast: Standing[] }) {
+  // a long name of two words goes on two lines, so it can stay big
+  const cut = game.name.length > 9 ? game.name.lastIndexOf(' ') : -1
+  const words = cut > 0 ? [game.name.slice(0, cut), game.name.slice(cut + 1)] : [game.name]
+  const colour = colourOf(game.slug)
+  return (
+    <section className={`lb-duo${cast.length > 2 ? ' lb-duo--many' : ''}`} style={{ background: colour }}>
+      <div className="lb-duo__say">
+        <h1>{title}</h1>
+        {line && <p>{line}</p>}
+      </div>
+      <ul className="lb-duo__row" style={{ '--n': Math.max(2, cast.length) } as CSSProperties}>
+        {cast.map((p, i) => (
+          <li key={i} className={p.shadow ? 'lb-duo__shadow' : undefined}>
+            <b>{p.name}</b>
+            <Somebody look={p.look} wear={p.wear} mood={p.mood} />
+          </li>
+        ))}
+      </ul>
+      <div className={`lb-duo__block${BLUE_BLOCK.includes(colour) ? ' lb-duo__block--blue' : ''}`}>
+        <span className="lb-duo__pic" style={{ background: colour }}><Picture slug={game.slug} /></span>
+        <b style={{ '--len': Math.max(5, ...words.map((w) => w.length)) } as CSSProperties}>{words.map((w, i) => <span key={w}>{w}{i < words.length - 1 && ' '}</span>)}</b>
+      </div>
+    </section>
+  )
+}
 
 /** A message with somebody pulling the right face about it, and what to do next. */
 export function Note({ title, children, mood, look, actions }: { title: string; children?: ReactNode; mood: Look; /** whoever isn't you */ look?: OpsStyle; actions?: ReactNode }) {

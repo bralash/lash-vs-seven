@@ -41,6 +41,8 @@ const WardrobeLab = import.meta.env.DEV ? lazy(() => import('./dev/WardrobeLab')
 const HillsLab = import.meta.env.DEV ? lazy(() => import('./dev/HillsLab')) : null
 const WiresLab = import.meta.env.DEV ? lazy(() => import('./dev/WiresLab')) : null
 const Golf3DLab = import.meta.env.DEV ? lazy(() => import('./dev/Golf3DLab')) : null
+const InviteLab = import.meta.env.DEV ? lazy(() => import('./dev/InviteLab')) : null
+const RoomLab = import.meta.env.DEV ? lazy(() => import('./dev/RoomLab')) : null
 const SharePic = import.meta.env.DEV ? lazy(() => import('./dev/SharePic')) : null
 const AdminLab = import.meta.env.DEV ? lazy(() => import('./dev/AdminLab')) : null
 
@@ -118,6 +120,8 @@ const routes: RouteObject[] = [
   ...(OpsLab ? [{ path: '/dev/ops', element: <Suspense><OpsLab /></Suspense> }] : []),
   ...(WiresLab ? [{ path: '/dev/wires', element: <Suspense><WiresLab /></Suspense> }] : []),
   ...(Golf3DLab ? [{ path: '/dev/golf3d', element: <Suspense><Golf3DLab /></Suspense> }] : []),
+  ...(InviteLab ? [{ path: '/dev/invite', element: <Suspense><InviteLab /></Suspense> }] : []),
+  ...(RoomLab ? [{ path: '/dev/room', element: <Suspense><RoomLab /></Suspense> }] : []),
   ...(SharePic ? [{ path: '/dev/sharepic', element: <Suspense><SharePic /></Suspense> }] : []),
   ...(WardrobeLab ? [{ path: '/dev/wardrobe', element: <Suspense><WardrobeLab /></Suspense> }] : []),
   ...(HillsLab ? [{ path: '/dev/hills', element: <Suspense><HillsLab /></Suspense> }] : []),

@@ -3,7 +3,7 @@ import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
 import { ludoBrain, ludoSense } from './bot'
 import { COLORS, type Color } from './engine'
-import { COLOR_NAME } from './Board'
+import { COLOR_HEX, COLOR_NAME } from './Board'
 import { LudoMatch, initialLudoState } from './LudoMatch'
 import { preloadBarber } from './Table'
 
@@ -19,15 +19,15 @@ export function Ludo() {
           label: 'Colours',
           initial: 'quick',
           choices: [
-            { value: 'quick', label: '1 colour each' },
-            { value: 'full', label: '2 colours each (2 players)' },
+            { value: 'quick', label: '1 colour each', short: '1 each' },
+            { value: 'full', label: '2 colours each (2 players)', short: '2 each' },
           ],
         },
         {
           // player 1 takes this colour (and, with 2 colours each, the one diagonally across)
           label: 'Player 1 plays',
           initial: 'yellow',
-          choices: COLORS.map((c) => ({ value: c, label: COLOR_NAME[c] })),
+          choices: COLORS.map((c) => ({ value: c, label: COLOR_NAME[c], swatch: COLOR_HEX[c] })),
         },
       ]}
       bot={ludoBrain}
