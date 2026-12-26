@@ -311,3 +311,15 @@ html:has(.pong-lesson) .react__pop--ops { display: none; }
 @keyframes pong-demo-thumb { 0%, 60% { opacity: 0; translate: 6px 6px; } 68% { opacity: 1; translate: 0 0; scale: 1; } 72% { scale: .8; } 82%, 100% { opacity: 0; } }
 .pong-howto__end { margin: 0; font: 500 16px/1.5 var(--mono); }
 .pong-howto__small { font-size: 13px; color: var(--ink-soft); }
+
+/* ── the 3D court (games/pong/Court.tsx): it fills the screen; .pong-court is where the table goes, clear of the scores ── */
+.pong-court { position: absolute; inset: 190px 0 24px; pointer-events: none; }
+.pong-court__view { position: fixed; inset: 0; background: #1d1540; }
+.pong-court__view > canvas { display: block; width: 100%; height: 100%; animation: fade .5s ease both; }
+.pong-court--flat > .pong-court__view { visibility: hidden; }
+.pong-court__faces { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* the back of a head is the same head without its face */
+.pong-court__faces [data-face='back'] g:has(> .crew-gaze), .pong-court__faces [data-face='back'] circle { display: none; }
+.play:has(.pong-stage[data-3d]) .topbar__title { padding: 6px 14px 8px; border-radius: 99px; background: #fffaf0eb; color: #1c1512; }
+.pong-stage[data-3d] > .pong-call { top: 86%; padding: 6px 14px 7px; border: 0; border-radius: 99px; font: 700 15px/1.2 var(--display); }
+@media (max-height: 520px) { .pong-court { inset: 60px 0 8px; } }

@@ -559,6 +559,7 @@ export const GAMES: GameMeta[] = [
   {
     slug: 'pong',
     fullscreen: true,
+    threeD: true,
     tiles: 'PING',
     name: 'Ping Pong',
     blurb: 'Table tennis with two taps, against a friend on their phone or Ops. Tap the side the ball is coming to; when you tap aims it: early goes across, late goes down the line, right on time is a smash.',
@@ -573,8 +574,7 @@ export const GAMES: GameMeta[] = [
       { title: 'Learning on easy', body: 'Your first match against Ops starts with a short practice, and you can do it again before your first serve. Against Ops on easy, the side the ball is coming to lights up and a ring closes in where it will reach you: tap as it meets the ring. Medium, hard and online games have no ring and no lit side.' },
       { title: 'Timing aims', body: 'Tap early and your return goes across to the other side. Tap late and it goes straight down the line. Tap right on time and it’s a smash: faster, and hard to get back. Snatch it at the very start, or scrape it at the very end, and it may hit the net or fly long. After each hit, a word at your feet says how you timed it.' },
       { title: 'Aim your smash', body: 'A smash goes across on its own. Slide left or right as you tap, all in one move, and it goes that way. Mix them up: Ops learns the way you usually go. On a computer, hold the down arrow to smash straight, or slide the mouse as you click.' },
-      { title: 'It gets quicker', body: 'Every shot in a rally is a little faster than the last, so long rallies get tense. The count behind the table is the rally so far, and the crowd wakes up for a long one.' },
-      { title: 'Somewhere new', body: 'Each game is played in a different place: the street, the school yard, the beach or the night market. They all play the same.' },
+      { title: 'It gets quicker', body: 'Every shot in a rally is a little faster than the last, so long rallies get tense. The sign behind the table counts the rally so far, and the crowd wakes up for a long one.' },
       { title: 'Serve', body: 'When it’s your serve, tap the side you want to serve to.' },
       { title: 'Scoring', body: 'The way it’s played at home: serve five points, then the other player serves five. Once you’re on 10 you’re down; at 10–10 it’s Ace and you serve one each. Win a single game, or the best of 3 or 5.' },
     ],

@@ -1,12 +1,15 @@
+import { useEffect } from 'react'
 import { Lobby } from '../../lobby/Lobby'
 import { ppBrain, ppSense } from '../pingpong/bot'
 import { gameBySlug } from '../registry'
+import { preloadCourt } from './Court'
 import { PongDemo, PongMatch, initialPongState } from './PongMatch'
 
 const game = gameBySlug('pong')!
 
 // Ops plays it live in the match screen, and reads a match the same way as Table Tennis (same state shape)
 export function Pong() {
+  useEffect(preloadCourt, [])
   return (
     <Lobby
       game={game}

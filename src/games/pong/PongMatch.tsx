@@ -1,6 +1,5 @@
 import { ref as dbRef, set } from 'firebase/database'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { fetchEarly } from '../../lib/pictures'
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
 import { db } from '../../lib/firebase'
 import { useServerOffset } from '../../lib/serverTime'
 import { useSound } from '../../lib/sound'
@@ -23,13 +22,13 @@ import { useOpponentAway } from '../../match/useOpponentAway'
 import { useRivalry } from '../../match/useRivalry'
 import { POINTS, RESULT_MS, awardPoint, callOf, freshLive, nextGame, pointKey, serverOf, type Live, type Side, type Why } from '../pingpong/engine'
 import { LATE, ON_TIME, mirror, opsPace, opsPlan, opsServeLane, plan, rebase, returnOf, timing, windowOf, type Flight, type Lane, type ShotMsg } from './engine'
+import type { CourtView } from './board3d/scene'
+import { Court as Court3D, type CourtProps } from './Court'
 import { pongFeats } from './feats'
 import { Scene, anyPlace, placeOf } from './scenes'
 import orangeSheet from './sprites/player.webp'
 import blueSheet from './sprites/player-blue.webp'
 import '../../styles/pong.css'
-
-fetchEarly(orangeSheet, blueSheet)
 
 const GAME = 'pong'
 /** set once you've been through the practice (or skipped it) */
@@ -154,7 +153,7 @@ const COUNT_FROM = 4
 const LIVELY = 6
 const WILD = 12
 
-type Act =
+export type Act =
   | { kind: 'idle' }
   | { kind: 'serve' }
   | { kind: 'swing'; side: Lane; at: number; smash: boolean }
@@ -228,9 +227,10 @@ function ballAt(f: Flight, t: number, from: Spot | null): Spot {
 const WHY_SAID: Record<Why, string> = { miss: 'Missed it', net: 'Into the net', long: 'Long', wide: 'Wide', winner: 'Winner' }
 const poss = (n: string) => (n.endsWith('s') ? `${n}’` : `${n}’s`)
 
-type Phase = 'idle' | 'serve-me' | 'serve-them' | 'rally' | 'point'
+export type Phase = 'idle' | 'serve-me' | 'serve-them' | 'rally' | 'point'
 
-export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchExit }) {
+/** `court`: what draws the table (the test page plays it by itself, or leaves it out to see the flat one) */
+export function PongMatch({ room, me, exit, court: Court = Court3D }: { room: Room; me: Me; exit: MatchExit; court?: ComponentType<CourtProps> | null }) {
   const st = room.state as unknown as PongState
   const live = st.live
   const session = useSession(GAME, room.code)
@@ -240,6 +240,10 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   /** the ring and the lit side are for learning: easy Ops only */
   const assists = vsOps && level === 'easy'
   const { play: sound } = useSound()
+  /** whether the 3D table's up, still coming, or can't be drawn here (the flat one shows) */
+  const [table, setTable] = useState<'coming' | '3d' | 'flat'>(Court ? 'coming' : 'flat')
+  const tableRef = useRef(table)
+  tableRef.current = table
   const seats = playersBySeat(room)
   // you're always at the near end (side 0); seat 1 online sees the table turned round
   const flip = me.seat === 1
@@ -605,7 +609,8 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
       if (rally.current.aim && now >= rally.current.aim.until) release()
-      const dt = rally.current.aim || now < rally.current.hold ? 0 : Math.min(50, now - last)
+      // (against Ops nothing starts until there's a table to see it on)
+      const dt = rally.current.aim || now < rally.current.hold || (vsOps && tableRef.current === 'coming') ? 0 : Math.min(50, now - last)
       last = now
       const r = rally.current
       r.clock += dt
@@ -845,8 +850,53 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   )
 
   const place = placeOf(st.place, live.game)
+  /** everything the 3D table draws from */
+  const readCourt = (): CourtView => {
+    const r = rally.current
+    const f = r.flight
+    const t = r.clock
+    const coming = guided && r.phase === 'rally' && f && f.by === 1 && !f.fault && t <= f.t1 + windowOf(f) * LATE ? f : null
+    const d = coming && timing(coming, t)
+    return {
+      t,
+      phase: r.phase,
+      flight: f,
+      lane: r.lane,
+      act: r.act,
+      ring: coming && { to: coming.to, left: Math.max(0, Math.min(1, (coming.t1 - t) / (coming.t1 - coming.t0))), open: d !== null, now: d !== null && Math.abs(d) <= ON_TIME },
+      hits: r.long,
+      mood: (stageEl.current?.dataset.mood ?? 'calm') as CourtView['mood'],
+    }
+  }
   /** before your first serve against Ops, the practice is there to do again (the hint waits its turn) */
   const canPractise = vsOps && lesson === null && live.game === 1 && !live.last && prompt.startsWith('Your serve')
+
+  // (in practice the instructions say it themselves)
+  const said = call && lesson === null && (
+    <div key={call.n} className={`pong-call${call.bad ? ' pong-call--bad' : ''}`} style={{ left: `${50 + call.lane * 25}%` }} aria-hidden="true">
+      {call.text}
+    </div>
+  )
+
+  /** the table drawn flat, for a phone that can't draw it in 3D */
+  const world = (
+    <div ref={worldEl} className="pong-world" style={{ aspectRatio: `100 / ${H}` }} data-ult-board>
+      <Scene place={place} />
+      <div ref={countEl} className="pong-count" style={{ opacity: 0 }} aria-hidden="true" />
+      <span ref={(el) => void (sideEls.current[0] = el)} className="pong-side pong-side--l" aria-hidden="true">L</span>
+      <span ref={(el) => void (sideEls.current[1] = el)} className="pong-side pong-side--r" aria-hidden="true">R</span>
+      {figure(1)}
+      <svg className="pong-scene" viewBox={`0 0 100 ${H}`} aria-label="The table">
+        <Table />
+        <polyline ref={trailEl} className="pong-trail" points="" />
+        <circle ref={ringEl} className="pong-ring" r="3" style={{ opacity: 0 }} />
+      </svg>
+      <div ref={shadowEl} className="pong-shadow" style={{ opacity: 0 }} />
+      {figure(0)}
+      <div ref={ballEl} className="pong-ball" style={{ opacity: 0 }} />
+      {table === 'flat' && said}
+    </div>
+  )
 
   return (
     <main className="pong">
@@ -883,8 +933,9 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       <div
         ref={stageEl}
         className="pong-stage"
-        data-dark={place.dark || undefined}
-        style={{ background: place.sky }}
+        data-dark={(table === 'flat' && place.dark) || undefined}
+        data-3d={table !== 'flat' || undefined}
+        style={{ background: table === 'flat' ? place.sky : '#1d1540' }}
         onPointerDown={(e) => {
           e.preventDefault()
           tap(e.clientX < window.innerWidth / 2 ? -1 : 1, { id: e.pointerId, x: e.clientX })
@@ -896,27 +947,7 @@ export function PongMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         onPointerUp={(e) => rally.current.aim?.pointer === e.pointerId && release()}
         onPointerCancel={(e) => rally.current.aim?.pointer === e.pointerId && release()}
       >
-        <div ref={worldEl} className="pong-world" style={{ aspectRatio: `100 / ${H}` }} data-ult-board>
-          <Scene place={place} />
-          <div ref={countEl} className="pong-count" style={{ opacity: 0 }} aria-hidden="true" />
-          <span ref={(el) => void (sideEls.current[0] = el)} className="pong-side pong-side--l" aria-hidden="true">L</span>
-          <span ref={(el) => void (sideEls.current[1] = el)} className="pong-side pong-side--r" aria-hidden="true">R</span>
-          {figure(1)}
-          <svg className="pong-scene" viewBox={`0 0 100 ${H}`} aria-label="The table">
-            <Table />
-            <polyline ref={trailEl} className="pong-trail" points="" />
-            <circle ref={ringEl} className="pong-ring" r="3" style={{ opacity: 0 }} />
-          </svg>
-          <div ref={shadowEl} className="pong-shadow" style={{ opacity: 0 }} />
-          {figure(0)}
-          <div ref={ballEl} className="pong-ball" style={{ opacity: 0 }} />
-          {/* (in practice the instructions say it themselves) */}
-          {call && lesson === null && (
-            <div key={call.n} className={`pong-call${call.bad ? ' pong-call--bad' : ''}`} style={{ left: `${50 + call.lane * 25}%` }} aria-hidden="true">
-              {call.text}
-            </div>
-          )}
-        </div>
+        {Court ? <><Court read={readCourt} players={[seats[seatOf(0)], opp]} flat={world} onTable={setTable} />{table !== 'flat' && said}</> : world}
 
         {lesson !== null && LESSONS[lesson]?.waits && (
           <div ref={thumbEl} className={`pong-thumb${LESSONS[lesson].slide ? ` pong-thumb--${sideName(LESSONS[lesson].slide!)}` : ''}`} style={{ left: LESSONS[lesson].to < 0 ? '25%' : '75%', visibility: 'hidden' }} aria-hidden="true">

@@ -28,6 +28,7 @@ const ChessLab = import.meta.env.DEV ? lazy(() => import('./dev/ChessLab')) : nu
 const RingLab = import.meta.env.DEV ? lazy(() => import('./dev/RingLab')) : null
 const MemoryLab = import.meta.env.DEV ? lazy(() => import('./dev/MemoryLab')) : null
 const PoolLab = import.meta.env.DEV ? lazy(() => import('./dev/PoolLab')) : null
+const PongLab = import.meta.env.DEV ? lazy(() => import('./dev/PongLab')) : null
 const VsLab = import.meta.env.DEV ? lazy(() => import('./dev/VsLab')) : null
 const PaperWardrobe = import.meta.env.DEV ? lazy(() => import('./dev/crew/Wardrobe')) : null
 const CrewLab = import.meta.env.DEV ? lazy(() => import('./dev/crew/CrewLab')) : null
@@ -102,6 +103,7 @@ const routes: RouteObject[] = [
   ...(RingLab ? [{ path: '/dev/ring', element: <Suspense><RingLab /></Suspense> }] : []),
   ...(MemoryLab ? [{ path: '/dev/memory', element: <Suspense><MemoryLab /></Suspense> }] : []),
   ...(PoolLab ? [{ path: '/dev/pool', element: <Suspense><PoolLab /></Suspense> }] : []),
+  ...(PongLab ? [{ path: '/dev/pong', element: <Suspense><PongLab /></Suspense> }] : []),
   ...(VsLab ? [{ path: '/dev/vs', element: <Suspense><VsLab /></Suspense> }] : []),
   ...(PaperWardrobe ? [{ path: '/dev/paperwear', element: <Suspense><PaperWardrobe /></Suspense> }] : []),
   ...(CrewLab ? [{ path: '/dev/crew', element: <Suspense><CrewLab /></Suspense> }] : []),
