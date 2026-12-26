@@ -8,9 +8,17 @@ import { KEYS, load } from './storage'
  * opens and when you change your name; nothing in the game reads them.
  */
 
+/**
+ * Is this a test, and not a player? The app served from a developer's own computer (or from it to a phone
+ * on the same wifi), or a browser being run by a script. Those used to fill the admin page with "Player XXXXX".
+ */
+export const isTest = (host: string, scripted: boolean) =>
+  scripted || /^(localhost|.+\.localhost|\[::1\]|127\..+|10\..+|192\.168\..+|172\.(1[6-9]|2\d|3[01])\..+)$/.test(host)
+
 let last: string | null = null
 
 export function touchProfile() {
+  if (isTest(location.hostname, !!navigator.webdriver)) return
   const name = load(KEYS.name)?.trim().slice(0, 24) || ''
   // once per page load, plus again whenever the name changes
   if (last === name) return
