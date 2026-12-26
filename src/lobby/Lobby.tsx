@@ -1047,7 +1047,7 @@ function WaitingRoom({
   }
   const share = async () => {
     try {
-      await navigator.share({ title: `${game.name} — Lash vs Seven`, text: `Play ${game.name} with me`, url })
+      await navigator.share({ title: `${game.name} — Lash vs Seven`, text: `Let’s play ${game.name}! Tap to join my room:`, url })
     } catch {
       /* cancelled */
     }
