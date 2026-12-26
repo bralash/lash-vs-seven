@@ -40,6 +40,7 @@ const HillsLab = import.meta.env.DEV ? lazy(() => import('./dev/HillsLab')) : nu
 const WiresLab = import.meta.env.DEV ? lazy(() => import('./dev/WiresLab')) : null
 const Golf3DLab = import.meta.env.DEV ? lazy(() => import('./dev/Golf3DLab')) : null
 const SharePic = import.meta.env.DEV ? lazy(() => import('./dev/SharePic')) : null
+const AdminLab = import.meta.env.DEV ? lazy(() => import('./dev/AdminLab')) : null
 
 // A data router (rather than <BrowserRouter>) so games can block navigation mid-match with useBlocker.
 const routes: RouteObject[] = [
@@ -90,6 +91,7 @@ const routes: RouteObject[] = [
   { path: '/battleword', ...game(() => import('./games/battleword/Battleword'), 'Battleword') },
   { path: '/memory', ...game(() => import('./games/memory/Memory'), 'Memory') },
   ...(BoardLab ? [{ path: '/dev/board', element: <Suspense><BoardLab /></Suspense> }] : []),
+  ...(AdminLab ? [{ path: '/dev/admin', element: <Suspense><AdminLab /></Suspense> }] : []),
   ...(TttLab ? [{ path: '/dev/ttt', element: <Suspense><TttLab /></Suspense> }] : []),
   ...(ShareLab ? [{ path: '/dev/share', element: <Suspense><ShareLab /></Suspense> }] : []),
   ...(LogoLab ? [{ path: '/dev/logos', element: <Suspense><LogoLab /></Suspense> }] : []),

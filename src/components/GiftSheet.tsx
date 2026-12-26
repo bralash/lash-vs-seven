@@ -2,14 +2,14 @@ import { onValue, ref, set } from 'firebase/database'
 import { useEffect, useRef, useState } from 'react'
 import { db, signIn } from '../lib/firebase'
 import { useSound } from '../lib/sound'
-import { Chip } from './Chip'
 import { useChipFlight } from './ChipFlight'
+import { GiftCard, giftItem } from './GiftCard'
 import { Portal } from './Portal'
-import '../styles/gift.css'
 
 /*
  * Chips sent by the admin, with a message: wallets/{uid}/gifts/{id} = { n, msg, at, seen? }. The
- * chips are already in the wallet when the gift arrives; this card just says so, once. Shown on the
+ * chips (and anything from the shop, named in the id: GiftCard.tsx) are already in the wallet when the gift
+ * arrives; this card just says so, once. Shown on the
  * homepage, oldest first; "Thanks" flies the chips into the pile and marks the gift seen.
  */
 
@@ -69,16 +69,9 @@ export function GiftSheet() {
       {layer}
       {next && (
         <Portal>
-          <div className="gift-back" role="presentation">
-            <div className="gift" role="dialog" aria-labelledby="gift-title">
-              <p className="gift__from">From Lash vs Seven</p>
-              <h2 id="gift-title" className="gift__title">
-                <Chip v={next[1].n >= 100 ? 100 : next[1].n >= 25 ? 25 : 5} size={46} />+{next[1].n.toLocaleString('en-GB')} chips
-              </h2>
-              {next[1].msg && <p className="gift__msg">{next[1].msg}</p>}
-              <button ref={btn} type="button" className="btn btn--primary btn--block" onClick={() => thanks(next[0], next[1])}>
-                Thanks!
-              </button>
+          <div className="home gift-back" role="presentation">
+            <div className="gift" role="dialog" aria-modal="true" aria-label="A gift from Lash vs Seven">
+              <GiftCard n={next[1].n} msg={next[1].msg} item={giftItem(next[0])} button={btn} thanks={() => thanks(next[0], next[1])} />
             </div>
           </div>
         </Portal>

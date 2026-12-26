@@ -1,18 +1,17 @@
-/* ── a gift of chips from the admin, over the homepage ── */
-.gift-back { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--ink) 55%, transparent); }
-.gift {
-  display: grid;
-  gap: 12px;
-  width: min(380px, 100%);
-  padding: 20px 18px 18px;
-  border: var(--edge) solid var(--ink);
-  background: var(--hit);
-  box-shadow: var(--shadow-lg);
-  animation: gift-in .45s var(--ease-snap) both;
-}
+/* ── a gift from the admin, over the homepage (and as a preview on the admin page) ── */
+.gift-back { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgb(28 21 18 / .45); }
+.gift { display: grid; justify-items: center; gap: 12px; width: min(380px, 100%); max-height: calc(100svh - 32px); overflow-y: auto; padding: 26px 22px 22px; border-radius: 36px; background: #ffe39a; text-align: center; }
+.gift-back .gift { animation: gift-in .5s var(--spring) both; }
 @keyframes gift-in { from { translate: 0 30px; scale: .9; opacity: 0; } }
-.gift__from { margin: 0; font: 500 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-soft); }
-.gift__title { display: flex; align-items: center; gap: 10px; margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(28px, 8vw, 36px); line-height: 1; text-transform: uppercase; }
-.gift__title .cchip { flex: none; filter: drop-shadow(3px 3px 0 var(--ink)); animation: chip-drop .5s var(--ease-snap) .15s both; }
-.gift__msg { margin: 0; padding: 10px 12px; border: 2px solid var(--ink); background: var(--slot); font: 15px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-@media (prefers-reduced-motion: reduce) { .gift, .gift__title .cchip { animation: none; } }
+.gift p { margin: 0; }
+.gift__from { font: 600 15px var(--display); color: #6b4e12; }
+.gift__thing { display: grid; justify-items: center; gap: 4px; }
+.gift__thing > span { display: grid; place-items: center; width: 104px; height: 104px; margin-bottom: 6px; border-radius: 32px; background: #fffaf0; }
+.gift__thing h2 { margin: 0; font: 800 30px/1.05 var(--display); letter-spacing: -.04em; }
+.gift__thing small { font-size: 14.5px; color: #6b4e12; }
+.gift__chips { display: grid; justify-items: center; gap: 10px; font: 800 clamp(32px, 9vw, 40px)/1 var(--display); letter-spacing: -.045em; }
+.gift__chips--also { display: flex; align-items: center; gap: 7px; font-size: 21px; letter-spacing: -.03em; }
+.gift-back .gift__chips .cchip { animation: chip-drop .5s var(--spring) .15s both; }
+.gift__msg { width: 100%; padding: 13px 16px; border-radius: 22px; background: #fffaf0; font: 500 16px/1.4 var(--display); white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
+.gift .soft-go { width: 100%; min-height: 54px; margin-top: 2px; font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { .gift-back .gift, .gift-back .gift__chips .cchip { animation: none; } }
