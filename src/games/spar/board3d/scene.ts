@@ -40,7 +40,12 @@ export interface SparScene {
 
 const W = 1.5
 const H = 2.1
-const SHAPES = ['M0-9.500L7.500-.5L7.500 3L4.500 5L1.200 3.500L3 9H-3L-1.200 3.500L-4.500 5L-7.500 3L-7.500-.5Z', 'M0 8.500L-7.500 .5L-8-3.500L-5.500-7L-2-7L0-4.500L2-7L5.500-7L8-3.500L7.500 .5Z', 'M0-9L7 0L0 9L-7 0Z', 'M0-8L4-4L3-1L8 0L6 5L1 3L3 8H-3L-1 3L-6 5L-8 0L-3-1L-4-4Z']
+const SHAPES = [
+  'M0-9C1.600-5.800 8.200-3 8.200 1.500C8.200 4.200 6.200 5.700 4.200 5.700C2.800 5.700 1.600 5 1 3.900C1.200 6.300 2 8 3.500 9H-3.500C-2 8-1.200 6.300-1 3.900C-1.600 5-2.800 5.700-4.200 5.700C-6.200 5.700-8.200 4.200-8.200 1.500C-8.200-3-1.600-5.800 0-9Z',
+  'M0 8.600C-1.600 5.300-8.300 2.200-8.300-3C-8.300-5.900-6.200-7.700-4-7.700C-2.200-7.700-.8-6.700 0-4.900C.8-6.700 2.200-7.700 4-7.700C6.200-7.700 8.300-5.900 8.300-3C8.300 2.200 1.600 5.300 0 8.600Z',
+  'M0-9.200Q2.700-3.700 6.900 0Q2.700 3.700 0 9.200Q-2.700 3.700-6.900 0Q-2.700-3.700 0-9.200Z',
+  'M-3.9 -4.9A3.9 3.9 0 1 1 3.9 -4.9A3.9 3.9 0 1 1 -3.9 -4.9ZM-8.4 1.6A3.9 3.9 0 1 1 -0.6000000000000001 1.6A3.9 3.9 0 1 1 -8.4 1.6ZM0.6000000000000001 1.6A3.9 3.9 0 1 1 8.4 1.6A3.9 3.9 0 1 1 0.6000000000000001 1.6ZM0-4L3.500 2.200L1 3.200C1.200 6 2 8 3.500 9H-3.500C-2 8-1.200 6-1 3.200L-3.500 2.200Z',
+]
 /** where each pile sits, by how many play: x, z, and how far apart its cards lie */
 const SPOTS: Record<number, [number, number, number][]> = {
   2: [[-0.98, 1.36, 0.52], [-0.98, -1.42, 0.52]],
@@ -90,7 +95,10 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
   const ROWS = Math.ceil((CARDS.length + 1) / COLS)
   const cw = 256
   const ch = 358
-  const faces = sheet(COLS * cw, ROWS * ch)
+  /** drawn larger than that, so a card near you stays sharp on a phone's fine screen */
+  const FINE = 1.5
+  const faces = sheet(COLS * cw * FINE, ROWS * ch * FINE)
+  faces.g.scale(FINE, FINE)
   const draw = (g: CanvasRenderingContext2D, shape: string, x: number, y: number, size: number) => {
     g.save()
     g.translate(x, y)
