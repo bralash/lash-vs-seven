@@ -22,6 +22,7 @@ import { OPS_THINK, opsLine } from './bot'
 import {
   HUES,
   MS_PER_MOVE,
+  decode,
   encode,
   freshLive,
   loopAt,
@@ -133,13 +134,13 @@ export function DotRushMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
     session.move<DotLive>((cur) => withMoves(cur, mine, next)).catch(() => {})
     const n = took.gone.length
     if (took.bombs.length) {
-      sound('boom')
+      sound('findBig')
       say(`Bomb! +${n}`, true)
     } else if (took.loop) {
       sound('findBig')
       say(`Loop +${n}`, true)
     } else {
-      sound('find')
+      sound('threaded')
       say(`+${n}`)
     }
   }
@@ -206,7 +207,7 @@ export function DotRushMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
   const card = (s: Seat) => {
     const p = playOf(s)
     const left = live.moves - p.used
-    return <ScoreCard p={seats[s]} you={s === mine} score={p.score} value={p.score} meta={left > 0 ? `${left} moves left` : 'done'} />
+    return <ScoreCard p={seats[s]} you={s === mine} score={p.score} value={p.score} meta={left > 0 ? `${left} left` : 'done'} />
   }
   if (abandoned && !over) {
     return (
@@ -237,34 +238,44 @@ export function DotRushMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
   if (dragTake)
     line = (
       <span className="dr-say__drag" style={{ ['--c' as string]: HUES[myPlay.board.dots[drag[0]].c] }}>
-        {dragTake.bombs.length ? 'Bomb' : k >= 0 ? 'Loop' : `${drag.length} dots`}
+        {dragTake.bombs.length ? 'Bomb' : k >= 0 ? 'Loop' : `${drag.length} beads`}
         <b>+{dragTake.gone.length}</b>
       </span>
     )
   else if (said) line = <span key={said.n} className={`dr-say__took${said.big ? ' dr-say__took--big' : ''}`}>{said.text}</span>
   else if (phase === 'wait' || phase === 'countdown') line = <span className="dr-say__hint">Get ready</span>
   else if (over || phase === 'grace') line = <span className="dr-say__hint">Time!</span>
-  else if (myLeft <= 0) line = <span className="dr-say__hint">Out of moves · {theirPlay.used < live.moves ? `${oppName} is still going` : 'counting up'}</span>
-  else line = <span className="dr-say__hint">Join one colour · loop for all</span>
+  else if (myLeft <= 0) line = <span className="dr-say__hint">Out of moves. {theirPlay.used < live.moves ? `${oppName} is still going` : 'Counting up'}</span>
+  else line = <span className="dr-say__hint">Drag a colour, loop for all</span>
 
   return (
-    <main className="dr screen-in">
-      <div className="mt-hud">
-        {card(0)}
-        <div className={`mt-clock${hot ? ' mt-clock--hot' : ''}`} role="timer" aria-live="off">
-          <span className="label">Moves</span>
-          <span className="mt-clock__n">{myLeft}</span>
-        </div>
-        {card(1)}
+    <main className="chm chm--room chm--day duo dr-stall">
+      <div className="duo-cards">
+        <div className="ch-strip">{card(0)}</div>
+        <span className={`duo-game dr-moves${hot ? ' dr-moves--hot' : ''}`} role="timer" aria-live="off">
+          <b>{myLeft}</b> {myLeft === 1 ? 'move' : 'moves'}
+        </span>
+        <div className="ch-strip">{card(1)}</div>
       </div>
-      <div className="mt-timebar" aria-hidden="true">
+      <div className="dr-time" aria-hidden="true">
         <span style={{ width: `${pct}%` }} className={hot ? 'hot' : ''} />
       </div>
-      <div className={`dr-say${dragTake ? ' dr-say--drag' : ''}`} aria-live="polite">
+      <p className={`ch-status duo-say dr-say${dragTake ? ' dr-say--drag' : ''}`} role="status">
         {line}
-      </div>
-      <div className="dr-stage">
-        <Board dots={myPlay.board.dots} hidden={phase === 'wait' || phase === 'countdown'} disabled={!canPlay} onPathChange={setDrag} onLine={onLine} />
+      </p>
+      <div className="ch-stage">
+        <Board
+          board={`${st.match}/${live.seed}`}
+          dots={myPlay.board.dots}
+          last={myMoves.length ? decode(myMoves[myMoves.length - 1]) : null}
+          haul={mine === 0 ? [myPlay.haul, theirPlay.haul] : [theirPlay.haul, myPlay.haul]}
+          me={mine}
+          winner={live.result?.winner ?? null}
+          hidden={phase === 'wait' || phase === 'countdown'}
+          disabled={!canPlay}
+          onPathChange={setDrag}
+          onLine={onLine}
+        />
       </div>
       {awaySecs !== null && opp && (
         <p className="mt-banner" role="status">
@@ -276,7 +287,7 @@ export function DotRushMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
           label={`Game ${st.match}`}
           n={phase === 'countdown' ? count : 0}
           names={[seats[0]?.name ?? 'Player 1', seats[1]?.name ?? 'Ops']}
-          subtitle={`Same dots · ${live.moves} moves each · most dots wins`}
+          subtitle={`Same beads, ${live.moves} moves each. Longest string wins`}
         />
       )}
     </main>

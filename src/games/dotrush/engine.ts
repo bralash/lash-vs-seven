@@ -37,6 +37,8 @@ export interface Board {
 export interface Play {
   board: Board
   score: number
+  /** the colours taken, in order: the beads on your string */
+  haul: number[]
   used: number
   /** most dots taken by one move */
   best: number
@@ -186,11 +188,12 @@ export const decode = (m: string) => m.split('.').map(Number)
 
 /** replay a player's game from the seed */
 export function replay(seed: number, moves: string[]): Play {
-  const p: Play = { board: freshBoard(seed), score: 0, used: 0, best: 0, loops: 0, bombs: 0 }
+  const p: Play = { board: freshBoard(seed), score: 0, haul: [], used: 0, best: 0, loops: 0, bombs: 0 }
   for (const m of moves) {
     const path = decode(m)
     if (!valid(p.board.dots, path)) continue
     const { board, took } = apply(p.board, path)
+    for (const i of took.gone) p.haul.push(p.board.dots[i].c)
     p.board = board
     p.score += took.gone.length
     p.used++

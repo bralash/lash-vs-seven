@@ -1,11 +1,14 @@
+import { useEffect } from 'react'
 import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
+import { preloadBeads } from './Board'
 import { dotrushBrain, dotrushSense } from './bot'
 import { DotRushMatch, initialDotRushState } from './DotRushMatch'
 
 const game = gameBySlug('dotrush')!
 
 export function DotRush() {
+  useEffect(preloadBeads, [])
   return (
     <Lobby
       game={game}

@@ -1,7 +1,20 @@
-import { useRef, useState, type PointerEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useSound, type Cue } from '../../lib/sound'
+import type { Seat } from '../../lobby/rooms'
+import { preload3D, useScene3D } from '../../match/board3d/useScene3D'
 import { CELLS, HUES, SIZE, colOf, inside, loopAt, rowOf, touching, type Dot } from './engine'
 
+const load = () => import('./board3d/scene')
+export const preloadBeads = () => preload3D(load)
+
 interface Props {
+  /** one game: another name is another board */
+  board: string
+  /** the line that led to these dots */
+  last: number[] | null
+  haul: [number[], number[]]
+  me: Seat
+  winner: Seat | -1 | null
   dots: Dot[]
   disabled: boolean
   /** blank board (the countdown) */
@@ -15,31 +28,51 @@ const HIT = 0.45
 /** fast swipes are sampled this often (fraction of a square) so no dot is skipped */
 const SAMPLE = 0.2
 
-export function Board({ dots, disabled, hidden = false, onPathChange, onLine }: Props) {
+/**
+ * Drag through the beads. What you see is the seller's tray in 3D (board3d); the flat board stays underneath and
+ * shows itself while that loads, or on a phone that can't draw it. Both read a finger in squares of the board.
+ */
+export function Board({ board, dots, last: line, haul, me, winner, disabled, hidden = false, onPathChange, onLine }: Props) {
+  const { play: sound } = useSound()
+  const hear = useRef(sound)
+  hear.current = sound
+  const { scene, host, waiting } = useScene3D(
+    (el, onFail) => load().then((m) => m.createBeadScene(el, onFail, (n) => hear.current(n === 'burst' ? 'blast' : 'spill'))),
+    () => pointer.current !== null,
+  )
   const wrapRef = useRef<HTMLDivElement>(null)
   const [path, setPath] = useState<number[]>([])
   const pathRef = useRef<number[]>([])
   const pointer = useRef<number | null>(null)
   const last = useRef<{ x: number; y: number } | null>(null)
 
+  useLayoutEffect(() => {
+    scene?.set({ key: board, dots: hidden ? null : dots, last: line, haul, me, winner })
+    // a string only ever grows: its length says it all
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene, board, dots, hidden, haul[0].length, haul[1].length, me, winner])
+  useLayoutEffect(() => scene?.mark(path), [scene, path, dots])
+
   const update = (next: number[]) => {
+    // each bead on the thread rings a note higher than the last
+    if (next.length > pathRef.current.length) sound(`bead${Math.min(next.length - 1, 9)}` as Cue)
     if (next.length > pathRef.current.length) navigator.vibrate?.(loopAt(next) >= 0 ? 30 : 8)
     pathRef.current = next
     setPath(next)
     onPathChange?.(next)
   }
 
-  const pitch = () => (wrapRef.current?.clientWidth ?? 300) / SIZE
+  /** where a finger is, in squares of the board */
   const at = (e: PointerEvent) => {
+    if (scene) return scene.at(e.clientX, e.clientY)
     const box = wrapRef.current!.getBoundingClientRect()
-    return { x: e.clientX - box.left, y: e.clientY - box.top }
+    return { x: ((e.clientX - box.left) / box.width) * SIZE, y: ((e.clientY - box.top) / box.height) * SIZE }
   }
   const dotAt = (p: { x: number; y: number }) => {
-    const w = pitch()
-    const c = Math.floor(p.x / w)
-    const r = Math.floor(p.y / w)
+    const c = Math.floor(p.x)
+    const r = Math.floor(p.y)
     if (c < 0 || c >= SIZE || r < 0 || r >= SIZE) return -1
-    return Math.hypot(p.x - (c + 0.5) * w, p.y - (r + 0.5) * w) <= w * HIT ? r * SIZE + c : -1
+    return Math.hypot(p.x - c - 0.5, p.y - r - 0.5) <= HIT ? r * SIZE + c : -1
   }
 
   /** one dot entered: extend, step back, or close a loop */
@@ -75,13 +108,14 @@ export function Board({ dots, disabled, hidden = false, onPathChange, onLine }: 
     const to = at(e)
     const from = last.current ?? to
     last.current = to
-    const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / (pitch() * SAMPLE)))
+    const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / SAMPLE))
     let cur = pathRef.current
     for (let s = 1; s <= steps; s++) {
       const t = dotAt({ x: from.x + ((to.x - from.x) * s) / steps, y: from.y + ((to.y - from.y) * s) / steps })
       if (t >= 0) cur = cur.length ? enter(cur, t) : [t]
     }
     if (cur !== pathRef.current) update(cur)
+    scene?.pull({ x: e.clientX, y: e.clientY })
   }
 
   const finish = (e: PointerEvent<HTMLDivElement>, play: boolean) => {
@@ -102,17 +136,21 @@ export function Board({ dots, disabled, hidden = false, onPathChange, onLine }: 
 
   return (
     <div
-      ref={wrapRef}
-      className={`dr-board${disabled ? ' dr-board--locked' : ''}${k >= 0 ? ' dr-board--loop' : ''}`}
-      style={k >= 0 ? { ['--loop' as string]: HUES[colour] } : undefined}
+      className={`ch-board dr-touch${disabled ? '' : ' ch-board--live'}${scene ? ' ch-board--3d' : waiting ? ' ch-board--wait' : ''}`}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={(e) => finish(e, true)}
       onPointerCancel={(e) => finish(e, false)}
       onContextMenu={(e) => e.preventDefault()}
       role="grid"
-      aria-label="Dots"
+      aria-label="Beads"
       aria-disabled={disabled}
+    >
+    <div className="ch-grid">
+    <div
+      ref={wrapRef}
+      className={`dr-board${disabled ? ' dr-board--locked' : ''}${k >= 0 ? ' dr-board--loop' : ''}`}
+      style={k >= 0 ? { ['--loop' as string]: HUES[colour] } : undefined}
     >
       <svg className="dr-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {path.length > 1 && <polyline points={path.map(centre).join(' ')} stroke={HUES[colour]} />}
@@ -131,6 +169,9 @@ export function Board({ dots, disabled, hidden = false, onPathChange, onLine }: 
             </span>
           )
         })}
+    </div>
+    </div>
+    <div ref={host} className="ch3d" />
     </div>
   )
 }

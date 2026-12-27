@@ -121,7 +121,7 @@ html:has(.lobby.play), html:has(.lobby.play) body { background: var(--ground); }
 .play .mt-ended__vs { display: block; width: 4px; visibility: hidden; }
 
 /* ── what's happening, in one line. Your go is the dark one ── */
-.play :is(.ttt-status, .c4-status, .ot-status, .db-status, .cw-status, .bw-status, .hm-status, .bs-status, .sp-status, .mem-status, .ampe-status, .so-status, .ring-status, .dash-status, .tb-status, .pong-status, .ppm-status, .dr-say, .poolm-status) {
+.play :is(.ttt-status, .c4-status, .ot-status, .db-status, .cw-status, .bw-status, .hm-status, .bs-status, .sp-status, .mem-status, .ampe-status, .so-status, .ring-status, .dash-status, .tb-status, .pong-status, .ppm-status, .poolm-status) {
   justify-self: center; width: fit-content; max-width: 100%; min-height: 36px; padding: 6px 18px 7px; border: 0; border-radius: 99px; background: #fffaf099; color: var(--ink); box-shadow: none; font: 700 17px/1.2 var(--display); letter-spacing: -.02em; text-transform: none; text-wrap: balance;
 }
 .play :is(.ttt-status--you, .c4-status--you, .ot-status--you, .db-status--you, .cw-status--you, .bw-status--you, .hm-status--you, .bs-status--you, .sp-status--you, .mem-status--you, .so-status--you, .pong-status--you, .ppm-status--you, .poolm-status--you, .ampe-status--lead) { background: var(--ink); color: #fffaf0; }
@@ -223,7 +223,7 @@ html:has(.lobby.play), html:has(.lobby.play) body { background: var(--ground); }
 .play :is(.wh-word, .ag-reveal, .cw-cluebar) { border: 0; border-radius: 20px; background: #fffaf0; box-shadow: none; font-family: var(--display); }
 .play .wh-word { font-weight: 800; letter-spacing: -.02em; }
 .play .wh-word__hint { letter-spacing: -.01em; }
-.play .wh-word b, .play .dr-say b { border-radius: 99px; background: var(--ink); color: #ffe39a; font: 700 15px var(--display); }
+.play .wh-word b { border-radius: 99px; background: var(--ink); color: #ffe39a; font: 700 15px var(--display); }
 .play .wh-word--good { background: #ffe39a; }
 .play .wh-word__hint { text-transform: none; font: 500 15px var(--display); }
 .play .wh-type { gap: 0; }

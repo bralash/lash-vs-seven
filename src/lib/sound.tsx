@@ -1,13 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { KEYS, load, save } from './storage'
 
-export type Cue = 'tap' | 'join' | 'start' | 'error' | 'find' | 'findBig' | 'tick' | 'end' | 'whoosh' | 'splat' | 'boom' | 'snap' | 'buzz' | 'thwip' | 'horn' | 'taunt' | 'woodMove' | 'seed' | 'woodTake' | 'woodFall' | 'toll' | 'clack' | 'pong' | 'ping' | 'smash' | 'cue' | 'clink' | 'pot' | 'whistle' | 'fullTime' | 'kick' | 'net' | 'post' | 'glove' | 'roar' | 'ooh' | 'trumpet' | 'drums' | 'shell' | 'splash' | 'blast' | 'sinking' | 'disc0' | 'disc1' | 'disc2' | 'spill' | 'bar' | 'light' | 'slap' | 'slam' | 'deal'
+export type Cue = 'tap' | 'join' | 'start' | 'error' | 'find' | 'findBig' | 'tick' | 'end' | 'whoosh' | 'splat' | 'boom' | 'snap' | 'buzz' | 'thwip' | 'horn' | 'taunt' | 'woodMove' | 'seed' | 'woodTake' | 'woodFall' | 'toll' | 'clack' | 'pong' | 'ping' | 'smash' | 'cue' | 'clink' | 'pot' | 'whistle' | 'fullTime' | 'kick' | 'net' | 'post' | 'glove' | 'roar' | 'ooh' | 'trumpet' | 'drums' | 'shell' | 'splash' | 'blast' | 'sinking' | 'disc0' | 'disc1' | 'disc2' | 'spill' | 'bar' | 'light' | 'slap' | 'slam' | 'deal' | Glass
+
+/** glass beads: only ever knocks (below) */
+type Glass = 'threaded' | `bead${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`
 
 /** football: sounds that aren't beeps or knocks (a whistle, washes of noise) */
 type Special = 'whistle' | 'fullTime' | 'net' | 'roar' | 'ooh' | 'shell' | 'splash' | 'blast' | 'sinking'
 
 // Short synthesized cues — no audio files to load.
-const CUES: Record<Exclude<Cue, Special>, { type: OscillatorType; notes: number[]; gap: number; len: number; vol: number }> = {
+const CUES: Record<Exclude<Cue, Special | Glass>, { type: OscillatorType; notes: number[]; gap: number; len: number; vol: number }> = {
   tap: { type: 'square', notes: [660], gap: 0, len: 0.05, vol: 0.04 },
   find: { type: 'sine', notes: [659.25, 880], gap: 0.06, len: 0.16, vol: 0.12 },
   findBig: { type: 'sine', notes: [523.25, 659.25, 783.99, 1046.5], gap: 0.06, len: 0.2, vol: 0.13 },
@@ -73,6 +76,8 @@ interface Knock {
   click: { freqs: number[]; q: number; len: number; vol: number }
   /** how much of it comes back off the walls */
   room: number
+  /** a note in a tune: always the same pitch */
+  tuned?: boolean
 }
 const KNOCKS: Partial<Record<Cue, Knock>> = {
   // the ball off the rubber: a soft, woody "tok"
@@ -100,10 +105,16 @@ const KNOCKS: Partial<Record<Cue, Knock>> = {
   // a card slapped down: a flat smack with the planks under it; the last one, with the whole table
   slap: { modes: [[170, 0.05, 0.1], [420, 0.03, 0.05]], click: { freqs: [1300, 3000], q: 0.7, len: 0.03, vol: 1 }, room: 0.12 },
   slam: { modes: [[95, 0.16, 0.24], [210, 0.1, 0.16], [560, 0.05, 0.07]], click: { freqs: [900, 2600], q: 0.6, len: 0.045, vol: 1.5 }, room: 0.34 },
+  // the thread pulled out of the tray with its beads on: a little rattle
+  threaded: { modes: [[1320, 0.05, 0.03], [2100, 0.03, 0.025], [3300, 0.02, 0.015]], click: { freqs: [2600, 5400], q: 1.2, len: 0.03, vol: 0.55 }, room: 0.16 },
   deal: { modes: [[700, 0.012, 0.01]], click: { freqs: [2600, 5200], q: 0.8, len: 0.028, vol: 0.4 }, room: 0.06 },
   // the ball into the gloves: a dull slap
   glove: { modes: [[220, 0.05, 0.08], [700, 0.03, 0.03]], click: { freqs: [900, 2400], q: 0.7, len: 0.045, vol: 1.1 }, room: 0.2 },
 }
+// glass beads going on a thread, each a step up the scale (Dot Rush)
+;[523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760].forEach((f, k) => {
+  KNOCKS[`bead${k}` as Cue] = { modes: [[f, 0.2, 0.06], [f * 2.76, 0.09, 0.022], [f * 5.4, 0.03, 0.01]], click: { freqs: [3400, 6200], q: 2.4, len: 0.008, vol: 0.3 }, room: 0.18, tuned: true }
+})
 
 let longNoise: AudioBuffer | null = null
 /** two seconds of noise, for the net and the crowd */
@@ -242,7 +253,7 @@ function knock(ctx: BaseAudioContext, k: Knock) {
     const ch = noiseBuf.getChannelData(0)
     for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1
   }
-  const pitch = vary()
+  const pitch = k.tuned ? 1 : vary()
   for (const f of k.click.freqs) {
     const src = ctx.createBufferSource()
     src.buffer = noiseBuf
@@ -450,7 +461,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
         const k = KNOCKS[cue]
         if (k) return knock(ctx, k)
         if (cue in SPECIAL) return SPECIAL[cue as Special](ctx)
-        const { type, notes, gap, len, vol } = CUES[cue as Exclude<Cue, Special>]
+        const { type, notes, gap, len, vol } = CUES[cue as Exclude<Cue, Special | Glass>]
         notes.forEach((freq, i) => {
           const osc = ctx.createOscillator()
           const gain = ctx.createGain()

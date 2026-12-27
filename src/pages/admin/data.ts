@@ -280,19 +280,19 @@ export function csv(players: Player[]) {
 
 /* ── things worth a look ── */
 
-export interface Hint { id: string; text: string; why: string; go: string; tab: string; filter?: FilterId }
+export interface Hint { id: string; text: string; why: string; tab: string; filter?: FilterId }
 export function hints(f: Facts): Hint[] {
   const out: Hint[] = []
   const quiet = f.players.filter((p) => FILTERS.quiet.keep(p, f.now)).length
-  if (quiet) out.push({ id: 'quiet', text: `${many(quiet, 'player has', 'players have')} gone quiet`, why: 'They used to play, but haven’t been here for a week or more. A few chips and a message might bring them back.', go: 'See them', tab: 'players', filter: 'quiet' })
+  if (quiet) out.push({ id: 'quiet', text: `${many(quiet, 'player has', 'players have')} gone quiet`, why: 'Used to play, not here for a week. A gift might bring them back.', tab: 'players', filter: 'quiet' })
   const fresh = f.newWeek
   const never = fresh.filter((p) => !p.played).length
-  if (fresh.length >= 4 && never >= fresh.length / 2) out.push({ id: 'never', text: `${num(never)} of ${num(fresh.length)} new people never finished a match`, why: 'They opened the app this week, looked round and left.', go: 'See them', tab: 'players', filter: 'visitors' })
+  if (fresh.length >= 4 && never >= fresh.length / 2) out.push({ id: 'never', text: `${num(never)} of ${num(fresh.length)} new people never finished a match`, why: 'They came this week, looked round and left.', tab: 'players', filter: 'visitors' })
   for (const g of f.games.filter((g) => g.rooms >= 5 && g.early / g.rooms >= 0.4).sort((a, b) => b.early / b.rooms - a.early / a.rooms).slice(0, 2))
-    out.push({ id: `early-${g.slug}`, text: `${g.name} gets left early`, why: `${g.early} of its ${g.rooms} rooms in the last day ended with somebody leaving or losing connection.`, go: 'See the games', tab: 'games' })
+    out.push({ id: `early-${g.slug}`, text: `${g.name} gets left early`, why: `Somebody left or dropped out of ${g.early} of its ${g.rooms} rooms in the last day.`, tab: 'games' })
   const savers = f.players.filter((p) => FILTERS.savers.keep(p)).length
-  if (savers) out.push({ id: 'savers', text: `${many(savers, 'player', 'players')} could buy something and ${savers === 1 ? 'hasn’t' : 'haven’t'}`, why: 'They have 200 chips or more and own nothing from the shop yet.', go: 'See them', tab: 'players', filter: 'savers' })
+  if (savers) out.push({ id: 'savers', text: `${many(savers, 'player', 'players')} could buy something and ${savers === 1 ? 'hasn’t' : 'haven’t'}`, why: 'They have 200 chips or more and nothing from the shop.', tab: 'players', filter: 'savers' })
   const unopened = f.gifts.filter((g) => !g.seen && f.now - g.at > 3 * DAY).length
-  if (unopened) out.push({ id: 'gifts', text: `${many(unopened, 'gift')} still not opened`, why: 'Sent more than three days ago. They open on the player’s homepage.', go: 'See gifts', tab: 'gifts' })
+  if (unopened) out.push({ id: 'gifts', text: `${many(unopened, 'gift')} still not opened`, why: 'Sent more than three days ago.', tab: 'gifts' })
   return out
 }

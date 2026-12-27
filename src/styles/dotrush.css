@@ -1,50 +1,50 @@
-/* ── Dot Rush: coloured dots on the dark board, your line drawn over them ── */
-.dr {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 14px;
-  width: min(560px, 100%);
-  margin: 0 auto;
-  padding-bottom: 28px;
-}
-.dr > * { width: 100%; }
+/* ── Dot Rush: glass beads in a seller's tray (board3d), over the shared 3D room layout (.chm--room, .duo) ── */
+.dr-stall { --place: #e09a2c; --ch-tall: 1.18; --ch-room: 204px; }
+html:has(.dr-stall) { --place: #e09a2c; }
+.dr-stall .ch3d::after { background: radial-gradient(ellipse 85% 75% at 50% 52%, transparent 62%, rgb(96 48 4 / .3) 100%); }
+.dr-touch { touch-action: none; }
 
-/* one line, fixed height: whatever it says, the board under it never moves */
-.dr-say {
-  height: 52px;
-  display: grid;
-  place-items: center;
-  padding: 0 14px;
-  border: var(--edge) solid var(--ink);
-  background: var(--slot);
-  white-space: nowrap;
-  overflow: hidden;
-  font-family: var(--display);
-  font-size: clamp(20px, 5.5vw, 28px);
-  text-transform: uppercase;
-}
-.dr-say > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.dr-say__hint { font-family: var(--mono); font-size: 13px; letter-spacing: .1em; text-transform: none; color: var(--ink-soft); }
-.dr-say__drag { display: flex; align-items: center; gap: 12px; color: var(--c); -webkit-text-stroke: 1px var(--ink); }
-.dr-say b {
-  padding: 2px 8px;
-  background: var(--ink);
-  color: var(--hit);
-  font-family: var(--mono);
-  font-size: 15px;
-  -webkit-text-stroke: 0;
-}
-.dr-say__took { animation: stamp-in .3s var(--ease-snap) both; }
-.dr-say__took--big { padding: 0 10px; background: var(--hit); }
+/* your moves, and the time they have to be made in */
+.dr-moves { min-width: 74px; text-align: center; transition: background .2s; }
+.dr-moves b { font-size: 21px; letter-spacing: -.03em; }
+.play .dr-moves--hot { background: #c22b1e; }
+.dr-stall .dr-time { justify-self: center; width: min(100%, 620px); height: 8px; border-radius: 99px; background: #1c151240; overflow: hidden; }
+.dr-time span { display: block; height: 100%; border-radius: 99px; background: #1c1512; transition: width .1s linear; }
+.dr-time .hot { background: #c22b1e; }
 
-.dr-stage { display: grid; justify-items: center; }
+/* one line, fixed height: whatever it says, the tray under it never moves */
+.play .dr-say { height: 36px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; white-space: nowrap; }
+.play .dr-stall .dr-say__drag { display: inline-flex; align-items: center; gap: 8px; background: var(--c); color: #fff; animation: none; }
+.play .dr-stall .dr-say__drag b { padding: 0; background: none; color: inherit; font: 800 19px/1 var(--display); }
+.play .dr-stall .dr-say__took { background: #1c1512; color: #fffaf0; }
+.play .dr-stall .dr-say__took--big { background: #ffd23f; color: #1c1512; }
+/* on a phone the names need the room beside the scores: the moves sit on the line below */
+.play .dr-say > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@media (width < 900px) {
+  .dr-stall .duo-cards { position: relative; }
+  .play .dr-stall .duo-cards .dr-moves { position: absolute; z-index: 1; top: calc(100% + 24px); left: 0; translate: none; min-width: 0; padding: 4px 12px 6px; font-size: 14px; }
+  .play .dr-stall .dr-say { justify-items: start; padding-left: 98px; }
+}
+@media (width < 350px) {
+  .play .dr-stall .duo-cards .dr-moves { top: calc(100% + 16px); font-size: 13px; }
+  .play .dr-stall .dr-say { padding-left: 88px; font-size: 15px; }
+}
+@media (width >= 900px) {
+  .play .dr-stall .duo-cards .dr-moves { top: calc(100% + 24px); }
+  .dr-stall.duo:not(.chm--lab) { --ch-room: 158px; --ch-max: calc(100vw - 32px) !important; display: grid; grid-template: "say" auto "time" auto "stage" auto / minmax(0, 1fr); gap: 6px; }
+  .dr-stall .dr-time { grid-area: time; width: min(100%, 420px); }
+}
+/* a phone on its side */
+@media (width < 900px) and (orientation: landscape) and (height < 500px) {
+  .dr-stall.duo:not(.chm--lab) { --ch-room: 76px; --ch-max: calc(100vw - 336px) !important; display: grid; grid-template: "cards stage" auto "time stage" auto "say stage" 1fr / 290px minmax(0, 1fr); gap: 8px 12px; }
+  .dr-stall .dr-time { grid-area: time; }
+}
 
 /* ── Board ─────────────────────────────────────────────── */
 .dr-board {
   position: relative;
-  /* the HUD, the line and the board on one phone screen */
-  width: min(100%, max(260px, calc(100svh - 330px)));
+  /* the flat board, for a phone that can't draw the 3D one */
+  width: min(100%, var(--ch-side, 100%));
   aspect-ratio: 1;
   background: var(--board);
   box-shadow: var(--shadow-lg), inset 0 0 0 3px #2b2833, inset 0 0 0 4px #0b0a0e;
@@ -103,8 +103,6 @@
 @keyframes dr-pulse {
   to { transform: scale(1.38); }
 }
-
-/* ── Results ───────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
   .dr-dot { transition: none; animation: none; }

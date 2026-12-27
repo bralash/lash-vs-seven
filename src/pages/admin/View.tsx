@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { PAPER } from '../../components/crew/paper'
 import { PaperFigure } from '../../components/crew/paper/kit'
 import { Chip } from '../../components/Chip'
+import { ArrowLeft } from '../../components/Icons'
 import { giftItem } from '../../components/GiftCard'
 import { load, save } from '../../lib/storage'
 import { ThingArt, thingOf, type Shelf } from '../../match/things'
@@ -107,8 +108,21 @@ function Room({ r, f, open }: { r: LiveRoom; f: Facts; open: (p: Player) => void
   )
 }
 
+/** a phone shows fewer rooms before the button: the rest of the page matters more */
+const PHONE = matchMedia('(width <= 760px)')
+function useFew() {
+  const [phone, setPhone] = useState(PHONE.matches)
+  useEffect(() => {
+    const on = () => setPhone(PHONE.matches)
+    PHONE.addEventListener('change', on)
+    return () => PHONE.removeEventListener('change', on)
+  }, [])
+  return phone ? 3 : 6
+}
+
 function Today({ f, open, go, last }: TabProps & { last: number }) {
   const [every, setEvery] = useState(false)
+  const few = useFew()
   const online = f.playing.reduce((s, r) => s + r.who.filter((p) => p.online).length, 0)
   const waiting = f.live.length - f.playing.length
   const [today, yesterday] = [f.matches.today.length, f.matches.yesterday.length]
@@ -132,16 +146,14 @@ function Today({ f, open, go, last }: TabProps & { last: number }) {
         <Tile tone="green" label="Here this week" value={num(f.activeWeek.length)} note={`of ${num(f.players.filter((p) => p.played).length)} who’ve played`} onClick={() => go('players', 'week')} />
         <Tile tone="pink" label="New this week" value={num(f.newWeek.length)} note={`${num(f.newWeek.filter((p) => p.played).length)} finished a match`} onClick={() => go('players', 'new')} />
       </div>
-      <Sec title="Playing now" note={f.live.length ? (waiting > 0 ? `${many(waiting, 'room is', 'rooms are')} waiting for somebody to join.` : undefined) : undefined}>
-        {f.live.length ? <ul className="ad-rows">{(every ? f.live : f.live.slice(0, 8)).map((r) => <Room key={r.game + r.code} r={r} f={f} open={open} />)}</ul> : <p className="ad-none">Online rooms show up here the moment they start. Matches against Ops don’t use a room.</p>}
-        {f.live.length > 8 && <button type="button" className="lb-soft ad-wide" onClick={() => setEvery(!every)}>{every ? 'Show fewer' : `Show all ${f.live.length}`}</button>}
+      <Sec title="Worth a look">
+        {notes.length ? <ul className="ad-hints">{notes.map((h) => <li key={h.id}><button type="button" onClick={() => go(h.tab as Tab, h.filter)}><span><b>{h.text}</b><small>{h.why}</small></span><ArrowLeft /></button></li>)}</ul> : <p className="ad-none">Nothing needs you today.</p>}
       </Sec>
-      <div className="ad-two">
-        <Sec title="New players"><Days days={f.newDays} what={(n) => many(n, 'new player')} /></Sec>
-        <Sec title="Worth a look">
-          {notes.length ? <ul className="ad-hints">{notes.map((h) => <li key={h.id}><b>{h.text}</b><p>{h.why}</p><button type="button" className="lb-soft" onClick={() => go(h.tab as Tab, h.filter)}>{h.go}</button></li>)}</ul> : <p className="ad-none">Nothing needs you today.</p>}
-        </Sec>
-      </div>
+      <Sec title={f.live.length && !f.playing.length ? 'Waiting to start' : 'Playing now'} note={f.playing.length && waiting > 0 ? `${many(waiting, 'more room is', 'more rooms are')} waiting for somebody to join.` : undefined}>
+        {f.live.length ? <ul className="ad-rows">{(every ? f.live : f.live.slice(0, few)).map((r) => <Room key={r.game + r.code} r={r} f={f} open={open} />)}</ul> : <p className="ad-none">Online rooms show up here the moment they start. Matches against Ops don’t use a room.</p>}
+        {f.live.length > few && <button type="button" className="lb-soft ad-wide" onClick={() => setEvery(!every)}>{every ? 'Show fewer' : `Show all ${f.live.length}`}</button>}
+      </Sec>
+      <Sec title="New players"><Days days={f.newDays} what={(n) => many(n, 'new player')} /></Sec>
     </>
   )
 }

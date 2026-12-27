@@ -26,6 +26,7 @@ const CheckersLab = import.meta.env.DEV ? lazy(() => import('./dev/CheckersLab')
 const SeaLab = import.meta.env.DEV ? lazy(() => import('./dev/SeaLab')) : null
 const ChessLab = import.meta.env.DEV ? lazy(() => import('./dev/ChessLab')) : null
 const RingLab = import.meta.env.DEV ? lazy(() => import('./dev/RingLab')) : null
+const DotRushLab = import.meta.env.DEV ? lazy(() => import('./dev/DotRushLab')) : null
 const MemoryLab = import.meta.env.DEV ? lazy(() => import('./dev/MemoryLab')) : null
 const UnoLab = import.meta.env.DEV ? lazy(() => import('./dev/UnoLab')) : null
 const LudoLab = import.meta.env.DEV ? lazy(() => import('./dev/LudoLab')) : null
@@ -108,6 +109,7 @@ const routes: RouteObject[] = [
   ...(ChessLab ? [{ path: '/dev/chess', element: <Suspense><ChessLab /></Suspense> }] : []),
   ...(LudoLab ? [{ path: '/dev/ludo', element: <Suspense><LudoLab /></Suspense> }] : []),
   ...(RingLab ? [{ path: '/dev/ring', element: <Suspense><RingLab /></Suspense> }] : []),
+  ...(DotRushLab ? [{ path: '/dev/dotrush', element: <Suspense><DotRushLab /></Suspense> }] : []),
   ...(MemoryLab ? [{ path: '/dev/memory', element: <Suspense><MemoryLab /></Suspense> }] : []),
   ...(UnoLab ? [{ path: '/dev/uno', element: <Suspense><UnoLab /></Suspense> }] : []),
   ...(PoolLab ? [{ path: '/dev/pool', element: <Suspense><PoolLab /></Suspense> }] : []),
