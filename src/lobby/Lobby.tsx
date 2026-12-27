@@ -43,6 +43,7 @@ import { SelfOffline } from '../match/SelfOffline'
 import { BOT_NAME, type Brain, type OpsSense } from '../match/bot'
 import { ICONS } from '../pages/home/icons'
 import { usePageColour } from '../lib/pageColour'
+import { useAboveKeyboard } from '../lib/useAboveKeyboard'
 import { FaceOff, Note, Panel, Picture, Somebody, useMyself, Wait, type Standing } from './parts'
 import { RoomSettings } from './RoomSettings'
 import { StakePanel } from './StakePanel'
@@ -377,6 +378,7 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
   const soft = (!local && !live) || ended
   // a match is played on the game's own colour (styles/play.css)
   const ground = ICONS[game.slug]?.bg ?? '#fff0c4'
+  useAboveKeyboard('.lb', 'form')
   usePageColour(soft ? '#fffaec' : PLACES[game.slug] ?? ground)
   useLayoutEffect(() => document.documentElement.style.setProperty('--ground', ground), [ground])
 

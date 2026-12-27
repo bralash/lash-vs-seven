@@ -5,6 +5,7 @@ import type { OpsStyle } from '../components/OpsFace'
 import { TopBar } from '../components/TopBar'
 import { gameBySlug } from '../games/registry'
 import { db } from '../lib/firebase'
+import { useAboveKeyboard } from '../lib/useAboveKeyboard'
 import { InviteScreen, type Invite } from '../lobby/Lobby'
 
 // Dev-only: what an invite link opens, with nobody real behind it (route: /dev/invite?game=ludo&show=join|rejoin|watch|full&from=Abena&host=queen&n=1).
@@ -15,6 +16,7 @@ const LOOKS: OpsStyle[] = ['queen', 'bat', 'trotro']
 const NAMES = ['Abena', 'Kofi', 'Kwabena-Junior']
 
 export default function InviteLab() {
+  useAboveKeyboard('.lb', 'form')
   const [params] = useSearchParams()
   const game = gameBySlug(params.get('game') ?? 'ludo')!
   const show = params.get('show') ?? 'join'
