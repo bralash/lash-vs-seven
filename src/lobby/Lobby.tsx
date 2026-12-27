@@ -68,32 +68,6 @@ export interface MatchOption {
 /** One or more host settings, normalised to a list. */
 export const optionList = (o?: MatchOption | MatchOption[]) => (Array.isArray(o) ? o : o ? [o] : [])
 
-/** A match's settings as segmented buttons, for setting up a game on this device (the waiting room has RoomSettings). */
-export function OptionPicker({ options, choices, onChange }: { options: MatchOption[]; choices: string[]; onChange: (next: string[]) => void }) {
-  return (
-    <>
-      {options.map((o, i) => (
-        <div key={o.label} className="lobby-option">
-          <span className="label">{o.label}</span>
-          <div className="seg" role="group" aria-label={o.label}>
-            {o.choices.map((c) => (
-              <button
-                key={c.value}
-                type="button"
-                className="seg__btn"
-                aria-pressed={choices[i] === c.value}
-                onClick={() => onChange(choices.map((v, j) => (j === i ? c.value : v)))}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
-    </>
-  )
-}
-
 export interface MatchExit {
   /** asks "Leave the match?" first — use while the match is live */
   request: () => void
@@ -623,6 +597,47 @@ function NameField({ value, onChange, autoFocus, placeholder = 'Player 1', label
   )
 }
 
+/** Joining with a code: the same four bits of paper the host's room shows, blank until you type on them. */
+function CodeField({ value, busy, disabled, onChange, onSubmit }: { value: string; busy: boolean; disabled: boolean; onChange: (v: string) => void; onSubmit: () => void }) {
+  return (
+    <form
+      className={`lb-join${busy ? ' lb-join--busy' : ''}`}
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSubmit()
+      }}
+    >
+      {/* it joins by itself; the button is for trying again, or for adding a name after the code */}
+      {value.length === CODE_LENGTH && !disabled
+        ? <button type="submit" className="lb-soft lb-join__go">Join</button>
+        : <span className="lb-join__say">{busy ? 'Joining…' : 'Join a room'}<small>{busy ? 'Finding your friend' : 'Type their code'}</small></span>}
+      {/* one real box lies over the papers, so pasting and the phone's keyboard work as usual */}
+      <span className="lb-join__papers">
+        {Array.from({ length: CODE_LENGTH }, (_, i) => (
+          <i key={i} className={value[i] ? 'on' : i === value.length ? 'next' : undefined} aria-hidden="true">{value[i]}</i>
+        ))}
+        <input
+          value={value}
+          onChange={(e) => onChange(normalizeCode(e.target.value))}
+          // the caret stays after the last letter, where the next one goes
+          onSelect={(e) => {
+            const box = e.currentTarget
+            if (box.selectionStart === box.selectionEnd && box.selectionEnd !== box.value.length) box.setSelectionRange(box.value.length, box.value.length)
+          }}
+          readOnly={disabled}
+          aria-label={`Join a room: type its code, ${CODE_LENGTH} letters`}
+          inputMode="text"
+          enterKeyHint="go"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </span>
+    </form>
+  )
+}
+
 /* ── Start: create a room or join with a code ───────────────────────────── */
 
 function StartScreen({
@@ -668,8 +683,7 @@ function StartScreen({
     }
   }
 
-  const onJoin = async (e: FormEvent) => {
-    e.preventDefault()
+  const join = async (code: string) => {
     const n = commit()
     if (!n) return fail('Add your name first.')
     if (code.length !== CODE_LENGTH) return fail(`Room codes are ${CODE_LENGTH} letters.`)
@@ -693,7 +707,8 @@ function StartScreen({
         <div className="lb-top__text">
           <Picture slug={game.slug} />
           <h1>{game.name}</h1>
-          {game.tagline && <p>{game.tagline}</p>}
+          {/* a line never starts with a dot, or splits 2–4 */}
+          {game.tagline && <p>{game.tagline.replaceAll(' · ', '\u00a0· ').replaceAll('–', '\u2060–\u2060')}</p>}
         </div>
         <Somebody {...me} mood="hello" />
       </Panel>
@@ -707,24 +722,21 @@ function StartScreen({
         {online && (
           <>
             <form className="lb-do" onSubmit={onCreate}>
-              <NameField value={name} onChange={setName} autoFocus={!name} />
+              <NameField value={name} onChange={(n) => { setName(n); setError('') }} autoFocus={!name} />
               <button type="submit" className="soft-go lb-go" disabled={busy !== null}>{busy === 'create' ? 'Opening a room…' : 'Invite a friend'}</button>
             </form>
-            <form onSubmit={onJoin}>
-              <div className="lb-field lb-field--code">
-                <input
-                  value={code}
-                  onChange={(e) => setCode(normalizeCode(e.target.value))}
-                  placeholder="Got a room code?"
-                  aria-label={`Room code, ${CODE_LENGTH} letters`}
-                  inputMode="text"
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-                <button type="submit" className="lb-soft" disabled={busy !== null}>{busy === 'join' ? 'Joining…' : 'Join'}</button>
-              </div>
-            </form>
+            <CodeField
+              value={code}
+              busy={busy === 'join'}
+              disabled={busy !== null}
+              onChange={(c) => {
+                setCode(c)
+                if (error) setError('')
+                // the last letter joins: there's nothing else to press
+                if (c.length === CODE_LENGTH && c !== code) join(c)
+              }}
+              onSubmit={() => join(code)}
+            />
             <p className="lb-error" role="alert">{error}</p>
             {onWatch && watchable && watchable === code && (
               <button type="button" className="lb-soft lb-soft--big" onClick={() => onWatch(watchable, commit())}>Watch instead</button>

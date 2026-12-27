@@ -10,8 +10,11 @@ import { LooksProvider, WearsProvider, looksFor, wearsFor } from '../match/looks
 import { FlairsProvider, useMyFlair } from '../match/flair'
 import { UltEarn } from '../match/Ultimates'
 import { OPS_LOOK, useCrewLook, type OpsMood, type OpsStyle } from '../components/OpsFace'
-import { OptionPicker, optionList, type MatchExit, type MatchOption, type Me } from './Lobby'
+import { optionList, type MatchExit, type MatchOption, type Me } from './Lobby'
 import { Panel, Picture, Somebody } from './parts'
+import { GameTiles, OptionTile } from './RoomSettings'
+import { PAPER } from '../components/crew/paper'
+import { PaperHead } from '../components/crew/paper/kit'
 import type { AnySeat, Room, Seat } from './rooms'
 import { floorOf, twistOf, winsNeeded } from '../tower/floors'
 import { TowerClock } from '../tower/TowerClock'
@@ -139,17 +142,21 @@ export function LocalSetup({
             </label>
           ))}
         </div>
-        <div className="lb-set">
-          {!vsBot && most > fewest && (
-            <OptionPicker
-              options={[{ label: 'Players', initial: String(fewest), choices: Array.from({ length: most - fewest + 1 }, (_, i) => ({ value: String(fewest + i), label: String(fewest + i) })) }]}
-              choices={[String(count)]}
-              onChange={([c]) => setCount(Number(c))}
-            />
-          )}
-          {vsBot && <OptionPicker options={[{ label: 'Level', initial: 'medium', choices: LEVELS }]} choices={[level]} onChange={([l]) => setLevel(l as Level)} />}
-          <OptionPicker options={options} choices={choices} onChange={setChoices} />
-        </div>
+        {(vsBot || most > fewest || options.length > 0) && (
+          <div className="lb-tiles" role="group" aria-label="Match settings">
+            {!vsBot && most > fewest && (
+              <OptionTile label="Players" picks={Array.from({ length: most - fewest + 1 }, (_, i) => ({ value: String(fewest + i), label: `${fewest + i} players`, short: String(fewest + i) }))} value={String(count)} onPick={(c) => setCount(Number(c))}>
+                <span className="lb-heads">{SITTING.slice(0, count).map((look) => <PaperHead key={look} who={PAPER[look]} size={30} />)}</span>
+              </OptionTile>
+            )}
+            {vsBot && (
+              <OptionTile label={`${BOT_NAME} plays`} picks={LEVELS} value={level} onPick={(l) => setLevel(l as Level)}>
+                <PaperHead who={PAPER.screen} mood={LEVEL_FACE[level]} size={44} />
+              </OptionTile>
+            )}
+            <GameTiles game={game} options={options} choices={choices} onChange={setChoices} />
+          </div>
+        )}
         <button type="submit" className="soft-go lb-go lb-start">Start game</button>
         <button type="button" className="link-btn" onClick={onBack}>
           {game.modes === 'vs Ops' || game.modes === 'local' ? 'Back' : 'Play online instead'}

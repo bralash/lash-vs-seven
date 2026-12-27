@@ -17,8 +17,8 @@ export function Memory() {
         label: 'Board',
         initial: '4',
         choices: [
-          { value: '4', label: '4×4 · 8 pairs' },
-          { value: '6', label: '6×6 · 18 pairs' },
+          { value: '4', label: '4×4 · 8 pairs', short: '4×4' },
+          { value: '6', label: '6×6 · 18 pairs', short: '6×6' },
         ],
       }}
       bot={memoryBrain}

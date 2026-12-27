@@ -13,6 +13,8 @@ import { StakeEditor } from './StakePanel'
 interface Pick {
   value: string
   label: string
+  /** how the tile says it, if the label is long */
+  short?: string
   note?: string
   swatch?: string
 }
@@ -22,61 +24,52 @@ const WATCHING: Pick[] = [
   { value: 'off', label: 'Off', note: 'Only the players see the match' },
 ]
 
-/**
- * What the host can change in the waiting room: a tile each, showing only what's picked. A tap opens
- * the choices, so the screen stays quiet however many settings a game has.
- */
-export function RoomSettings({ game, room, options, choices, onChange }: { game: GameMeta; room: Room; options: MatchOption[]; choices: string[]; onChange: (next: string[]) => void }) {
-  const [open, setOpen] = useState<number | 'watch' | 'stakes' | null>(null)
-  const { play } = useSound()
-  const close = () => setOpen(null)
-  const watch = room.noWatch ? 'off' : 'on'
-  const show = (which: typeof open) => {
-    play('tap')
-    setOpen(which)
-  }
-
+/** One setting: a tile showing only what's picked. A tap opens its choices. */
+export function OptionTile({ label, picks, value, onPick, children }: { label: string; picks: Pick[]; value: string; onPick: (v: string) => void; /** the little picture, unless the choice is a colour */ children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const now = picks.find((p) => p.value === value)
   return (
     <>
-      <div className="lb-tiles" role="group" aria-label="Match settings">
-        {options.map((o, i) => {
-          const now = o.choices.find((c) => c.value === choices[i])
-          return (
-            <Tile key={o.label} label={o.label} value={now?.short ?? now?.label ?? ''} onClick={() => show(i)}>
-              {now?.swatch ? <i className="lb-swatch" style={{ background: now.swatch }} /> : <Picture slug={game.slug} />}
-            </Tile>
-          )
-        })}
-        {game.watch && (
-          <Tile label="Watchers" value={WATCHING.find((w) => w.value === watch)!.label} onClick={() => show('watch')}>
-            <PaperHead who={PAPER.cyclops} mood={room.noWatch ? 'sleep' : 'hello'} size={44} />
-          </Tile>
-        )}
-        <Tile label="Playing for" value={room.stake?.text ?? 'Just for fun'} lit={!!room.stake} onClick={() => show('stakes')}>
-          <ChipStack size={24} />
-        </Tile>
-      </div>
-
-      {typeof open === 'number' && (
-        <Choose
-          title={options[open].label}
-          picks={options[open].choices}
-          value={choices[open]}
-          onPick={(v) => onChange(choices.map((c, j) => (j === open ? v : c)))}
-          onClose={close}
-        />
-      )}
-      {open === 'watch' && (
-        <Choose title="Watchers" picks={WATCHING} value={watch} onPick={(v) => setNoWatch(room.game, room.code, v === 'off').catch(() => {})} onClose={close} />
-      )}
-      {open === 'stakes' && <StakeEditor room={room} onClose={close} />}
+      <Tile label={label} value={now?.short ?? now?.label ?? ''} onClick={() => setOpen(true)}>
+        {now?.swatch ? <i className="lb-swatch" style={{ background: now.swatch }} /> : children}
+      </Tile>
+      {open && <Choose title={label} picks={picks} value={value} onPick={onPick} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-function Tile({ label, value, lit, onClick, children }: { label: string; value: string; lit?: boolean; onClick: () => void; children: ReactNode }) {
+/** A game's own settings, a tile each. They go in an .lb-tiles, beside whatever else can be set there. */
+export function GameTiles({ game, options, choices, onChange }: { game: GameMeta; options: MatchOption[]; choices: string[]; onChange: (next: string[]) => void }) {
+  return options.map((o, i) => (
+    <OptionTile key={o.label} label={o.label} picks={o.choices} value={choices[i]} onPick={(v) => onChange(choices.map((c, j) => (j === i ? v : c)))}>
+      <Picture slug={game.slug} />
+    </OptionTile>
+  ))
+}
+
+/** What the host can change in the waiting room. It stays quiet however many settings a game has. */
+export function RoomSettings({ game, room, options, choices, onChange }: { game: GameMeta; room: Room; options: MatchOption[]; choices: string[]; onChange: (next: string[]) => void }) {
+  const [staking, setStaking] = useState(false)
   return (
-    <button type="button" className={`lb-tile${lit ? ' lb-tile--lit' : ''}`} aria-haspopup="dialog" onClick={onClick}>
+    <div className="lb-tiles" role="group" aria-label="Match settings">
+      <GameTiles game={game} options={options} choices={choices} onChange={onChange} />
+      {game.watch && (
+        <OptionTile label="Watchers" picks={WATCHING} value={room.noWatch ? 'off' : 'on'} onPick={(v) => setNoWatch(room.game, room.code, v === 'off').catch(() => {})}>
+          <PaperHead who={PAPER.cyclops} mood={room.noWatch ? 'sleep' : 'hello'} size={44} />
+        </OptionTile>
+      )}
+      <Tile label="Playing for" value={room.stake?.text ?? 'Just for fun'} lit={!!room.stake} onClick={() => setStaking(true)}>
+        <ChipStack size={24} />
+      </Tile>
+      {staking && <StakeEditor room={room} onClose={() => setStaking(false)} />}
+    </div>
+  )
+}
+
+function Tile({ label, value, lit, onClick, children }: { label: string; value: string; lit?: boolean; onClick: () => void; children: ReactNode }) {
+  const { play } = useSound()
+  return (
+    <button type="button" className={`lb-tile${lit ? ' lb-tile--lit' : ''}`} aria-haspopup="dialog" onClick={() => { play('tap'); onClick() }}>
       <span className="lb-tile__say"><small>{label}</small><b>{value}</b></span>
       <span className="lb-tile__art" aria-hidden="true">{children}</span>
     </button>
