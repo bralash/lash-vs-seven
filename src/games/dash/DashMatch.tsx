@@ -18,7 +18,7 @@ import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
 import { useRivalry } from '../../match/useRivalry'
-import { BALL_R, CANNON, FIRST_MS, MAX_MS, PAD, PR, RESPAWN_MS, RUN, SCENES, SPIKE, ballsAt, decide, fresh, freshLive, BREAK_MS, jump, opsPlan, progress, sawAt, sceneOf, settle, spikesAt, starCount, step, tapsOf, type DashLive, type Run, type Seat } from './engine'
+import { BALL_R, CANNON, FIRST_MS, MAX_MS, PAD, PR, platAt, RESPAWN_MS, RUN, SCENES, SPIKE, ballsAt, decide, fresh, freshLive, BREAK_MS, jump, opsPlan, progress, sawAt, sceneOf, settle, spikesAt, starCount, step, tapsOf, type DashLive, type Run, type Seat } from './engine'
 import { dashFeats } from './feats'
 import { Track } from './Track'
 import type { RaceView } from './board3d/scene'
@@ -131,8 +131,8 @@ function draw(ctx: CanvasRenderingContext2D, px: number, VIEW_W: number, scene: 
   for (const p of s.plats) {
     if (p.x2 < camX - 10 || p.x1 > camX + VIEW_W + 10) continue
     ctx.beginPath()
-    ctx.moveTo(p.x1, p.y)
-    ctx.lineTo(p.x2, p.y)
+    ctx.moveTo(p.x1, platAt(p, t))
+    ctx.lineTo(p.x2, platAt(p, t))
     ctx.stroke()
   }
   const colour = (k: Seat) => (k === 0 ? '#ff5a1f' : '#2d5bff')

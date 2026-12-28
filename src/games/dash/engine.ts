@@ -20,6 +20,8 @@ export interface Plat {
   x2: number
   /** the top (y grows downwards) */
   y: number
+  /** hangs from something and goes up this far and back down */
+  bob?: number
 }
 export interface Saw {
   x: number
@@ -59,6 +61,8 @@ export interface Scene {
   portals: { a: { x: number; y: number }; b: { x: number; y: number } }[]
   /** drums on the ground: run onto one and it throws you up, with a jump still to use in the air */
   pads?: { x: number; y: number }[]
+  /** how hard things fall here, 1 as everywhere else */
+  gravity?: number
   /** the posts: where a restart puts you (the first is the start) */
   checks: number[]
   stars: { x: number; y: number }[]
@@ -283,7 +287,189 @@ const EXTRA: (Pick<Scene, 'plats' | 'saws' | 'checks' | 'stars'> & Partial<Pick<
   },
 ]
 
-export const SCENES: Scene[] = SHORT.map((s, i) => {
+/** the scenes that came later, written out whole */
+const MORE: Scene[] = [
+  {
+    // long dunes, high drums, a doorway
+    name: 'Desert',
+    theme: { bg: '#f3dcae', ink: '#4a2a12', accent: '#1f8f9c', saw: '#d0301c', grain: 'rgba(74,42,18,.09)' },
+    plats: [
+      { x1: 0, x2: 480, y: 300 },
+      { x1: 600, x2: 820, y: 260 },
+      { x1: 920, x2: 1110, y: 200 },
+      { x1: 1240, x2: 1560, y: 290 },
+      { x1: 1720, x2: 1900, y: 130 },
+      { x1: 2000, x2: 2240, y: 250 },
+      { x1: 2380, x2: 2640, y: 160 },
+      { x1: 2760, x2: 2940, y: 230 },
+      { x1: 3060, x2: 3360, y: 290 },
+      { x1: 3520, x2: 3680, y: 150 },
+      { x1: 3800, x2: 4040, y: 250 },
+      { x1: 4160, x2: 4700, y: 280 },
+    ],
+    saws: [
+      { x: 710, y: 244, r: 16 },
+      { x: 1400, y: 274, r: 16, bob: 50 },
+      { x: 2130, y: 234, r: 16 },
+      { x: 2530, y: 144, r: 16 },
+      { x: 3215, y: 274, r: 16 },
+      { x: 4360, y: 264, r: 16, bob: 45 },
+    ],
+    rings: [{ x: 320, y: 290, r: 46, spikes: 3, spin: 1.6 }, { x: 3920, y: 240, r: 46, spikes: 4, spin: -1.6 }],
+    cannons: [{ x: 1098, y: 200, every: 1.5, phase: 0.3, range: 170 }, { x: 4690, y: 280, every: 1.4, phase: 0.5, range: 300 }],
+    pads: [{ x: 1525, y: 290 }, { x: 3325, y: 290 }],
+    portals: [{ a: { x: 2212, y: 230 }, b: { x: 2420, y: 125 } }],
+    checks: [0, 920, 2000, 3060, 4160],
+    stars: [{ x: 540, y: 200 }, { x: 1175, y: 130 }, { x: 1640, y: 60 }, { x: 2530, y: 70 }, { x: 3440, y: 70 }, { x: 4100, y: 180 }],
+    flag: 4600,
+  },
+  {
+    // roof to roof down a road full of traffic: short, close, quick
+    name: 'Trotro',
+    theme: { bg: '#d9e6ea', ink: '#22303a', accent: '#ffd23f', saw: '#e8291c', grain: 'rgba(34,48,58,.08)' },
+    plats: [
+      { x1: 0, x2: 420, y: 280 },
+      { x1: 500, x2: 680, y: 250 },
+      { x1: 760, x2: 940, y: 250 },
+      { x1: 1020, x2: 1260, y: 190 },
+      { x1: 1360, x2: 1520, y: 260 },
+      { x1: 1600, x2: 1760, y: 240 },
+      { x1: 1840, x2: 2000, y: 260 },
+      { x1: 2120, x2: 2400, y: 200 },
+      { x1: 2500, x2: 2640, y: 260 },
+      { x1: 2720, x2: 2860, y: 230 },
+      { x1: 2940, x2: 3080, y: 200 },
+      { x1: 3200, x2: 3480, y: 270 },
+      { x1: 3580, x2: 3740, y: 240 },
+      { x1: 3820, x2: 3980, y: 250 },
+      { x1: 4080, x2: 4300, y: 180 },
+      { x1: 4400, x2: 5000, y: 270 },
+    ],
+    saws: [
+      { x: 855, y: 234, r: 16 },
+      { x: 1150, y: 174, r: 16, bob: 60 },
+      { x: 1685, y: 224, r: 15 },
+      { x: 2795, y: 214, r: 15, bob: 50 },
+      { x: 3665, y: 224, r: 15 },
+      { x: 4200, y: 164, r: 16 },
+      { x: 4560, y: 254, r: 16 },
+      { x: 4645, y: 254, r: 16, bob: 40 },
+    ],
+    rings: [{ x: 2265, y: 190, r: 46, spikes: 4, spin: 1.7 }],
+    cannons: [{ x: 3468, y: 270, every: 1.6, phase: 0.5, range: 190 }, { x: 4990, y: 270, every: 1.5, phase: 0.2, range: 300 }],
+    pads: [{ x: 1965, y: 260 }],
+    portals: [],
+    checks: [0, 1020, 2120, 3200, 4400],
+    stars: [{ x: 590, y: 170 }, { x: 1310, y: 130 }, { x: 2060, y: 50 }, { x: 2900, y: 130 }, { x: 3780, y: 160 }, { x: 4350, y: 120 }],
+    flag: 4860,
+  },
+  {
+    // up into the treetops and down again
+    name: 'Forest',
+    theme: { bg: '#d5e8cf', ink: '#17301f', accent: '#ffd23f', saw: '#e8291c', grain: 'rgba(23,48,31,.09)' },
+    plats: [
+      { x1: 0, x2: 360, y: 260 },
+      { x1: 460, x2: 560, y: 220 },
+      { x1: 660, x2: 760, y: 170 },
+      { x1: 860, x2: 1140, y: 110 },
+      { x1: 1215, x2: 1490, y: 280 },
+      { x1: 1620, x2: 1790, y: 130 },
+      { x1: 1880, x2: 1980, y: 170 },
+      { x1: 2080, x2: 2180, y: 230 },
+      { x1: 2280, x2: 2600, y: 290 },
+      { x1: 2700, x2: 2820, y: 250 },
+      { x1: 2960, x2: 3180, y: 100 },
+      { x1: 3290, x2: 3400, y: 190 },
+      { x1: 3500, x2: 3770, y: 280 },
+      { x1: 3870, x2: 3970, y: 230 },
+      { x1: 4070, x2: 4170, y: 180 },
+      { x1: 4270, x2: 4840, y: 240 },
+    ],
+    saws: [
+      { x: 1010, y: 94, r: 16 },
+      { x: 1335, y: 264, r: 15 },
+      { x: 3080, y: 84, r: 16, bob: 50 },
+      { x: 4450, y: 224, r: 16 },
+      { x: 4540, y: 224, r: 16, bob: 40 },
+    ],
+    rings: [{ x: 2450, y: 280, r: 50, spikes: 4, spin: 1.5 }, { x: 3650, y: 270, r: 46, spikes: 3, spin: -1.8 }],
+    cannons: [],
+    pads: [{ x: 1462, y: 280 }, { x: 2790, y: 250 }],
+    portals: [],
+    checks: [0, 860, 2280, 3500, 4270],
+    stars: [{ x: 610, y: 110 }, { x: 1200, y: 60 }, { x: 1570, y: 30 }, { x: 2915, y: 45 }, { x: 3820, y: 170 }, { x: 4220, y: 110 }],
+    flag: 4720,
+  },
+  {
+    // boxes hung from cranes, going up and down: wait for none of them
+    name: 'Harbour',
+    theme: { bg: '#c7dcea', ink: '#172b3d', accent: '#ffd23f', saw: '#e8291c', grain: 'rgba(23,43,61,.08)' },
+    plats: [
+      { x1: 0, x2: 440, y: 300 },
+      { x1: 560, x2: 720, y: 300, bob: 90 },
+      { x1: 830, x2: 1070, y: 230 },
+      { x1: 1180, x2: 1330, y: 290, bob: 110 },
+      { x1: 1440, x2: 1610, y: 210 },
+      { x1: 1720, x2: 2050, y: 290 },
+      { x1: 2160, x2: 2310, y: 290, bob: 90 },
+      { x1: 2420, x2: 2570, y: 240, bob: 90 },
+      { x1: 2680, x2: 2940, y: 180 },
+      { x1: 3060, x2: 3380, y: 290 },
+      { x1: 3490, x2: 3640, y: 290, bob: 110 },
+      { x1: 3750, x2: 3910, y: 190 },
+      { x1: 4020, x2: 4160, y: 270, bob: 90 },
+      { x1: 4270, x2: 4850, y: 280 },
+    ],
+    saws: [
+      { x: 960, y: 214, r: 16 },
+      { x: 1530, y: 194, r: 15 },
+      { x: 1890, y: 274, r: 16, bob: 60 },
+      { x: 2820, y: 164, r: 16 },
+      { x: 3220, y: 274, r: 16 },
+      { x: 4460, y: 264, r: 16 },
+    ],
+    rings: [{ x: 290, y: 290, r: 44, spikes: 3, spin: 1.6 }],
+    cannons: [{ x: 4840, y: 280, every: 1.4, phase: 0.3, range: 300 }],
+    portals: [],
+    checks: [0, 830, 1720, 2680, 3060, 4270],
+    stars: [{ x: 640, y: 150 }, { x: 1255, y: 130 }, { x: 2235, y: 150 }, { x: 2495, y: 80 }, { x: 3565, y: 130 }, { x: 4090, y: 130 }],
+    flag: 4720,
+  },
+  {
+    // everything falls slowly: long jumps, wide gaps
+    name: 'Moon',
+    gravity: 0.6,
+    theme: { bg: '#23213a', ink: '#e9e6f7', accent: '#ffd23f', saw: '#ff5a3c', grain: 'rgba(233,230,247,.07)' },
+    plats: [
+      { x1: 0, x2: 420, y: 300 },
+      { x1: 640, x2: 860, y: 270 },
+      { x1: 1080, x2: 1260, y: 200 },
+      { x1: 1480, x2: 1620, y: 130 },
+      { x1: 1860, x2: 2160, y: 280 },
+      { x1: 2380, x2: 2500, y: 220 },
+      { x1: 2760, x2: 2900, y: 170 },
+      { x1: 3120, x2: 3360, y: 110 },
+      { x1: 3600, x2: 3880, y: 290 },
+      { x1: 4100, x2: 4220, y: 230 },
+      { x1: 4440, x2: 5060, y: 270 },
+    ],
+    saws: [
+      { x: 1180, y: 184, r: 16 },
+      { x: 2020, y: 264, r: 18, bob: 70 },
+      { x: 3250, y: 94, r: 18 },
+      { x: 3760, y: 274, r: 16 },
+      { x: 4660, y: 254, r: 18, bob: 60 },
+    ],
+    rings: [{ x: 760, y: 260, r: 50, spikes: 3, spin: 1.3 }, { x: 2630, y: 130, r: 62, spikes: 3, spin: 1.1 }],
+    cannons: [{ x: 5050, y: 270, every: 1.6, phase: 0.4, range: 300 }],
+    portals: [],
+    checks: [0, 1080, 1860, 3120, 3600, 4440],
+    stars: [{ x: 530, y: 160 }, { x: 1370, y: 60 }, { x: 1740, y: 60 }, { x: 2630, y: 130 }, { x: 3480, y: 60 }, { x: 4330, y: 110 }],
+    flag: 4920,
+  },
+]
+
+export const SCENES: Scene[] = SHORT.map((s, i): Scene => {
   const e = EXTRA[i]
   const from = s.plats[s.plats.length - 1].x1
   /** the last stretch moves along, the new part goes where it was */
@@ -300,7 +486,7 @@ export const SCENES: Scene[] = SHORT.map((s, i) => {
     stars: put(s.stars, e.stars),
     flag: s.flag + e.len,
   }
-})
+}).concat(MORE)
 
 /* ── the runner ── */
 
@@ -324,6 +510,8 @@ export const MAX_MS = 60000
 /** the lowest platform, plus a bit: below this you've fallen */
 const deadY = (s: Scene) => Math.max(...s.plats.map((p) => p.y)) + 50
 
+/** where a platform's top is at time t */
+export const platAt = (p: Plat, t: number) => p.y - (p.bob ? (Math.sin(t * 1.7 + p.x1) * 0.5 + 0.5) * p.bob : 0)
 export const sawAt = (s: Saw, t: number) => ({ x: s.x, y: s.y - (s.bob ? (Math.sin(t * 3) * 0.5 + 0.5) * s.bob : 0), r: s.r })
 
 /** a ring's spikes: each reaches this far either side of the rim */
@@ -429,17 +617,23 @@ export function step(s: Scene, r: Run, dt: number, t: number): 'down' | 'flag' |
     return null
   }
   const prevY = r.y
+  const stood = r.ground
   r.x += RUN * dt
-  r.vy += G * dt
+  r.vy += G * (s.gravity ?? 1) * dt
   r.y += r.vy * dt
   r.ground = false
-  for (const p of s.plats)
-    if (r.x >= p.x1 - PR * 0.5 && r.x <= p.x2 + PR * 0.5 && prevY + PR <= p.y + 0.5 && r.y + PR >= p.y && r.vy >= 0) {
-      r.y = p.y - PR
+  for (const p of s.plats) {
+    if (r.x < p.x1 - PR * 0.5 || r.x > p.x2 + PR * 0.5 || r.vy < 0) continue
+    const top = platAt(p, t)
+    const was = platAt(p, t - dt)
+    // landing on it, or standing on it as it goes down
+    if ((prevY + PR <= was + 0.5 && r.y + PR >= top) || (stood && Math.abs(prevY + PR - was) < 1)) {
+      r.y = top - PR
       r.vy = 0
       r.ground = true
       r.jumps = 0
     }
+  }
   if (r.ground)
     for (const q of s.pads ?? [])
       if (Math.abs(r.x - q.x) < PAD && Math.abs(r.y + PR - q.y) < 2) {

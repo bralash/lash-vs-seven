@@ -22,7 +22,7 @@ import { LocalSessionProvider, type Session } from '../match/session'
 // Dev-only: a whole Football, Shootout, Ampe or Flag Dash match that lives in this page and touches no database
 // (route: /dev/sport?game=football|shootout|ampe|dash).
 // ?mode=ops (default), local (football), or online (?seat=1 the other phone; its rival plays by itself), ?level=hard,
-// ?to= points, goals or races to win, ?scene=0–4 Flag Dash's first scene, ?me= and ?them= who plays,
+// ?to= points, goals or races to win, ?scene=0–9 Flag Dash's first scene, ?me= and ?them= who plays,
 // ?auto plays your side too, ?flat what a phone without 3D gets.
 
 // nothing here may reach the live database, and startedAt, years from now, keeps matches too short to pay chips

@@ -142,6 +142,8 @@ html:has(.dash-stage) .topbar__title { color: var(--dash-ink, var(--ink-soft)); 
 .dash-bar::after { content: ''; position: absolute; right: -7px; top: -9px; width: 13px; height: 13px; border-radius: 2px 7px 7px 2px; background: #ffc531; border-left: 3px solid #1c1512; }
 .dash-bar i { position: absolute; top: 50%; width: 17px; height: 17px; translate: -50% -50%; border-radius: 50%; border: 3px solid #fffaf0; box-shadow: 0 1px 0 2px #1c151226; }
 .play:has(.dash--3d) .topbar__title { padding: 6px 14px 8px; border-radius: 99px; background: #fffaf0eb; color: #1c1512; }
+/* nothing to say, no bubble */
+.dash .dash-status:empty { visibility: hidden; }
 /* solid, so they read over any scene */
 .dash .dash-status:not([class*='--']) { background: #fffaf0eb; color: #1c1512; opacity: 1; }
 html:has(.dash--3d) .play .topbar .icon-btn, .play .dash--3d .dash-to { background: #fffaf0eb; }

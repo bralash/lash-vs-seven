@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { buildFigure, cheering, despair, hanging, planted, running, type Costume, type Stance } from '../../../match/board3d/figure'
 import { PARTY, scraps } from '../../../match/board3d/lumps'
 import { createStage } from '../../../match/board3d/stage'
-import { CANNON, MAX_MS, PR, RESPAWN_MS, SCENES, SPIKE, ballsAt, sawAt, spikesAt, type Run, type Scene, type Seat } from '../engine'
+import { CANNON, MAX_MS, PR, RESPAWN_MS, SCENES, SPIKE, ballsAt, platAt, sawAt, spikesAt, type Run, type Scene, type Seat } from '../engine'
 import { BACK, FRONT, LOOKS, U, X, Y, buildPlace } from './places'
 
 /*
@@ -55,6 +55,7 @@ export async function createRaceScene(host: HTMLElement, onFail: () => void, rea
     return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r)
   }))
   const roller = keep(new THREE.ExtrudeGeometry(teeth, { depth: DEEP - 0.5, bevelEnabled: false }).translate(0, 0, -(DEEP - 0.5) / 2))
+  const ink = keep(new THREE.MeshBasicMaterial({ color: '#1c1512', fog: false, side: THREE.BackSide }))
   const hub = keep(new THREE.CylinderGeometry(0.42, 0.42, DEEP - 0.36, 12).rotateX(Math.PI / 2))
   const nut = keep(new THREE.CylinderGeometry(0.17, 0.17, DEEP - 0.26, 6).rotateX(Math.PI / 2))
   const spike = keep(new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-SPIKE / U, 0), new THREE.Vector2(0, 0.2), new THREE.Vector2(SPIKE / U, 0), new THREE.Vector2(0, -0.2)]), { depth: DEEP - 0.6, bevelEnabled: false }).translate(0, 0, -(DEEP - 0.6) / 2))
@@ -92,6 +93,11 @@ export async function createRaceScene(host: HTMLElement, onFail: () => void, rea
     into.add(o)
     return o
   }
+  /** the same shape a bit bigger, only its far side drawn: it shows as a line round the edge */
+  const edge = (o: THREE.Mesh, by: number) => {
+    o.scale.set(by, by, 1.03)
+    o.castShadow = false
+  }
   const poleGeo = keep(new THREE.CylinderGeometry(0.05, 0.05, 1, 6).translate(0, 0.5, 0))
 
   type Moving = { x: number; group: THREE.Object3D; move: (v: RaceView, now: number) => void }
@@ -110,6 +116,8 @@ export async function createRaceScene(host: HTMLElement, onFail: () => void, rea
         const w = new THREE.Group()
         g.add(w)
         mesh(roller, bad, w)
+        // a dark edge round whatever matters, so it's plain over any scene
+        edge(mesh(roller, ink, w), 1.13)
         mesh(hub, cream, w)
         mesh(nut, badDark, w)
         w.scale.set(k, k, 1)
@@ -125,7 +133,11 @@ export async function createRaceScene(host: HTMLElement, onFail: () => void, rea
         g.position.set(X(r.x), Y(r.y), MID)
         const rim = keep(new THREE.TorusGeometry(r.r / U, 0.045, 6, 48))
         for (const z of [-DEEP / 2 + 0.3, DEEP / 2 - 0.3]) mesh(rim, cream, g, 0, 0, z)
-        const all = Array.from({ length: r.spikes }, () => mesh(spike, bad, g))
+        const all = Array.from({ length: r.spikes }, () => {
+          const o = mesh(spike, bad, g)
+          edge(mesh(spike, ink, o), 1.2)
+          return o
+        })
         return ({ t }) =>
           spikesAt(r, t).forEach((a, k) => {
             // (its y goes down, ours up)
@@ -146,6 +158,7 @@ export async function createRaceScene(host: HTMLElement, onFail: () => void, rea
         const shots = Array.from({ length: 4 }, () => {
           const q = new THREE.Group()
           mesh(shot, cream, q)
+          edge(mesh(shot, ink, q), 1.2)
           for (const z of [-0.7, 0, 0.7]) mesh(band, bad, q, 0, 0, z)
           g.add(q)
           return q
@@ -199,13 +212,15 @@ export async function createRaceScene(host: HTMLElement, onFail: () => void, rea
       thing(X(q.x), (g) => {
         g.position.set(X(q.x), Y(q.y), LANES[0])
         mesh(star, gold, g)
+        edge(mesh(star, ink, g), 1.24)
         let had = false
         return ({ you, t }, now) => {
           const has = !!(you.stars & (1 << k))
           if (has && !had && t > 0.1) bits.burst(now, g.position, 14, 2.4, ['#ffc531', '#ffe39a', '#fffaf0'], 700, { big: 0.9 })
           had = has
           g.visible = !has
-          g.rotation.y = calm ? 0 : t * 2.4 + k
+          // (it swings rather than spins, so it's never edge-on)
+          g.rotation.y = calm ? 0 : Math.sin(t * 2.4 + k) * 0.55
           g.position.y = Y(q.y) + (calm ? 0 : Math.sin(t * 3 + k) * 0.12)
         }
       }),
@@ -278,7 +293,7 @@ export async function createRaceScene(host: HTMLElement, onFail: () => void, rea
     hemi.groundColor.set(up[1])
     hemi.intensity = up[2]
     bad.color.set(spikes)
-    badDark.color.set(i === 1 ? '#0f0d26' : '#1c1512')
+    badDark.color.set(i === 1 || i === 9 ? '#0f0d26' : '#1c1512')
     place.crowd.mood(0)
     slack.set(0, 0)
     eye.y = NaN
@@ -287,13 +302,24 @@ export async function createRaceScene(host: HTMLElement, onFail: () => void, rea
   /* ── the two of them ── */
   // a little arrow over you
   const arrow = new THREE.Mesh(keep(new THREE.ConeGeometry(0.27, 0.4, 4).rotateX(Math.PI)), keep(new THREE.MeshBasicMaterial({ color: '#fffaf0', toneMapped: false, fog: false })))
+  {
+    // your colour, with an edge
+    arrow.material.color.set(SHIRTS[read().seat])
+    const round = new THREE.Mesh(arrow.geometry, ink)
+    round.scale.setScalar(1.4)
+    arrow.add(round)
+  }
   scene.add(arrow)
   type Mind = { x: number; y: number; air: boolean; down: boolean; flipAt: number; jumps: number; hidden: boolean }
   const minds: Mind[] = [0, 1].map(() => ({ x: 0, y: 0, air: false, down: false, flipAt: -9, jumps: 0, hidden: false }))
   /** the ground right under them, if there is any */
-  const under = (s: Scene, x: number, y: number) => {
+  const under = (s: Scene, x: number, y: number, t: number) => {
     let best: number | null = null
-    for (const p of s.plats) if (x >= p.x1 - 5 && x <= p.x2 + 5 && p.y >= y + PR - 3 && (best === null || p.y < best)) best = p.y
+    for (const p of s.plats) {
+      if (x < p.x1 - 5 || x > p.x2 + 5) continue
+      const top = platAt(p, t)
+      if (top >= y + PR - 3 && (best === null || top < best)) best = top
+    }
     return best
   }
   const stanceOf = (v: RaceView, r: Run, who: 0 | 1, now: number): Stance | null => {
@@ -302,7 +328,7 @@ export async function createRaceScene(host: HTMLElement, onFail: () => void, rea
     const z = LANES[who]
     const seat = who ? 1 - v.seat : v.seat
     let [x, y] = [X(r.x), Y(r.y + PR)]
-    const g = under(s, r.x, r.y)
+    const g = under(s, r.x, r.y, Math.max(0, v.t))
     const ground = g === null ? -99 : Y(g)
     const dust = place.look.up[1]
     if (r.down > 0 && r.downAt) {
@@ -387,7 +413,7 @@ export async function createRaceScene(host: HTMLElement, onFail: () => void, rea
     before = x
     slack.x *= Math.exp(-dt / 170)
     // (a fall is watched from above, not followed down)
-    const y = Math.max(-0.6, Y(r.down && r.downAt ? r.downAt.y : r.y))
+    const y = r.finish !== null ? Y(s.plats[s.plats.length - 1].y - PR) : Math.max(-0.6, Y(r.down && r.downAt ? r.downAt.y : r.y))
     if (Number.isNaN(eye.y)) (eye.y = y), (slack.x = 0)
     eye.y += (y - eye.y) * (1 - Math.exp(-dt / 330))
     const cx = x + (Number.isFinite(slack.x) ? slack.x : 0)
@@ -396,7 +422,8 @@ export async function createRaceScene(host: HTMLElement, onFail: () => void, rea
     const wide = half * aspect
     // over at the flag you come to the middle
     const end = both((v.t - (r.finish ?? MAX_MS) / 1000) / 0.8)
-    const ahead = wide * (0.6 - 0.42 * end)
+    // (on a phone on its side, right of the score card)
+    const ahead = wide * (aspect > 1.9 ? 0.4 - 0.22 * end : 0.6 - 0.42 * end)
     const near = half * (1 - (r.finish !== null ? 0.25 * end : 0))
     const far = 19
     const j = calm ? 0 : Math.max(0, 1 - (now - knock) / 320) ** 2 * 0.35
@@ -412,7 +439,7 @@ export async function createRaceScene(host: HTMLElement, onFail: () => void, rea
     sun.target.position.set(look + 1, 3, -1)
     if (place) {
       place.dome.position.x = look
-      place.far?.position.set(look + 13, shown === 1 ? 17 : 6, -60)
+      place.far?.position.set(look + 13, shown === 2 ? 6 : 17, -60)
     }
   }
 
@@ -432,6 +459,8 @@ export async function createRaceScene(host: HTMLElement, onFail: () => void, rea
     arrow.visible = !!me && v.you.finish === null && v.winner === null
     if (me) arrow.position.set(me.at[0], Y(v.you.y) + 2.45 + (calm ? 0 : Math.sin(now * 0.006) * 0.08), LANES[0])
     const cx = X(v.you.x)
+    for (const { plat, group } of place.lifts) group.position.y = Y(platAt(plat, Math.max(0, v.t)))
+    if (place.rolling && !calm) place.rolling.group.position.x = -((now / 1000) * place.rolling.speed) % place.rolling.every
     for (const { x, group, move } of place.things) {
       if (Math.abs(x - cx) > 34) group.visible = false
       else (group.visible = true), move(v, now)
