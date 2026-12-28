@@ -1,7 +1,7 @@
 import { BOT_SEAT, pick, squash, type Brain, type Level, type OpsSense } from '../../match/bot'
-import { TRICKS, canDrop, catcher, dropAll, dropOrder, matchOver, play, playable, playsOf, remaining, scoreRound, suitOf, trickWinner, type Live, type Play } from './engine'
+import { TRICKS, canDrop, catcher, dropAll, dropOrder, matchOver, play, playable, playsOf, remaining, scoreRound, suitOf, trickWinner, type Live, type Play, type Round } from './engine'
 import type { SparState } from './SparMatch'
-import { CARDS } from './deal'
+import { packWithout } from './deal'
 
 /** Ops only plays one-on-one, so there are always two seats: 0 (you) and 1 (her). */
 type Seat = number
@@ -9,7 +9,7 @@ const other = (s: Seat) => 1 - s
 
 /**
  * Ops at Spar. She only ever looks at her own hand and the cards on the table — never yours. To
- * choose, she guesses your hand many times over (any cards she hasn't seen, minus suits you've shown
+ * choose, she guesses your hand many times over (any cards she hasn't seen or doesn't remember going earlier in the pack, minus suits you've shown
  * you're out of), plays each guess out perfectly, and takes the card that does best on average.
  */
 const SLIP: Record<Level, number> = { easy: 0.4, medium: 0.1, hard: 0 }
@@ -64,11 +64,19 @@ function shuffle<T>(xs: T[]): T[] {
   return a
 }
 
-/** A hand the other player could be holding, given everything `seat` has seen. */
-function guess(dealt: number[], plays: Play[], seat: Seat): number[] {
+/** how many in ten of this pack's earlier cards she still remembers */
+const MEMORY: Record<Level, number> = { easy: 2, medium: 6, hard: 10 }
+/** The cards she remembers going in this pack's earlier rounds: only ones that were laid down, and the same ones all through the pack. */
+export function recalls(r: Round, level: Level): number[] {
+  const gone = r.gone ?? []
+  return gone.filter((k) => !r.hid?.includes(k) && (k * 7 + gone[0] * 3 + Math.floor(k / 9)) % 10 < MEMORY[level])
+}
+
+/** A hand the other player could be holding, given everything `seat` has seen and remembers. */
+function guess(dealt: number[], plays: Play[], seat: Seat, known: number[]): number[] {
   const them = other(seat)
   const seen = new Set([...dealt, ...plays.map((p) => p.c)])
-  const unseen = CARDS.filter((k) => !seen.has(k))
+  const unseen = packWithout(known).filter((k) => !seen.has(k))
   const n = TRICKS - plays.filter((p) => p.s === them).length
   const out = voids(plays, them)
   const fits = unseen.filter((k) => !out.has(suitOf(k)))
@@ -76,14 +84,14 @@ function guess(dealt: number[], plays: Play[], seat: Seat): number[] {
 }
 
 /** The cards that score best on average over the guesses, and what that average is. */
-function weigh(dealt: number[], plays: Play[], seat: Seat, level: Level): { cards: number[]; worth: number } {
+function weigh(dealt: number[], plays: Play[], seat: Seat, level: Level, known: number[]): { cards: number[]; worth: number } {
   const mine = remaining(dealt, plays, seat)
   const options = playable(mine, plays, 2)
   const totals = options.map(() => 0)
   const deadline = performance.now() + BUDGET_MS
   let g = 0
   for (; g < GUESSES[level] && (g < 4 || performance.now() < deadline); g++) {
-    const theirs = guess(dealt, plays, seat)
+    const theirs = guess(dealt, plays, seat, known)
     options.forEach((c, i) => {
       const next = [...plays, { s: seat, c }]
       const hands: number[][] = []
@@ -96,7 +104,7 @@ function weigh(dealt: number[], plays: Play[], seat: Seat, level: Level): { card
   const top = Math.max(...totals)
   return { cards: options.filter((_, i) => totals[i] === top), worth: top / g }
 }
-export const bestCards = (dealt: number[], plays: Play[], seat: Seat, level: Level) => weigh(dealt, plays, seat, level).cards
+export const bestCards = (dealt: number[], plays: Play[], seat: Seat, level: Level, known: number[] = []) => weigh(dealt, plays, seat, level, known).cards
 
 /** How sure she has to be that nobody can stop her before she lays everything down. */
 const NERVE: Record<Level, number> = { easy: 0.55, medium: 0.8, hard: 0.6 }
@@ -109,14 +117,15 @@ export function dares(live: Live, dealt: number[], level: Level): boolean {
   const plays = playsOf(live.cur)
   const mine = remaining(dealt, plays, BOT_SEAT)
   if (!canDrop(live, BOT_SEAT, mine.length) || (level === 'easy' && Math.random() < 0.5)) return false
+  const known = recalls(live.cur, level)
   let safe = 0
   const tries = 80
-  for (let k = 0; k < tries; k++) if (catcher(mine, guess(dealt, plays, BOT_SEAT)) === null) safe++
+  for (let k = 0; k < tries; k++) if (catcher(mine, guess(dealt, plays, BOT_SEAT, known)) === null) safe++
   const p = safe / tries
   if (p < NERVE[level]) return false
   if (level !== 'hard') return true
   const win = p * dropOrder(mine).points - (1 - p) * (1 + Math.min(3, live.scores[BOT_SEAT] ?? 0))
-  return win >= weigh(dealt, plays, BOT_SEAT, level).worth - 0.05
+  return win >= weigh(dealt, plays, BOT_SEAT, level, known).worth - 0.05
 }
 
 export const sparBrain: Brain = (state, level) => {
@@ -129,7 +138,7 @@ export const sparBrain: Brain = (state, level) => {
   if (!options.length) return null
   // her cards against the hand you really hold are settled by the rules (engine), not by her
   if (dares(live, dealt, level)) return (cur: Live) => dropAll(cur, BOT_SEAT, remaining(dealt, playsOf(cur.cur), BOT_SEAT), dealt, cur.cur.hands)
-  const c = Math.random() < SLIP[level] ? pick(options) : pick(bestCards(dealt, plays, BOT_SEAT, level))
+  const c = Math.random() < SLIP[level] ? pick(options) : pick(bestCards(dealt, plays, BOT_SEAT, level, recalls(live.cur, level)))
   return (cur: Live) => play(cur, BOT_SEAT, c, dealt)
 }
 

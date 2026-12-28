@@ -6,7 +6,11 @@
  * added and removed in any order. Each card is a quadratic residue, so locking can't leak anything
  * through its Legendre symbol.
  *
- *  1. The phones take turns in a chain: the first locks all 35 cards (no Ace of Spades) with its key and shuffles, and
+ * One pack lasts as many rounds as it has five cards each for. The keys come out when a round ends, and they'd open the
+ * rest of that deck too, so each round the cards not used yet are locked and shuffled afresh: the same as playing on
+ * from one pack, since nobody knew its order. The used cards (`gone`) are public by then.
+ *
+ *  1. The phones take turns in a chain: the first locks every card left (35 in a fresh pack: no Ace of Spades) with its key and shuffles, and
  *     each next one locks every card again and reshuffles (`deck`). Once every phone has, nobody can
  *     tell which card is where — as long as any one of them shuffled honestly.
  *  2. The first five cards go to the first player in seat order, the next five to the next, and so on
@@ -34,6 +38,8 @@ export const DECK_SIZE = CARDS.length
 /** decks from rounds dealt under earlier rules, by size: all 36, and briefly 32 with no Aces at all */
 const OLD_DECKS: Record<number, number[]> = { 36: ALL_36, 32: ALL_36.filter((k) => k % 9 !== 8) }
 export const HAND = 5
+/** the cards still in the pack */
+export const packWithout = (gone: number[]) => CARDS.filter((k) => !gone.includes(k))
 
 /** card k → its number in the group: (k + 2)², always a quadratic residue */
 export const encode = (k: number) => (BigInt(k + 2) * BigInt(k + 2)) % P
@@ -89,9 +95,9 @@ export function shuffle<T>(xs: T[]): T[] {
   return a
 }
 
-/** Step 1, first phone in the chain: every card locked with my key, shuffled. */
-export function lockDeck(key: string): string[] {
-  return shuffle(CARDS.map((k) => hex(lock(encode(k), key))))
+/** Step 1, first phone in the chain: every card left in the pack locked with my key, shuffled. */
+export function lockDeck(key: string, gone: number[] = []): string[] {
+  return shuffle(packWithout(gone).map((k) => hex(lock(encode(k), key))))
 }
 
 /** Step 1, every next phone: lock every card again and shuffle. */
@@ -124,17 +130,19 @@ export interface DealRecord {
   dealt: string[]
   /** each player's key, in seat order, revealed when the round ends */
   keys: string[]
+  /** the cards used in this pack's earlier rounds */
+  gone?: number[]
 }
 
 /**
  * With every key out: was the deal honest? Returns each player's hand (card numbers, in seat order),
- * or the reason it wasn't. The deck must be exactly the 35 cards under everyone's locks, and each
+ * or the reason it wasn't. The deck must be exactly the cards left in the pack under everyone's locks, and each
  * player's five must be the cards in those slots of the deck with only their own lock left on.
  */
 export function verifyDeal(d: DealRecord): { hands: number[][] } | { error: string } {
   const n = d.keys.length
   if (!d.keys.every(keyOk)) return { error: 'bad key' }
-  const cards = OLD_DECKS[d.deck?.length] ?? CARDS
+  const cards = d.deck?.length === DECK_SIZE ? CARDS : (OLD_DECKS[d.deck?.length] ?? packWithout(d.gone ?? []))
   if (d.deck?.length !== cards.length || d.dealt?.length !== HAND * n) return { error: 'short deck' }
   // every lock at once: the keys multiply (mod p − 1)
   const all = d.keys.reduce((e, k) => (e * big(k)) % P1, 1n)

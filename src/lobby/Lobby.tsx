@@ -24,6 +24,7 @@ import {
   startMatch,
   stakeAgreed,
   stillIn,
+  takeOut,
   takeOverHost,
   trackPresence,
   watchRoom,
@@ -47,6 +48,7 @@ import { useAboveKeyboard } from '../lib/useAboveKeyboard'
 import { FaceOff, Note, Panel, Picture, Somebody, useMyself, Wait, type Standing } from './parts'
 import { RoomSettings } from './RoomSettings'
 import { StakePanel } from './StakePanel'
+import { TakeOut } from './TakeOut'
 import { LooksProvider, WearsProvider, looksFor, wearsFor } from '../match/looks'
 import { LocalSessionProvider, WATCH_SESSION } from '../match/session'
 import { withFeats } from '../match/feats'
@@ -1005,6 +1007,13 @@ function WaitingRoom({
   if (live.status === 'loading') {
     return <Wait>Opening room {code}…</Wait>
   }
+  if (live.status === 'ready' && live.room.status === 'waiting' && !live.room.players?.[pid]) {
+    return (
+      <Note title="You’re out of the room" mood="pity" actions={<button type="button" className="soft-go" onClick={onExit}>Back to {game.name}</button>}>
+        <p>The host freed your place. If you’re meant to be in it, open their link again.</p>
+      </Note>
+    )
+  }
   if (live.status !== 'ready' || !live.room.players?.[pid]) {
     return (
       <Note title="Room closed" mood="lose" actions={<button type="button" className="soft-go" onClick={onExit}>Back to {game.name}</button>}>
@@ -1095,7 +1104,7 @@ function WaitingRoom({
     <main className="lb screen-in">
       <Panel game={game} kind="room">
         <Code code={code} />
-        <Seats room={room} pid={pid} fewest={fewest} expecting={challengeFor} />
+        <Seats room={room} pid={pid} fewest={fewest} expecting={challengeFor} onOut={isHost && !starting ? (id, seat) => takeOut(game.slug, code, id, seat) : undefined} />
         <div className="lb-share">
           <button type="button" className={`lb-soft${copied ? ' lb-soft--done' : ''}`} onClick={copy} aria-live="polite">{copied ? 'Link copied' : <><Copy /> Copy link</>}</button>
           {'share' in navigator && <button type="button" className="lb-soft" onClick={share}>Share</button>}
@@ -1133,7 +1142,7 @@ export const Code = ({ code, label = 'Room' }: { code: string; label?: string })
 )
 
 /** Everybody in the room as their character, side by side. An empty place is a shadow until someone hops in. */
-export function Seats({ room, pid, fewest, expecting }: { room: Room; pid: string; fewest: number; /** who the room was opened for */ expecting?: string | null }) {
+export function Seats({ room, pid, fewest, expecting, onOut }: { room: Room; pid: string; fewest: number; /** who the room was opened for */ expecting?: string | null; /** the host can take the others out */ onOut?: (id: string, seat: AnySeat) => Promise<unknown> }) {
   const seats = seatedPlayers(room)
   const looks = looksFor(room)
   const wears = wearsFor(room)
@@ -1147,6 +1156,7 @@ export function Seats({ room, pid, fewest, expecting }: { room: Room; pid: strin
             <Somebody look={looks[p.id]} wear={wears[p.id]} mood={!p.online ? 'sleep' : !all ? 'wait' : i ? 'hello' : 'smug'} />
             <b>{p.name}</b>
             <small>{[!p.online && 'Away', p.id === pid && 'You', p.id === room.hostId && 'Host', room.stake && p.id !== room.hostId && room.stakeOk?.[p.id] === room.stake.text && 'In'].filter(Boolean).join(' · ')}</small>
+            {onOut && p.id !== pid && <TakeOut name={p.name} away={!p.online} onOut={() => onOut(p.id, p.seat)} />}
           </li>
         ) : (
           <li key={i} className="lb-seat lb-seat--empty">

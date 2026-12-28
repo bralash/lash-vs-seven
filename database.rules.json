@@ -65,15 +65,15 @@
               ".validate": "newData.isString()"
             },
             "s1": {
-              ".write": "auth != null && root.child('matches/' + $game + '/' + $code).child('status').val() === 'waiting' && ((!data.exists() && newData.val() === auth.uid && data.parent().child('s0').val() !== auth.uid && data.parent().child('s2').val() !== auth.uid && data.parent().child('s3').val() !== auth.uid) || (data.val() === auth.uid && (!newData.exists() || newData.val() === auth.uid)))",
+              ".write": "auth != null && root.child('matches/' + $game + '/' + $code).child('status').val() === 'waiting' && ((!data.exists() && newData.val() === auth.uid && data.parent().child('s0').val() !== auth.uid && data.parent().child('s2').val() !== auth.uid && data.parent().child('s3').val() !== auth.uid) || (!newData.exists() && root.child('matches/' + $game + '/' + $code).child('hostId').val() === auth.uid && !newData.parent().parent().child('players').hasChild(data.val())) || (data.val() === auth.uid && (!newData.exists() || newData.val() === auth.uid)))",
               ".validate": "newData.isString()"
             },
             "s2": {
-              ".write": "auth != null && root.child('matches/' + $game + '/' + $code).child('status').val() === 'waiting' && root.child('matches/' + $game + '/' + $code).child('seatCount').val() >= 3 && ((!data.exists() && newData.val() === auth.uid && data.parent().child('s0').val() !== auth.uid && data.parent().child('s1').val() !== auth.uid && data.parent().child('s3').val() !== auth.uid) || (data.val() === auth.uid && (!newData.exists() || newData.val() === auth.uid)))",
+              ".write": "auth != null && root.child('matches/' + $game + '/' + $code).child('status').val() === 'waiting' && root.child('matches/' + $game + '/' + $code).child('seatCount').val() >= 3 && ((!data.exists() && newData.val() === auth.uid && data.parent().child('s0').val() !== auth.uid && data.parent().child('s1').val() !== auth.uid && data.parent().child('s3').val() !== auth.uid) || (!newData.exists() && root.child('matches/' + $game + '/' + $code).child('hostId').val() === auth.uid && !newData.parent().parent().child('players').hasChild(data.val())) || (data.val() === auth.uid && (!newData.exists() || newData.val() === auth.uid)))",
               ".validate": "newData.isString()"
             },
             "s3": {
-              ".write": "auth != null && root.child('matches/' + $game + '/' + $code).child('status').val() === 'waiting' && root.child('matches/' + $game + '/' + $code).child('seatCount').val() >= 4 && ((!data.exists() && newData.val() === auth.uid && data.parent().child('s0').val() !== auth.uid && data.parent().child('s1').val() !== auth.uid && data.parent().child('s2').val() !== auth.uid) || (data.val() === auth.uid && (!newData.exists() || newData.val() === auth.uid)))",
+              ".write": "auth != null && root.child('matches/' + $game + '/' + $code).child('status').val() === 'waiting' && root.child('matches/' + $game + '/' + $code).child('seatCount').val() >= 4 && ((!data.exists() && newData.val() === auth.uid && data.parent().child('s0').val() !== auth.uid && data.parent().child('s1').val() !== auth.uid && data.parent().child('s2').val() !== auth.uid) || (!newData.exists() && root.child('matches/' + $game + '/' + $code).child('hostId').val() === auth.uid && !newData.parent().parent().child('players').hasChild(data.val())) || (data.val() === auth.uid && (!newData.exists() || newData.val() === auth.uid)))",
               ".validate": "newData.isString()"
             },
             "$other": {
@@ -82,7 +82,7 @@
           },
           "players": {
             "$uid": {
-              ".write": "auth != null && auth.uid === $uid && (!newData.exists() || newData.parent().parent().child('seats/s0').val() === auth.uid || newData.parent().parent().child('seats/s1').val() === auth.uid || newData.parent().parent().child('seats/s2').val() === auth.uid || newData.parent().parent().child('seats/s3').val() === auth.uid)",
+              ".write": "auth != null && ((!newData.exists() && $uid !== auth.uid && root.child('matches/' + $game + '/' + $code).child('status').val() === 'waiting' && root.child('matches/' + $game + '/' + $code).child('hostId').val() === auth.uid) || auth.uid === $uid) && (!newData.exists() || newData.parent().parent().child('seats/s0').val() === auth.uid || newData.parent().parent().child('seats/s1').val() === auth.uid || newData.parent().parent().child('seats/s2').val() === auth.uid || newData.parent().parent().child('seats/s3').val() === auth.uid)",
               ".validate": "newData.hasChildren(['name', 'seat'])",
               "name": {
                 ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16"
@@ -260,13 +260,13 @@
         },
         "seats": {
           "$n": {
-            ".write": "auth != null && !root.child('cups/' + $code).child('drawnAt').exists() && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists() && !newData.parent().parent().child('players').hasChild(auth.uid)))",
+            ".write": "auth != null && !root.child('cups/' + $code).child('drawnAt').exists() && ((!data.exists() && newData.val() === auth.uid) || (!newData.exists() && data.val() !== auth.uid && root.child('cups/' + $code).child('hostId').val() === auth.uid && !newData.parent().parent().child('players').hasChild(data.val())) || (data.val() === auth.uid && !newData.exists() && !newData.parent().parent().child('players').hasChild(auth.uid)))",
             ".validate": "$n.matches(/^[0-7]$/) && newData.isString() && newData.parent().parent().child('players/' + newData.val() + '/seat').val() + '' === $n"
           }
         },
         "players": {
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid && (newData.exists() ? (data.exists() ? newData.child('seat').val() === data.child('seat').val() : !root.child('cups/' + $code).child('drawnAt').exists()) : !root.child('cups/' + $code).child('drawnAt').exists())",
+            ".write": "auth != null && ((!newData.exists() && $uid !== auth.uid && root.child('cups/' + $code).child('hostId').val() === auth.uid && !root.child('cups/' + $code).child('drawnAt').exists()) || (auth.uid === $uid && (newData.exists() ? (data.exists() ? newData.child('seat').val() === data.child('seat').val() : !root.child('cups/' + $code).child('drawnAt').exists()) : !root.child('cups/' + $code).child('drawnAt').exists())))",
             ".validate": "newData.hasChildren(['name', 'seat', 'online', 'at']) && newData.parent().parent().child('seats/' + newData.child('seat').val()).val() === $uid",
             "name": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16"

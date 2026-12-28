@@ -22,7 +22,8 @@ import { setFlairOn } from '../match/flair'
 import { ShareDialog } from '../match/ShareResult'
 import { PekaSign, Trophy } from './art'
 import { Bracket } from './Bracket'
-import { createCup, cupUrl, draw, enterTie, joinCup, leaveCup, openTie, settleTie, trackCup, useCup, usePitches, type JoinCup } from './cups'
+import { TakeOut } from '../lobby/TakeOut'
+import { createCup, cupUrl, draw, enterTie, joinCup, leaveCup, openTie, settleTie, takeOutOfCup, trackCup, useCup, usePitches, type JoinCup } from './cups'
 import { bracket, championOf, FEWEST, isOps, judge, loserOf, MOST, myPlace, NOBODY_MS, outIn, roundName, roundsIn, scoreOf, sizeFor, stillInCup, type Cup, type Pitch, type Place } from './logic'
 import { clockOf, CUP_RULES, CupMatchView } from './Match'
 import { faceOf } from './people'
@@ -169,6 +170,9 @@ function InCup({ code, onExit }: { code: string; onExit: () => void }) {
   const pid = playerId()
   const cup = state.status === 'ready' ? state.cup : null
   const inIt = !!cup?.players?.[pid]
+  /** I was in it on this screen, so not being in it now means the host took me out */
+  const [was, setWas] = useState(false)
+  if (inIt && !was) setWas(true)
   useEffect(() => {
     if (!inIt) return
     save(LAST, `${code}:${Date.now()}`)
@@ -185,6 +189,14 @@ function InCup({ code, onExit }: { code: string; onExit: () => void }) {
       </Page>
     )
   }
+  if (!inIt && was && !cup.drawnAt)
+    return (
+      <Page back={onExit}>
+        <Note title="You’re out of the cup" mood="pity" actions={<button type="button" className="soft-go" onClick={() => setWas(false)}>Join again</button>}>
+          <p>{faceOf(cup, cup.hostId).name} freed your place. You can come back if there’s still room.</p>
+        </Note>
+      </Page>
+    )
   if (!cup.drawnAt || !cup.slots) return inIt ? <Gathering cup={cup} onExit={onExit} /> : <Invited cup={cup} onExit={onExit} />
   return <Playing cup={cup} inIt={inIt} onExit={onExit} />
 }
@@ -192,7 +204,7 @@ function InCup({ code, onExit }: { code: string; onExit: () => void }) {
 const entrants = (cup: Cup) => Object.entries(cup.players ?? {}).sort(([, a], [, b]) => a.seat - b.seat).map(([id]) => id)
 
 /** everybody who's in, and a shadow for each free place */
-function Crowd({ cup, me }: { cup: Cup; me: string }) {
+function Crowd({ cup, me, onOut }: { cup: Cup; me: string; /** the host can take the others out */ onOut?: (id: string, seat: number) => Promise<unknown> }) {
   const ids = entrants(cup)
   return (
     <ul className="cup-crowd" aria-label="In the cup">
@@ -205,6 +217,7 @@ function Crowd({ cup, me }: { cup: Cup; me: string }) {
           <li key={id} className={away ? 'cup-crowd__away' : undefined}>
             <Somebody look={f.look} wear={f.wear} mood={away ? 'sleep' : 'hello'} />
             <b>{id === me ? 'You' : f.name}</b>
+            {onOut && id !== me && <TakeOut name={f.name} away={away} onOut={() => onOut(id, cup.players![id].seat)} />}
           </li>
         )
       })}
@@ -285,7 +298,7 @@ function Gathering({ cup, onExit }: { cup: Cup; onExit: () => void }) {
       <main className="lb screen-in">
         <section className="lb-top lb-top--room cup-top">
           <Code code={cup.code} label="Cup" />
-          <Crowd cup={cup} me={pid} />
+          <Crowd cup={cup} me={pid} onOut={isHost && !busy ? (id, seat) => takeOutOfCup(cup.code, id, seat) : undefined} />
           <div className="lb-share">
             <button type="button" className={`lb-soft${copied ? ' lb-soft--done' : ''}`} onClick={copy} aria-live="polite">{copied ? 'Link copied' : <><Copy /> Copy link</>}</button>
             {'share' in navigator && <button type="button" className="lb-soft" onClick={() => navigator.share({ title: 'The Peka Cup', text: 'Football knockout tonight. Tap to get in the Peka Cup:', url }).catch(() => {})}>Share</button>}

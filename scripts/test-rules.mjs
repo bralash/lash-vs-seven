@@ -324,6 +324,36 @@ try {
   await expect('stranger with the code watches the cup', true, call(stranger, 'GET', CUP))
   await expect('stranger lists every cup', false, call(stranger, 'GET', 'cups'))
 
+  // ── the host takes a guest out before the match ──
+  const OUT = 'matches/spar/QZQW'
+  const seat = (u, s) => ({ [`seats/s${s}`]: u.uid, [`players/${u.uid}`]: { name: 'P', seat: s, online: true, joinedAt: SERVER_TS } })
+  const gone = (u, s) => ({ [`players/${u.uid}`]: null, [`seats/s${s}`]: null })
+  await call(host, 'PUT', OUT, { game: 'spar', code: 'QZQW', status: 'waiting', hostId: H, createdAt: SERVER_TS, seatCount: 4, seats: { s0: H }, players: { [H]: { name: 'H', seat: 0, online: true, joinedAt: SERVER_TS } } })
+  await call(guest, 'PATCH', OUT, seat(guest, 1))
+  await call(stranger, 'PATCH', OUT, seat(stranger, 2))
+  await expect('guest takes another guest out', false, call(guest, 'PATCH', OUT, gone(stranger, 2)))
+  await expect('guest takes the host out', false, call(guest, 'PATCH', OUT, gone(host, 0)))
+  await expect('host frees a seat but leaves the player', false, call(host, 'PUT', `${OUT}/seats/s1`, null))
+  await expect('host gives a seat to someone else', false, call(host, 'PUT', `${OUT}/seats/s1`, stranger.uid))
+  await expect('host renames a guest', false, call(host, 'PUT', `${OUT}/players/${G}/name`, 'X'))
+  await expect('host takes a guest out', true, call(host, 'PATCH', OUT, gone(stranger, 2)))
+  await expect('the one taken out comes back', true, call(stranger, 'PATCH', OUT, seat(stranger, 2)))
+  await call(host, 'PATCH', OUT, { status: 'playing', startedAt: SERVER_TS })
+  await expect('host takes a guest out mid-match', false, call(host, 'PATCH', OUT, gone(stranger, 2)))
+  await call(host, 'PATCH', OUT, { status: 'abandoned', leftBy: H, endReason: 'left', endedAt: SERVER_TS })
+  await call(host, 'DELETE', OUT)
+  const OUTCUP = 'cups/QZQV'
+  const inCup = (u, s) => ({ [`seats/${s}`]: u.uid, [`players/${u.uid}`]: { name: 'P', seat: s, online: true, at: SERVER_TS } })
+  const outCup = (u, s) => ({ [`seats/${s}`]: null, [`players/${u.uid}`]: null })
+  await call(host, 'PUT', OUTCUP, { code: 'QZQV', hostId: H, createdAt: SERVER_TS, seats: { 0: H }, players: { [H]: { name: 'H', seat: 0, online: true, at: SERVER_TS } } })
+  await call(guest, 'PATCH', OUTCUP, inCup(guest, 1))
+  await call(stranger, 'PATCH', OUTCUP, inCup(stranger, 2))
+  await expect('cup: guest takes another out', false, call(guest, 'PATCH', OUTCUP, outCup(stranger, 2)))
+  await expect('cup: host takes a guest out', true, call(host, 'PATCH', OUTCUP, outCup(stranger, 2)))
+  await expect('cup: they come back', true, call(stranger, 'PATCH', OUTCUP, inCup(stranger, 2)))
+  await call(host, 'PATCH', OUTCUP, { slots: [H, G, stranger.uid, 'ops1'], drawnAt: SERVER_TS })
+  await expect('cup: host takes a guest out after the draw', false, call(host, 'PATCH', OUTCUP, outCup(stranger, 2)))
+
   // ── one player on two devices: the third's wallet joins the stranger's ──
   const O = stranger.uid
   await call(third, 'PUT', `wallets/${T}`, { chips: 600 })

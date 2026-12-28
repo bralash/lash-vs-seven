@@ -372,6 +372,11 @@ export async function leaveRoom(game: string, room: Room) {
   }
 }
 
+/** The host takes someone out before the match starts, freeing their place. */
+export async function takeOut(game: string, code: string, who: string, seat: AnySeat) {
+  await update(roomRef(game, code), { [`players/${who}`]: null, [`seats/s${seat}`]: null })
+}
+
 /**
  * A player leaves a live match, or dropped and didn't come back. With two or more still in, the match
  * carries on without them (`out`) and the game deals them out; otherwise it's over (`abandoned`).

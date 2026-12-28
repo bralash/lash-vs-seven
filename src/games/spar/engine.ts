@@ -1,10 +1,13 @@
-import { CARDS, DECK_SIZE, HAND } from './deal'
+import { DECK_SIZE, HAND, packWithout } from './deal'
 
 /**
  * Spar, two to four players. 35 cards (6 to Ace in four suits, without the Ace of Spades), five each, the leader plays first and
  * then the rest in any order, follow suit if you can, no trumps: the highest card of the led suit takes the trick. Only the
  * last trick scores: 1 point, or 3 if it's won with a 6 and 2 with a 7. Win the last two tricks with
  * 6s/7s and both count (6 + 7 = 5, 6 + 6 = 6, 7 + 7 = 4). First to the target wins.
+ *
+ * One pack is played through before it's shuffled again: 3 rounds for two, 2 for three, 1 for four. `gone` is what has been
+ * used; when what's left can't give everyone five, all 35 go back in.
  *
  * Seats are the room's (0–3); `seats` lists who's still playing. Someone leaving mid-round can't be
  * played around — their key locks every card — so the round is dealt again without them (`drop`).
@@ -52,6 +55,10 @@ export interface Round {
   leader: number
   /** who's dealt in, in seat order (missing on rounds from before 3–4 players: seats 0 and 1) */
   seats?: number[]
+  /** the cards used in this pack's earlier rounds (missing: a fresh pack) */
+  gone?: number[]
+  /** one device only: which of those nobody saw (still in a hand when a drop ended the round), so Ops doesn't know them */
+  hid?: number[]
   /** the deck as the last phone in the chain locked and shuffled it, and how many have */
   deck?: string[]
   locked?: number
@@ -131,8 +138,20 @@ export function chainOf(live: Live): number[] {
   return [...seats.slice(i + 1), ...seats.slice(0, i + 1)]
 }
 
-function newRound(live: Live, seats: number[], leader: number): Live {
-  const next: Live = { ...live, seats, phase: 'deal', deal: dealNo(live) + 1, cur: { leader, seats } }
+/** What's been used of the pack this round was dealt from. (A phone still on the old app deals from all 35.) */
+export const goneOf = (r: Round) => (r.deck?.length === DECK_SIZE ? [] : (r.gone ?? []))
+/** how many rounds `cards` cards can give `players` */
+const roundsIn = (cards: number, players: number) => Math.floor(cards / (HAND * players))
+/** How many rounds the pack can still give after this one. */
+export const roundsLeft = (live: Live) => roundsIn(DECK_SIZE - goneOf(live.cur).length - HAND * roundSeats(live).length, seatsOf(live).length)
+/** Enough of us that every round takes a fresh pack. */
+export const oneRoundPack = (live: Live) => roundsIn(DECK_SIZE, seatsOf(live).length) < 2
+
+function newRound(live: Live, seats: number[], leader: number, from: Pick<Round, 'gone' | 'hid'>): Live {
+  const { gone = [], hid = [] } = from
+  // not enough for everyone: all the cards go back in
+  const on = gone.length > 0 && roundsIn(DECK_SIZE - gone.length, seats.length) > 0
+  const next: Live = { ...live, seats, phase: 'deal', deal: dealNo(live) + 1, cur: { leader, seats, ...(on ? { gone, ...(hid.length ? { hid } : {}) } : {}) } }
   delete next.redeal
   return { ...next, turn: chainOf(next)[0] }
 }
@@ -150,7 +169,7 @@ export function postLock(live: Live, seat: number, deck: string[]): Live | undef
   const r = live.cur
   const chain = chainOf(live)
   const locked = r.locked ?? 0
-  if (live.phase !== 'deal' || r.dealt || chain[locked] !== seat || deck?.length !== (r.deck?.length ?? DECK_SIZE)) return undefined
+  if (live.phase !== 'deal' || r.dealt || chain[locked] !== seat || deck?.length !== (r.deck?.length ?? DECK_SIZE - goneOf(r).length)) return undefined
   if (locked + 1 < chain.length) return { ...live, cur: { ...r, deck, locked: locked + 1 }, turn: chain[locked + 1] }
   return { ...live, cur: { ...r, deck, locked: locked + 1, dealt: deck.slice(0, HAND * chain.length), stripped: 0 }, turn: chain[0] }
 }
@@ -174,9 +193,9 @@ export function dealLocal(live: Live, hands: number[][]): Live | undefined {
   return { ...live, cur: { ...live.cur, hands }, phase: 'play', turn: live.cur.leader }
 }
 
-/** Five cards for each of `seats`, by seat (other seats get none). */
-export function shuffledHands(seats: number[]): number[][] {
-  const deck = [...CARDS]
+/** Five cards for each of `seats` from what's left of the pack, by seat (other seats get none). */
+export function shuffledHands(seats: number[], gone: number[] = []): number[][] {
+  const deck = packWithout(gone)
   for (let i = deck.length - 1; i > 0; i--) {
     const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1)
     ;[deck[i], deck[j]] = [deck[j], deck[i]]
@@ -309,7 +328,7 @@ export function forfeit(live: Live, seat: number): Live | undefined {
   const scores = [...live.scores]
   if (seats.length > 2) {
     scores[seat] = Math.max(0, scores[seat] - 1)
-    return { ...newRound({ ...live, scores }, seatsOf(live), live.cur.leader), redeal: { who: seat, why: 'forfeit' } }
+    return { ...newRound({ ...live, scores }, seatsOf(live), live.cur.leader, { gone: goneOf(live.cur) }), redeal: { who: seat, why: 'forfeit' } }
   }
   const winner = seats.find((s) => s !== seat)!
   scores[winner] += 1
@@ -332,7 +351,7 @@ export function drop(live: Live, seat: number): Live | undefined {
   const rest = seats.filter((s) => s !== seat)
   if (live.phase === 'done' || rest.length < 2) return { ...live, seats: rest }
   const leader = rest.includes(live.cur.leader) ? live.cur.leader : nextSeat(rest, live.cur.leader)
-  return { ...newRound(live, rest, leader), redeal: { who: seat, why: 'left' } }
+  return { ...newRound(live, rest, leader, { gone: goneOf(live.cur) }), redeal: { who: seat, why: 'left' } }
 }
 
 /** After the round: the key goes public so the other phones can check everything. */
@@ -352,13 +371,27 @@ export function leaderOf(scores: number[], seats: number[]): number {
 
 /**
  * Next round: the loser leads (house rule). One-on-one that's the other player; with three or four,
- * the player after the winner, round the table.
+ * the player after the winner, round the table. It's dealt from the rest of the pack if there's enough.
+ * `seen`: every card dealt this round, from the keys, for when they weren't all laid down. Without knowing them all
+ * the pack can't be carried on with, so it's shuffled afresh.
  */
-export function nextRound(live: Live): Live | undefined {
+export function nextRound(live: Live, seen?: number[]): Live | undefined {
   if (live.phase !== 'done' || matchOver(live) || live.cur.winner === undefined) return undefined
   const seats = seatsOf(live)
   const leader = nextSeat(seats, live.cur.winner)
-  return newRound({ ...live, round: live.round + 1 }, seats, leader)
+  const r = live.cur
+  const all = HAND * roundSeats(live).length
+  const used = usedIn(live) ?? (seen && seen.length === all && laid(r).every((c) => seen.includes(c)) ? seen : null)
+  const pack = !used || r.forfeitBy !== undefined ? {} : { gone: [...goneOf(r), ...used], hid: [...(r.hid ?? []), ...(r.hands ? used.filter((c) => !laid(r).includes(c)) : [])] }
+  return newRound({ ...live, round: live.round + 1 }, seats, leader, pack)
+}
+
+/** Every card everyone has seen this round. */
+const laid = (r: Round) => [...new Set([...playsOf(r).map((p) => p.c), ...(r.gba ?? []).flatMap((g) => [...g.cards, g.c]), ...(r.drop?.cards ?? [])])]
+/** Every card dealt this round, if the table shows them all (on one device they're always known). */
+export function usedIn(live: Live): number[] | null {
+  const cards = live.cur.hands ? live.cur.hands.flat() : laid(live.cur)
+  return cards.length === HAND * roundSeats(live).length ? cards : null
 }
 
 /* ── The end-of-round check ─────────────────────────────────────────── */

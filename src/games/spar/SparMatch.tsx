@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { useSound } from '../../lib/sound'
 import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
@@ -19,7 +19,7 @@ import { useAwayPlayers } from '../../match/useOpponentAway'
 import type { Table } from './board3d/scene'
 import { Backs, Card, Hand, TrickPips } from './Cards'
 import { SparTable } from './SparTable'
-import { HAND, lockDeck, newKey, readHand, relockDeck, stripLocks, verifyDeal } from './deal'
+import { DECK_SIZE, HAND, lockDeck, newKey, readHand, relockDeck, stripLocks, verifyDeal } from './deal'
 import { sparFeats } from './feats'
 import {
   TRICKS,
@@ -39,6 +39,10 @@ import {
   dropOrder,
   finishLabel,
   forfeit,
+  goneOf,
+  oneRoundPack,
+  roundsLeft,
+  usedIn,
   freshLive,
   leaderOf,
   matchOver,
@@ -199,7 +203,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       const seat = view
       if (step === 'lock') {
         const k = getKey(true)!
-        const deck = r.deck ? relockDeck(r.deck, k) : lockDeck(k)
+        const deck = r.deck ? relockDeck(r.deck, k) : lockDeck(k, goneOf(r))
         session.move<Live>((cur) => postLock(cur, seat, deck)).catch(() => {})
       } else if (step === 'strip' && r.dealt) {
         const k = getKey(false)
@@ -219,7 +223,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const deals = dealNo(live)
   useEffect(() => {
     if (!open || live.phase !== 'deal') return
-    const hands = shuffledHands(dealtIn)
+    const hands = shuffledHands(dealtIn, goneOf(r))
     session.move<Live>((cur) => dealLocal(cur, hands))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, live.phase, live.round, deals, session])
@@ -234,7 +238,9 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   }, [open, live.phase, r.locked, r.stripped, deals])
 
   /* ── the end-of-round check, once every key is out ── */
-  const [check, setCheck] = useState<{ ok: true } | { ok: false; msg: string } | null>(null)
+  const [check, setCheck] = useState<{ ok: true; cards: number[] } | { ok: false; msg: string; cards?: number[] } | null>(null)
+  /** what the next round's pack should be without, by this phone's own check */
+  const expect = useRef<{ round: string; gone: number[] } | null>(null)
   const allKeys = dealtIn.every((s) => r.keys?.[sk(s)])
   // someone left before showing their key: the deal can't be checked
   const keyGone = live.phase === 'done' && !allKeys ? dealtIn.find((s) => !r.keys?.[sk(s)] && !seats.includes(s)) : undefined
@@ -243,7 +249,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     if (open || live.phase !== 'done' || !allKeys || r.forfeitBy !== undefined) return
     let alive = true
     const t = setTimeout(() => {
-      const v = verifyDeal({ deck: r.deck ?? [], dealt: r.dealt ?? [], keys: dealtIn.map((s) => r.keys![sk(s)]) })
+      const v = verifyDeal({ deck: r.deck ?? [], dealt: r.dealt ?? [], keys: dealtIn.map((s) => r.keys![sk(s)]), gone: goneOf(r) })
       let bad: { s: number; why: string } | null = null
       if (!('error' in v)) {
         const bySeat: number[][] = []
@@ -251,9 +257,14 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         bad = checkPlays(plays, bySeat, n) ?? checkDrops(r, bySeat)
       }
       if (!alive) return
+      const gone = goneOf(r)
+      const known = expect.current?.round === `${st.match}:${live.round}` ? expect.current.gone : null
+      if (gone.length && known && (gone.length !== known.length || !gone.every((c) => known.includes(c)))) return setCheck({ ok: false, msg: 'The deal doesn’t check out: the wrong cards were left out of the pack.' })
+      const cards = 'error' in v ? undefined : v.hands.flat()
+      if (cards) expect.current = { round: `${st.match}:${live.round + 1}`, gone: [...gone, ...cards] }
       if ('error' in v) setCheck({ ok: false, msg: 'The deal doesn’t check out — the shuffle wasn’t fair.' })
-      else if (bad) setCheck({ ok: false, msg: `${name(bad.s)} ${bad.why}.` })
-      else setCheck({ ok: true })
+      else if (bad) setCheck({ ok: false, msg: `${name(bad.s)} ${bad.why}.`, cards })
+      else setCheck({ ok: true, cards: cards! })
     }, 120)
     return () => {
       alive = false
@@ -329,14 +340,15 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   // the stack opened up to read (by seat); tapping it again or anywhere else closes it
   const [openPile, setOpenPile] = useState<number | null>(null)
   useEffect(() => setOpenPile(null), [deals])
-  useEffect(() => {
-    if (openPile === null) return
-    const close = (e: PointerEvent) => {
-      if (!(e.target as Element | null)?.closest?.(`.sp-slot--${openPile} .sp-pile`)) setOpenPile(null)
-    }
-    document.addEventListener('pointerdown', close)
-    return () => document.removeEventListener('pointerdown', close)
-  }, [openPile])
+  const pileAt = useRef<((x: number, y: number) => number | null) | null>(null)
+  // whose pile the pointer is on (the flat table's piles are buttons of their own)
+  const pileUnder = (e: MouseEvent) => ((e.target as Element).closest('button, a, .sp-mine') ? null : (pileAt.current?.(e.clientX, e.clientY) ?? null))
+  const tapTable = (e: MouseEvent) => {
+    if ((e.target as Element).closest('.sp-pile')) return
+    const s = pileUnder(e)
+    if (s !== null) sound('tap')
+    setOpenPile(s === openPile ? null : s)
+  }
   const gbaCount = r.gba?.length ?? 0
   // a card is still in the air when what it does is already known: nobody's told until it lands
   const newest = `${roundId}:${live.phase === 'done' ? 'done' : ''}:${plays.length}:${d ? 1 : 0}:${gbaCount}`
@@ -471,7 +483,14 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     tense: live.phase === 'play' && trickNo === TRICKS - 1,
     caught: lastGba && (gbaEnded || (caught && lifted !== gbaCount)) ? { by: lastGba.by, s: lastGba.s, c: lastGba.c } : null,
     power: over && settled,
+    pack: DECK_SIZE - goneOf(r).length,
   }
+
+  /* ── the pack: how long till it's shuffled again (never which cards have gone: remembering them is the game) ── */
+  const more = roundsLeft(live)
+  const packNote = oneRoundPack(live) || over ? '' : more ? `${more} more round${more > 1 ? 's' : ''} in this pack` : live.phase === 'done' ? 'Next round: a full shuffle' : 'Last round in this pack'
+  // cards nobody laid down only come out with the keys, and the pack can't go on till they have
+  const waitForKeys = !open && more > 0 && !usedIn(live) && check === null && keyGone === undefined && r.forfeitBy === undefined
 
   // who led the trick on now
   const leadNow = partial ? plays[plays.length - partial].s : live.turn
@@ -481,7 +500,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const status = (() => {
     if (live.phase === 'deal') {
       const again = live.redeal ? `Dealing again · ${name(live.redeal.who)} ${live.redeal.why === 'left' ? 'left' : 'lost their cards'}` : null
-      return again ?? (open || watching ? 'Dealing…' : 'Shuffling…')
+      return again ?? (goneOf(r).length ? 'Dealing from the pack…' : open || watching ? 'Dealing…' : 'Shuffling…')
     }
     if (live.phase === 'done') return settled ? roundLine(live, who, says) : ''
     if (d) {
@@ -503,14 +522,14 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const opponents = dealtIn.filter((s) => s !== view)
 
   return (
-    <main className={`chm chm--room chm--day duo sp-night${many ? ' sp-night--many' : ''}`}>
+    <main className={`chm chm--room chm--day duo sp-night${many ? ' sp-night--many' : ''}`} onClick={tapTable} onPointerMove={(e) => e.pointerType === 'mouse' && (e.currentTarget.style.cursor = pileUnder(e) === null ? '' : 'pointer')}>
       {hud}
       <p className={`ch-status duo-say${youAct ? ' ch-status--you' : ''}${done ? ' sp-say--done' : ''}`} role="status">
         {status.trim() && <span key={status}>{status}</span>}
       </p>
 
       <div className="ch-stage">
-      <SparTable table={table} from={from} onSettled={() => setLanded(newest)}>
+      <SparTable table={table} from={from} pileAt={pileAt} onSettled={() => setLanded(newest)}>
 
       <section className="sp-table" aria-label="Table">
         <div className={`sp-table__top${opponents.length > 1 ? ' sp-table__top--many' : ''}`}>
@@ -560,6 +579,19 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         </>
       </section>
       </SparTable>
+      {/* a pile on the 3D table, spread out to read (the flat table's piles fan out where they are) */}
+      {openPile !== null && pileOf(openPile).length > 0 && (
+        <div className="sp-spread" key={openPile} role="status">
+          <p>{who(openPile)} played</p>
+          <div>
+            {pileOf(openPile).map((c, i) => (
+              <span key={c} style={{ '--i': i } as CSSProperties}>
+                <Card k={c} size="lg" />
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       </div>
 
       <div className={`sp-mine${!plays.length && !local ? ' sp-mine--dealt' : ''}`} ref={handRef}>
@@ -567,6 +599,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           <div className="sp-hand sp-hand--waiting" aria-hidden="true" />
         ) : live.phase === 'done' ? (
           <div className="sp-done">
+            {open && packNote && <p className="sp-check">{packNote}</p>}
             {!open && r.forfeitBy === undefined && (
               <p className={`sp-check${check && !check.ok ? ' sp-check--bad' : ''}`}>
                 {keyGone !== undefined
@@ -574,13 +607,13 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
                   : check === null
                     ? 'Checking the deal…'
                     : check.ok
-                      ? `✓ Fair deal — ${n === 2 ? 'both' : 'every'} shuffle and every card checked`
+                      ? `✓ Fair deal · ${packNote || `${n === 2 ? 'both' : 'every'} shuffle and every card checked`}`
                       : check.msg}
               </p>
             )}
             {!over && !watching && (
-              <button type="button" className="btn btn--primary btn--lg" onClick={() => (sound('tap'), session.move<Live>((cur) => nextRound(cur)).catch(() => {}))}>
-                Next round <span className="keycap">↵</span>
+              <button type="button" className="btn btn--primary btn--lg" disabled={waitForKeys} onClick={() => (sound('tap'), session.move<Live>((cur) => nextRound(cur, check?.cards)).catch(() => {}))}>
+                {waitForKeys ? 'One moment…' : <>Next round <span className="keycap">↵</span></>}
               </button>
             )}
           </div>
@@ -625,8 +658,8 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
                     : myTurn
                       ? picked !== null
                         ? `Tap ${cardLabel(picked)} again to play it`
-                        : ' '
-                      : ' '}
+                        : packNote || ' '
+                      : packNote || ' '}
               </p>
               {dropOk && (
                 <button type="button" className={`btn sp-dropbtn${dropArm ? ' btn--primary' : ''}`} onClick={dropAllNow}>
@@ -677,14 +710,16 @@ function DealSteps({ live, whose, slow }: { live: Live; whose: (s: number) => st
   const locked = r.locked ?? 0
   const stripped = r.dealt ? (r.stripped ?? 0) : 0
   const two = n === 2
+  const gone = goneOf(r).length
+  const what = gone ? `the ${DECK_SIZE - gone} cards left` : 'the deck'
   const steps: [boolean, string][] = two
     ? [
-        [locked >= 1, `${whose(chain[0])} phone locks and shuffles the deck`],
-        [locked >= 2, `${whose(chain[1])} phone locks it again and reshuffles`],
+        [locked >= 1, `${whose(chain[0])} phone locks and shuffles ${what}`],
+        [locked >= 2, `${whose(chain[1])} phone locks ${gone ? 'them' : 'it'} again and reshuffles`],
         [stripped >= 2, 'Each phone unlocks the other’s five cards'],
       ]
     : [
-        [locked >= n, `Each phone locks and reshuffles the deck · ${locked} of ${n}`],
+        [locked >= n, `Each phone locks and reshuffles ${what} · ${locked} of ${n}`],
         [stripped >= n, `Each phone unlocks everyone else’s cards · ${stripped} of ${n}`],
       ]
   const now = steps.findIndex(([done]) => !done)

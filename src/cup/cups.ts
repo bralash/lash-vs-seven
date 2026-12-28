@@ -61,6 +61,9 @@ export async function leaveCup(cup: Cup) {
   else await update(at(cup.code), { [`seats/${cup.players?.[pid]?.seat}`]: null, [`players/${pid}`]: null })
 }
 
+/** Before the draw: the host takes someone out, freeing their place. */
+export const takeOutOfCup = (code: string, who: string, seat: number) => update(at(code), { [`seats/${seat}`]: null, [`players/${who}`]: null })
+
 /** Marks me here while the cup is open on this phone. */
 export function trackCup(code: string) {
   const mine = at(code, `players/${playerId()}`)

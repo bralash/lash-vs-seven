@@ -29,11 +29,15 @@ export interface Table {
   caught: { by: number; s: number; c: number } | null
   /** the match is over: the power comes back */
   power: boolean
+  /** how many cards the pack had before this deal: fewer than all of them, and it carries on without a shuffle */
+  pack: number
 }
 export interface SparScene {
   set(t: Table): void
   /** where on the page the next cards leave from, and how wide they are there */
   from(x: number, y: number, w: number): void
+  /** whose pile is at this spot on the page */
+  pileAt(x: number, y: number): number | null
   stats(): { drawn: number; level: number; ms: number }
   dispose(): void
 }
@@ -66,6 +70,9 @@ const HANDS: Record<number, [number, number, number][]> = {
 /** the pack in the middle, and where it waits once everyone has their five */
 const PACK = new THREE.Vector3(0, 0, -0.1)
 const ASIDE = new THREE.Vector3(-5.3, 0, 1.6)
+/** where used cards go while the pack lasts */
+const USED = new THREE.Vector3(5.8, 0, 1.2)
+const TABLETOP = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.06)
 /** one card dealt to the next, ms */
 const DEAL_MS = 58
 const ease = (k: number) => k * k * (3 - 2 * k)
@@ -268,12 +275,18 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
   pack.forEach((g) => (g.visible = false))
   let packFrom = 0
   let packAway = 0
+  /** still the pack from the round before: it comes back in from the side, unshuffled */
+  let same = false
   const movePack = (now: number) => {
     if (!packFrom) return false
-    const away = packAway ? ease(clamp((now - packAway) / 420)) : 0
-    const mixing = !dealt || now < packAway - 5 * DEAL_MS
+    const away = packAway ? ease(clamp((now - packAway) / 420)) : same ? 1 - ease(clamp((now - packFrom) / 420)) : 0
+    // it gets thinner as the cards go out
+    const n = (cur?.seats.length ?? 2) * 5
+    const out = !dealt ? 0 : packAway ? n * clamp((now - (packAway - n * DEAL_MS)) / (n * DEAL_MS)) : n
+    const thick = Math.max(1, Math.ceil((((cur?.pack ?? CARDS.length) - out) / CARDS.length) * pack.length))
+    const mixing = !same && (!dealt || now < packAway - 5 * DEAL_MS)
     pack.forEach((g, i) => {
-      g.visible = now >= packFrom
+      g.visible = i < thick && (same || now >= packFrom)
       const half = i % 2 ? 1 : -1
       const k = mixing && !dealt ? Math.max(0, Math.sin((now - packFrom) / 170)) : 0
       g.position.lerpVectors(PACK, ASIDE, away)
@@ -469,11 +482,12 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
       cur = t
       if (before?.seats.length !== t.seats.length) stage.frame(reach(t.seats.length), 0, 0)
       if (before?.key !== t.key) {
-        // the last round's cards go back in the pack
+        // the last round's cards go back in the pack, or off the table while the pack lasts
+        same = !calm && !!before && t.pack < CARDS.length
         gold.removeFromParent()
         gold.visible = false
         const old = [...down, ...backs, ...(caught ? [caught] : [])]
-        old.forEach((d, i) => (calm ? scene.remove(d.g) : send(d, { p: PACK.clone().setY(0.05 + i * 0.01), q: HIDDEN.clone(), size: 0.92 }, now + i * 12, 300, 0.5, null, here(d), true)))
+        old.forEach((d, i) => (calm ? scene.remove(d.g) : send(d, { p: (same ? USED : PACK).clone().setY(0.05 + i * 0.01), q: HIDDEN.clone(), size: 0.92 }, now + i * 12, 300, 0.5, null, here(d), true)))
         if (!calm) going.push(...old)
         down = []
         backs = []
@@ -485,7 +499,7 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
       }
       if (!dealt && t.phase !== 'deal') {
         dealt = true
-        if (!calm && !t.plays.length) deal(t, Math.max(now, packFrom + (before ? 380 : 120)))
+        if (!calm && !t.plays.length) deal(t, Math.max(now, packFrom + (same ? 480 : before ? 380 : 120)))
         else if (!calm) packAway = now - 1000
       }
 
@@ -565,6 +579,19 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
       night.tense(t.tense)
       owed = true
       wake()
+    },
+    pileAt(x, y) {
+      const at = stage.point(x, y).intersectPlane(TABLETOP, new THREE.Vector3())
+      if (!at) return null
+      // a little room round each card, for thumbs
+      let best: { s: number; d: number } | null = null
+      for (const { s, to } of down) {
+        const [dx, dz] = [Math.abs(at.x - to.p.x), Math.abs(at.z - to.p.z)]
+        if (dx > (W / 2) * to.size + 0.25 || dz > (H / 2) * to.size + 0.25) continue
+        const d = Math.hypot(dx, dz)
+        if (!best || d < best.d) best = { s, d }
+      }
+      return best && best.s
     },
     stats: stage.stats,
     dispose: stage.dispose,

@@ -10,9 +10,10 @@ export const preloadNight = () => preload3D(load)
  * The table the cards are slapped on (board3d). The flat table (children) stays underneath, unseen, for
  * screen readers, and shows itself while the 3D loads or on a phone that can't draw it.
  * `from`: where on the page the card just played was, so it leaves your hand from there.
+ * `pileAt`: filled in with whose pile is at a spot on the page, while the 3D table is up.
  * `onSettled`: everything played so far has landed.
  */
-export function SparTable({ table, from, onSettled, children }: { table: Table; from: RefObject<{ x: number; y: number; w: number } | null>; onSettled: () => void; children: ReactNode }) {
+export function SparTable({ table, from, pileAt, onSettled, children }: { table: Table; from: RefObject<{ x: number; y: number; w: number } | null>; pileAt: RefObject<((x: number, y: number) => number | null) | null>; onSettled: () => void; children: ReactNode }) {
   const { play: sound } = useSound()
   const say = useRef({ sound, onSettled })
   say.current = { sound, onSettled }
@@ -25,6 +26,10 @@ export function SparTable({ table, from, onSettled, children }: { table: Table; 
     from.current = null
     scene?.set(JSON.parse(sig) as Table)
   }, [scene, sig, from])
+  useEffect(() => {
+    pileAt.current = scene ? scene.pileAt : null
+    return () => void (pileAt.current = null)
+  }, [scene, pileAt])
   const cards = useRef(table.plays.length)
   useEffect(() => {
     if (scene || waiting) return
