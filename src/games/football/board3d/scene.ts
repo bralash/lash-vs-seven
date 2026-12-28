@@ -3,7 +3,8 @@ import { PARTY, scraps } from '../../../match/board3d/lumps'
 import { createStage } from '../../../match/board3d/stage'
 import { BALL, BR, LENGTH, R, WIDTH, teamOf } from '../physics'
 import type { Pull, Way } from '../Board'
-import { BLUE, ORANGE, S, SKY, X, Z, buildStadium } from './stadium'
+import { groundOf } from '../places'
+import { BLUE, ORANGE, S, X, Z, buildStadium, dustOf } from './stadium'
 
 /*
  * The pitch in 3D. It draws where the match says everything is; the flicks themselves are physics.ts, the same with
@@ -25,14 +26,15 @@ const cornersOf = (lying: boolean) => {
   return [-1, 1].flatMap((a) => [-1, 1].map((b) => (lying ? new THREE.Vector3(a * z, 0, b * x) : new THREE.Vector3(a * x, 0, b * z))))
 }
 
-export async function createPitchScene(host: HTMLElement, onFail: () => void, way: Way) {
+export async function createPitchScene(host: HTMLElement, onFail: () => void, way: Way, place = 0) {
   await document.fonts.load('800 40px "Bricolage Grotesque"').catch(() => {})
-  const stage = await createStage(host, onFail, { background: SKY, fog: [40, 80], exposure: 1.02, environment: 0.4, from: [0, 1, 0.36], fromWide: [0, 1, 0.5], corners: cornersOf(way.lying) }, step)
+  const stage = await createStage(host, onFail, { background: groundOf(place).sky, fog: [40, 80], exposure: 1.02, environment: 0.4, from: [0, 1, 0.36], fromWide: [0, 1, 0.5], corners: cornersOf(way.lying) }, step)
   const { calm, scene, keep, sheet } = stage
   const world = new THREE.Group()
   world.rotation.y = turnOf(way)
   scene.add(world)
-  const ground = buildStadium(stage, world)
+  const ground = buildStadium(stage, world, place)
+  const dust = dustOf(place)
   ground.face(world.rotation.y)
   const bits = scraps(stage, 110, 0.15)
   const put = (geo: THREE.BufferGeometry, m: THREE.Material, y = 0, casts = false) => {
@@ -216,7 +218,7 @@ export async function createPitchScene(host: HTMLElement, onFail: () => void, wa
         const z = bodies[a.disc].position.z
         const [dx, dz] = [Math.cos(a.angle), Math.sin(a.angle)]
         const colour = cool.clone().lerp(hot, a.power ** 1.5)
-        const back = RAD + a.power * 1.8
+        const back = RAD + a.power * 1.8 * (a.room ?? 1)
         const wide = 0.2 - a.power * 0.09
         const q = band.geometry.attributes.position as THREE.BufferAttribute
         q.setXYZ(0, x - dz * RAD * 0.75, 0, z + dx * RAD * 0.75)
@@ -244,7 +246,7 @@ export async function createPitchScene(host: HTMLElement, onFail: () => void, wa
     },
     /** something was hit, this hard */
     knock(x: number, y: number, speed: number) {
-      if (speed > 0.9) bits.burst(performance.now(), world.localToWorld(p.set(X(x), 0.15, Z(y))), Math.min(9, Math.round(speed * 4)), 0.9 + speed * 0.5, ['#7fd07a', '#2f8f49', '#d9f2a8'], 420, { big: 0.6 })
+      if (speed > 0.9) bits.burst(performance.now(), world.localToWorld(p.set(X(x), 0.15, Z(y))), Math.min(9, Math.round(speed * 4)), 0.9 + speed * 0.5, dust, 420, { big: 0.6 })
       if (speed > 1.9) stage.shake(0.05 * speed)
     },
     /** it's in, at the top or the bottom */
@@ -272,7 +274,13 @@ export async function createPitchScene(host: HTMLElement, onFail: () => void, wa
       world.worldToLocal(q)
       return { x: q.x / S + WIDTH / 2, y: q.z / S + LENGTH / 2 }
     },
-    /** where a spot on the pitch is on the page, for the tests */
+    /** so close: half of them are up for a moment */
+    close() {
+      ground.crowd.mood(0.45)
+      loudUntil = Math.max(loudUntil, performance.now() + 900)
+      stage.wake()
+    },
+    /** where a spot on the pitch is on the page */
     where: (x: number, y: number) => stage.onPage(world.localToWorld(new THREE.Vector3(X(x), THICK / 2, Z(y)))),
     stats: stage.stats,
     dispose: stage.dispose,

@@ -1,10 +1,11 @@
 import type { Seat } from '../../lobby/rooms'
-import { BALL, LENGTH, kickoff, simulate, teamOf, type Flick, type Pos } from './physics'
+import { BALL, BODIES, BR, LENGTH, MOUTH, R, WIDTH, kickoff, simulate, teamOf, type Flick, type Pos } from './physics'
 
 /*
  * Flick football. One flick a turn, turn about. Put the ball in the other end and it's a goal; the
  * ball in your own end counts for the other side. After a goal everyone lines up again and the side
- * that let it in kicks off. First to the target wins.
+ * that let it in kicks off. First to the target wins. Two discs side by side would shut a goal for good,
+ * so only one may rest in front of its own: any more are moved out when the flick is over.
  *
  * The match only changes when a flick is played. The flick (which disc, its angle and power, and
  * the position it was played from) is kept so every screen can replay it, then sits at `pos`.
@@ -62,13 +63,45 @@ export function loseTurn(l: Live, by: Seat, n: number, lost: number): Live | und
   return { ...l, turn: other(by), lost: lost + 1 }
 }
 
+/** in front of its own goal, close enough to help shut it */
+const guards = (x: number, y: number, seat: Seat) => Math.abs(x - 0.5) < MOUTH / 2 + R / 2 && (seat === 0 ? LENGTH - y : y) < R * 2.6
+
+/** One keeper each: of the discs resting in front of their own goal the one nearest its middle stays, and the others go to the nearest free spot outside. */
+export function oneKeeper(end: Pos): Pos {
+  const pos = end.slice()
+  for (const seat of [0, 1] as Seat[]) {
+    const discs = [0, 1, 2, 3, 4].map((d) => d + seat * 5).filter((d) => guards(pos[d * 2], pos[d * 2 + 1], seat))
+    discs.sort((a, b) => Math.abs(pos[a * 2] - 0.5) - Math.abs(pos[b * 2] - 0.5) || a - b)
+    for (const d of discs.slice(1)) {
+      const [x0, y0] = [pos[d * 2], pos[d * 2 + 1]]
+      const free = (x: number, y: number) => {
+        if (x < R || x > WIDTH - R || y < R || y > LENGTH - R || guards(x, y, seat)) return false
+        for (let i = 0; i < BODIES; i++) if (i !== d && Math.hypot(pos[i * 2] - x, pos[i * 2 + 1] - y) < (i === BALL ? BR : R) + R + 0.004) return false
+        return true
+      }
+      out: for (let far = 0.02; far < 1; far += 0.02)
+        for (let k = 0; k < 24; k++) {
+          // round from straight out to its own side, so it never crosses the goal
+          const a = (Math.ceil(k / 2) * (k % 2 ? 1 : -1) * Math.PI) / 12
+          const x = x0 + Math.cos(a) * far * (x0 < 0.5 ? -1 : 1)
+          const y = y0 + Math.sin(a) * far
+          if (!free(x, y)) continue
+          pos[d * 2] = Math.round(x * 1e5) / 1e5
+          pos[d * 2 + 1] = Math.round(y * 1e5) / 1e5
+          break out
+        }
+    }
+  }
+  return pos
+}
+
 /** `by` flicks. Returns the next state, or undefined when it isn't theirs to play. `golden`: the next goal wins, whatever the score. */
 export function playFlick(l: Live, by: Seat, flick: Flick, target: number, golden = false): Live | undefined {
   if (l.result || l.turn !== by || teamOf(flick.disc) !== by) return undefined
   const from = l.pos
   const out = simulate(from, flick)
   const shot: PlayedFlick = { ...flick, n: (l.shot?.n ?? 0) + 1, by, from }
-  if (!out.goal) return { ...l, pos: out.end, shot, turn: other(by) }
+  if (!out.goal) return { ...l, pos: oneKeeper(out.end), shot, turn: other(by) }
 
   const scorer: Seat = out.goal === 'top' ? 0 : 1
   const scores = { ...l.scores, [`s${scorer}`]: l.scores[`s${scorer}`] + 1 } as Live['scores']

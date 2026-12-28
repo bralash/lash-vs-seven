@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useMatchColour } from '../../lib/pageColour'
 import { useSound } from '../../lib/sound'
 import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
@@ -20,10 +21,11 @@ import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
 import { useRivalry } from '../../match/useRivalry'
-import { OPS_THINK, opsFlick } from './bot'
+import { OPS_THINK, opsPonder } from './bot'
 import { footballFeats } from './feats'
 import { FRAME_DT, R, simulate, teamOf } from './physics'
 import { PitchBoard, type BoardHandle } from './Board'
+import { anyGround, groundOf } from './places'
 import { GOAL_MS, SHOT_MS, freshLive, loseTurn, playFlick, type Live } from './rules'
 import '../../styles/football.css'
 
@@ -38,16 +40,20 @@ export interface FootballState {
   ready?: Record<string, boolean>
   /** a Peka Cup match: a clock on every shot, and the next goal wins once it's gone on too long */
   cup?: boolean
+  /** the ground it's played on (places.ts) */
+  place?: number
 }
 
-export function initialFootballState(target = 3, match = 1): FootballState {
-  return { target, match, live: freshLive((match % 2 === 1 ? 0 : 1) as Seat) }
+export function initialFootballState(target = 3, match = 1, place = anyGround()): FootballState {
+  return { target, match, place, live: freshLive((match % 2 === 1 ? 0 : 1) as Seat) }
 }
 
 /** how far back a full-power pull goes (pitch widths), beyond the disc's own edge */
 const PULL = 0.3
 /** let go this close to the disc's middle and nothing happens: the pull is called off */
 const CANCEL = R
+/** how close to the edge of the screen a finger can comfortably get (px) */
+const EDGE = 18
 const COLOUR = ['Orange', 'Blue']
 
 export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchExit }) {
@@ -63,10 +69,13 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   // online, the second player sees the pitch turned round, so they too attack up the screen
   const flip = !session.local && !watching && me.seat === 1
   const lying = useLying()
+  const ground = groundOf(st.place)
 
   /* ── the flick that just came in plays out on screen before anything else changes ── */
   const [settled, setSettled] = useState<number | undefined>(live.shot?.n)
   const [goalFlash, setGoalFlash] = useState<number | null>(null)
+  /** it hit the post, or only just missed */
+  const [near, setNear] = useState<{ n: number; post: boolean } | null>(null)
   const rolling = !!live.shot && live.shot.n !== settled
   const rollingNow = useRef(rolling)
   rollingNow.current = rolling
@@ -76,6 +85,7 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   const seriesOver = !!live.result
   const showResults = useHold(seriesOver && !rolling, 600)
   const abandoned = room.status === 'abandoned'
+  useMatchColour(showResults || abandoned ? null : ground.sky)
   const inMatch = !abandoned && !seriesOver
   useBeforeUnload(inMatch)
   useScrollLock(inMatch)
@@ -132,12 +142,19 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
     const t0 = performance.now()
     let e = 0
     let lastSound = 0
+    let close = false
+    /** between two of the kept positions, so it rolls as smoothly as the screen can show */
+    const mid = new Float32Array(out.frames[0].length)
     sound('kick')
+    setNear(null)
     const tick = (now: number) => {
       const t = Math.max(0, (now - t0) / 1000)
       const k = Math.min(out.frames.length - 1, Math.floor(t / FRAME_DT))
       const p = out.frames[k]
-      board.current?.bodies(p, true)
+      const q = out.frames[Math.min(k + 1, out.frames.length - 1)]
+      const part = Math.min(1, t / FRAME_DT - k)
+      for (let i = 0; i < mid.length; i++) mid[i] = p[i] + (q[i] - p[i]) * part
+      board.current?.bodies(mid, true)
       while (e < out.events.length && out.events[e].t <= t) {
         const ev = out.events[e++]
         if (ev.k === 'goal') {
@@ -148,6 +165,13 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
           continue
         }
         if (ev.k === 'hit') board.current?.knock(ev.x, ev.y, ev.speed)
+        // off the post or just wide, and it doesn't go in after all
+        if (!close && !out.goal && ((ev.k === 'post' && ev.ball && ev.speed > 0.15) || (ev.k === 'wall' && ev.wide && ev.speed > 0.35))) {
+          close = true
+          sound('ooh')
+          board.current?.close()
+          setNear({ n: shot.n, post: ev.k === 'post' })
+        }
         if (now - lastSound < 45) continue
         lastSound = now
         if (ev.k === 'post') sound('post')
@@ -178,17 +202,20 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
     if (!vsOps || !inMatch || rolling || live.turn !== 1) return
     const [lo, hi] = OPS_THINK[level]
     const n = live.shot?.n ?? 0
-    const t = setTimeout(() => {
-      const f = opsFlick(live.pos, 1, level)
+    let off = false
+    const thought = opsPonder(live.pos, 1, level)
+    const t = setTimeout(async () => {
+      const f = await thought
+      if (off) return
       session.move<Live>((cur) => ((cur.shot?.n ?? 0) === n ? playFlick(cur, 1, f, st.target, overtime()) : undefined)).catch(() => {})
     }, lo + Math.random() * (hi - lo))
-    return () => clearTimeout(t)
+    return () => ((off = true), clearTimeout(t))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vsOps, inMatch, rolling, live.turn, live.shot?.n, level])
 
   /* ── flicking: put a finger on one of your discs, pull back, let go ── */
   const myTurn = inMatch && !watching && !rolling && (session.local ? true : live.turn === me.seat) && !(vsOps && live.turn !== 0)
-  const [aim, setAimState] = useState<{ disc: number; x: number; y: number } | null>(null)
+  const [aim, setAimState] = useState<{ disc: number; x: number; y: number; /** how far back full power is from here (pitch widths) */ full: number } | null>(null)
   const aimRef = useRef(aim)
   const setAim = (a: typeof aim) => {
     aimRef.current = a
@@ -196,6 +223,20 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   }
   useEffect(() => setAim(null), [myTurn])
 
+  /** Full power, for a finger pulling this way: the usual pull, or less where the screen ends sooner (a disc by the side line, flicked inwards). */
+  const fullFor = (disc: number, e: { clientX: number; clientY: number }, t: { x: number; y: number }) => {
+    const x = live.pos[disc * 2]
+    const y = live.pos[disc * 2 + 1]
+    const d = Math.hypot(t.x - x, t.y - y)
+    const at = board.current?.where(x, y)
+    if (!at || d < CANCEL) return PULL
+    const [ux, uy] = [e.clientX - at.x, e.clientY - at.y]
+    const px = Math.hypot(ux, uy)
+    if (px < 1) return PULL
+    // how many of these pulls fit before the finger's at the edge
+    const fits = Math.min(ux < 0 ? (at.x - EDGE) / -ux : ux > 0 ? (innerWidth - EDGE - at.x) / ux : Infinity, uy < 0 ? (at.y - EDGE) / -uy : uy > 0 ? (innerHeight - EDGE - at.y) / uy : Infinity)
+    return Math.min(PULL, Math.max(PULL * 0.3, fits * d - CANCEL))
+  }
   /** a finger on the pitch, in pitch units */
   const toPitch = (e: { clientX: number; clientY: number }) => board.current?.at(e.clientX, e.clientY) ?? null
   const onDown = (e: ReactPointerEvent) => {
@@ -210,19 +251,19 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
     }
     if (best < 0) return
     e.currentTarget.setPointerCapture?.(e.pointerId)
-    setAim({ disc: best, ...t })
+    setAim({ disc: best, ...t, full: PULL })
   }
   const onMove = (e: ReactPointerEvent) => {
     const a = aimRef.current
     const t = a && toPitch(e)
-    if (a && t) setAim({ ...a, ...t })
+    if (a && t) setAim({ ...a, ...t, full: fullFor(a.disc, e, t) })
   }
-  const pullOf = (a: { disc: number; x: number; y: number }) => {
+  const pullOf = (a: { disc: number; x: number; y: number; full: number }) => {
     const dx = live.pos[a.disc * 2] - a.x
     const dy = live.pos[a.disc * 2 + 1] - a.y
     const d = Math.hypot(dx, dy)
     // the finger back on the disc is a change of mind: the pull counts from its edge
-    return { angle: Math.atan2(dy, dx), power: Math.max(0, Math.min(d - CANCEL, PULL)) / PULL, off: d < CANCEL }
+    return { angle: Math.atan2(dy, dx), power: Math.max(0, Math.min(d - CANCEL, a.full)) / a.full, off: d < CANCEL, room: a.full / PULL }
   }
   const onUp = () => {
     const a = aimRef.current
@@ -259,7 +300,7 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   if (showResults) return <Results room={room} me={me} st={st} seats={seats} exit={exit} />
 
   const lastGoal = live.goals?.[live.goals.length - 1]
-  const flash = goalFlash !== null && lastGoal ? (lastGoal.for !== lastGoal.by ? `Own goal! ${name(lastGoal.for)} score${mine(lastGoal.for) ? '' : 's'}` : `Goal! ${name(lastGoal.for)}`) : null
+  const flash = goalFlash !== null && lastGoal ? (lastGoal.for !== lastGoal.by ? `Own goal! ${name(lastGoal.for)} score${mine(lastGoal.for) ? '' : 's'}` : `${name(lastGoal.for)} score${mine(lastGoal.for) ? '' : 's'}!`) : null
   const aiming = aim && pullOf(aim)
   const pull = aim && aiming ? { disc: aim.disc, ...aiming } : null
   const hint = rolling || !inMatch
@@ -291,6 +332,8 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
 
       <div className="fbm-stage">
         <PitchBoard
+          key={`ground${st.place ?? 0}`}
+          place={st.place ?? 0}
           ref={board}
           way={{ lying, flip }}
           ready={myTurn ? live.turn : null}
@@ -302,10 +345,17 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
           onPointerCancel={() => setAim(null)}
         />
         {flash && (
-          <p key={goalFlash} className="fbm-goal" role="status">
+          <p key={`goal${goalFlash}`} className="fbm-goal" role="status">
             {flash}
           </p>
         )}
+        {near && !flash && near.n === live.shot?.n && (
+          <p key={`near${near.n}`} className="fbm-goal fbm-near" role="status">
+            {near.post ? 'Off the post!' : 'So close!'}
+          </p>
+        )}
+        {/* where we are, as it comes into view */}
+        {!live.shot && !flash && <p className="fbm-where">{ground.name}</p>}
         {/* what to do now, under the near end of the pitch; while you pull, how to call it off */}
         {hint && (
           <p key={hint} className={`fbm-hint${ticking ? ' fbm-hint--late' : ''}`} role="status">
@@ -349,7 +399,7 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Footba
   useEffect(() => {
     if (!me.isHost || dealt.current || !imReady || !oppReady) return
     dealt.current = true
-    session.start({ ...initialFootballState(st.target, st.match + 1) })
+    session.start({ ...initialFootballState(st.target, st.match + 1, anyGround(st.place ?? 0)) })
   }, [session, me.isHost, imReady, oppReady, st.target, st.match])
 
   const names: [string, string] = [seats[0]?.name ?? 'Player 1', seats[1]?.name ?? 'Player 2']

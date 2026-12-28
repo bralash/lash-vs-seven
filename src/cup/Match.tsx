@@ -77,7 +77,7 @@ export const CupMatchView = memo(function CupMatchView({ cup, place, code, watch
   useEffect(() => {
     if (!bothHere || started.current) return
     started.current = true
-    startCupMatch(code).catch(() => (started.current = false))
+    startCupMatch(code, place.round === rounds - 1).catch(() => (started.current = false))
   }, [bothHere, code])
 
   /* ── leaving a live match puts the other one through, so ask first (Back too) ── */

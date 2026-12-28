@@ -1,5 +1,6 @@
 import { useImperativeHandle, useLayoutEffect, useRef, type PointerEventHandler, type ReactNode, type Ref } from 'react'
 import { preload3D, useScene3D } from '../../match/board3d/useScene3D'
+import { groundOf } from './places'
 import { BALL, BODIES, BR, LENGTH, R, WIDTH, teamOf } from './physics'
 import { Ball, Disc, PitchArt, S, VH, VW, X, Y } from './Pitch'
 
@@ -17,12 +18,18 @@ export interface Pull {
   angle: number
   power: number
   off: boolean
+  /** how much of the usual pull there was room for on the screen, up to 1 */
+  room?: number
 }
 export interface BoardHandle {
   bodies(p: ArrayLike<number>, rolling: boolean): void
   /** the pitch under a point on the page, in pitch units */
   at(x: number, y: number): { x: number; y: number } | null
+  /** and back: where a spot on the pitch is on the page */
+  where(x: number, y: number): { x: number; y: number } | null
   knock(x: number, y: number, speed: number): void
+  /** so close: the crowd half gets up */
+  close(): void
   goal(end: 'top' | 'bottom', forSeat: 0 | 1, x: number): void
 }
 
@@ -30,8 +37,10 @@ export interface BoardHandle {
  * The pitch: the 3D one (board3d), which fills the screen behind everything while this element marks its place, or
  * the flat one where that can't be drawn.
  */
-export function PitchBoard({ way, ready, pull, busy, ref, children, ...on }: {
+export function PitchBoard({ way, place, ready, pull, busy, ref, children, ...on }: {
   way: Way
+  /** which ground it's played on (places.ts) */
+  place: number
   /** whose discs can be flicked now */
   ready: 0 | 1 | null
   pull: Pull | null
@@ -46,7 +55,7 @@ export function PitchBoard({ way, ready, pull, busy, ref, children, ...on }: {
 }) {
   const first = useRef(way)
   first.current = way
-  const { scene, host, waiting } = useScene3D((el, onFail) => load().then((m) => m.createPitchScene(el, onFail, first.current)), busy)
+  const { scene, host, waiting } = useScene3D((el, onFail) => load().then((m) => m.createPitchScene(el, onFail, first.current, place)), busy)
   const svg = useRef<SVGSVGElement>(null)
   const els = useRef<(SVGGElement | null)[]>([])
   const last = useRef<ArrayLike<number> | null>(null)
@@ -69,7 +78,13 @@ export function PitchBoard({ way, ready, pull, busy, ref, children, ...on }: {
       const q = new DOMPoint(px, py).matrixTransform(m.inverse())
       return { x: vx((q.x - X(0)) / S), y: vy((q.y - Y(0)) / S) }
     },
+    where(x, y) {
+      if (scene) return scene.where(x, y)
+      const m = svg.current?.getScreenCTM()
+      return m ? new DOMPoint(X(vx(x)), Y(vy(y))).matrixTransform(m) : null
+    },
     knock: (x, y, speed) => scene?.knock(x, y, speed),
+    close: () => scene?.close(),
     goal: (end, forSeat, x) => scene?.goal(end, forSeat, x),
   }))
   useLayoutEffect(() => scene?.lie({ lying, flip }), [scene, lying, flip])
@@ -87,7 +102,7 @@ export function PitchBoard({ way, ready, pull, busy, ref, children, ...on }: {
   const far = pull ? R + 0.08 + pull.power * 0.45 : 0
   return (
     <div className={`fbm-board${drawn ? ' fbm-board--flat' : ''}`} data-ult-board role="img" aria-label="The pitch" {...on}>
-      <div ref={host} className="fbm-spot" aria-hidden="true" />
+      <div ref={host} className="fbm-spot" style={{ background: groundOf(place).sky }} aria-hidden="true" />
       {drawn && (
         <svg ref={svg} className="fbm-pitch" viewBox={`0 0 ${VW} ${VH}`} aria-hidden="true">
           <PitchArt />

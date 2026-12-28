@@ -18,6 +18,10 @@ export const BR = 0.034
 export const MOUTH = 0.3
 export const DEPTH = 0.08
 export const POST_R = 0.01
+/** the ball's middle this far over the line is a goal: any less and a disc can still get to it, any more and it could lie there out of reach */
+const OVER = BR / 2
+/** a ball that misses a post by less than this was close */
+const NEAR = 0.07
 const POSTS = [0.5 - MOUTH / 2, 0.5 + MOUTH / 2]
 
 export const DISCS = 10
@@ -52,8 +56,8 @@ export interface Flick {
 
 export type Ev =
   | { t: number; k: 'hit'; speed: number; ball: boolean; x: number; y: number }
-  | { t: number; k: 'wall'; speed: number }
-  | { t: number; k: 'post'; speed: number }
+  | { t: number; k: 'wall'; speed: number; /** the ball, just wide of a goal */ wide?: boolean }
+  | { t: number; k: 'post'; speed: number; ball: boolean }
   | { t: number; k: 'goal'; end: 'top' | 'bottom' }
 
 export interface Outcome {
@@ -67,14 +71,14 @@ export interface Outcome {
 export const teamOf = (i: number) => (i < 5 ? 0 : 1) as 0 | 1
 export const speedOf = (power: number) => MAX_SPEED * Math.pow(Math.max(0, Math.min(1, power)), 1.2)
 
-/** Where each side lines up for a kick-off: the ball on the spot, seat 0 at the bottom. */
+/** Where each side lines up for a kick-off: the ball on the spot, seat 0 at the bottom. (Placed so that no first flick goes straight in.) */
 export function kickoff(): Pos {
   const spots = [
     [0.5, 0.935],
-    [0.24, 0.8],
-    [0.76, 0.8],
-    [0.36, 0.63],
-    [0.64, 0.63],
+    [0.24, 0.83],
+    [0.76, 0.83],
+    [0.38, 0.64],
+    [0.62, 0.64],
   ]
   const p: Pos = []
   for (const t of [0, 1])
@@ -85,8 +89,8 @@ export function kickoff(): Pos {
 
 const round = (v: number) => Math.round(v * 1e5) / 1e5
 
-/** Play a flick out from `start`. */
-export function simulate(start: Pos, flick: Flick): Outcome {
+/** Play a flick out from `start`. `quick`: only how it ends, for Ops trying hundreds of them. */
+export function simulate(start: Pos, flick: Flick, quick = false): Outcome {
   const p = start.slice()
   const v = new Array(BODIES * 2).fill(0)
   const sp = speedOf(flick.power)
@@ -123,8 +127,8 @@ export function simulate(start: Pos, flick: Flick): Outcome {
       // the goal lines: open between the posts, for the ball only
       const mouth = i === BALL && x > POSTS[0] && x < POSTS[1]
       if (!mouth) {
-        if (y < r && (i !== BALL || p[i * 2 + 1] >= 0)) (events.push({ t, k: 'wall', speed: Math.abs(vy) }), (y = r), (vy = Math.abs(vy) * WALL_BOUNCE))
-        if (y > LENGTH - r && (i !== BALL || p[i * 2 + 1] <= LENGTH)) (events.push({ t, k: 'wall', speed: Math.abs(vy) }), (y = LENGTH - r), (vy = -Math.abs(vy) * WALL_BOUNCE))
+        if (y < r && (i !== BALL || p[i * 2 + 1] >= 0)) (events.push({ t, k: 'wall', speed: Math.abs(vy), wide: i === BALL && Math.abs(x - 0.5) < MOUTH / 2 + NEAR }), (y = r), (vy = Math.abs(vy) * WALL_BOUNCE))
+        if (y > LENGTH - r && (i !== BALL || p[i * 2 + 1] <= LENGTH)) (events.push({ t, k: 'wall', speed: Math.abs(vy), wide: i === BALL && Math.abs(x - 0.5) < MOUTH / 2 + NEAR }), (y = LENGTH - r), (vy = -Math.abs(vy) * WALL_BOUNCE))
       }
       if (i === BALL && (y < 0 || y > LENGTH)) {
         // in the net: its sides and back
@@ -134,14 +138,14 @@ export function simulate(start: Pos, flick: Flick): Outcome {
         if (x > hi) (x = hi), (vx = -Math.abs(vx) * 0.3)
         if (y < -DEPTH + r) (y = -DEPTH + r), (vy = Math.abs(vy) * 0.2)
         if (y > LENGTH + DEPTH - r) (y = LENGTH + DEPTH - r), (vy = -Math.abs(vy) * 0.2)
-        if (!goal && (y < -r || y > LENGTH + r)) {
+        if (!goal && (y < -OVER || y > LENGTH + OVER)) {
           goal = y < 0 ? 'top' : 'bottom'
           goalAt = t
           events.push({ t, k: 'goal', end: goal })
         }
         // once it's in it stays in
-        if (goal === 'top' && y > -r) (y = -r), (vy = 0)
-        if (goal === 'bottom' && y < LENGTH + r) (y = LENGTH + r), (vy = 0)
+        if (goal === 'top' && y > -OVER) (y = -OVER), (vy = 0)
+        if (goal === 'bottom' && y < LENGTH + OVER) (y = LENGTH + OVER), (vy = 0)
       }
       // the posts
       for (const px of POSTS)
@@ -157,7 +161,7 @@ export function simulate(start: Pos, flick: Flick): Outcome {
           y = py + ny * min
           const into = vx * nx + vy * ny
           if (into < 0) {
-            events.push({ t, k: 'post', speed: -into })
+            events.push({ t, k: 'post', speed: -into, ball: i === BALL })
             vx -= (1 + WALL_BOUNCE) * into * nx
             vy -= (1 + WALL_BOUNCE) * into * ny
           }
@@ -195,8 +199,8 @@ export function simulate(start: Pos, flick: Flick): Outcome {
         events.push({ t, k: 'hit', speed: rel, ball: i === BALL || j === BALL, x: p[i * 2] + nx * radius(i), y: p[i * 2 + 1] + ny * radius(i) })
         moving = true
       }
-    if (n % STEPS_PER_FRAME === 0) frames.push(p.slice())
-    if (!moving || (goal && t - goalAt > AFTER_GOAL)) break
+    if (!quick && n % STEPS_PER_FRAME === 0) frames.push(p.slice())
+    if (!moving || (goal && (quick || t - goalAt > AFTER_GOAL))) break
   }
   frames.push(p.slice())
   return { frames, end: p.map(round), events, goal }

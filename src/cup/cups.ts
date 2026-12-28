@@ -1,6 +1,7 @@
 import { get, onDisconnect, onValue, ref, remove, runTransaction, serverTimestamp, set, update } from 'firebase/database'
 import { useEffect, useState } from 'react'
 import { initialFootballState } from '../games/football/FootballMatch'
+import { FINAL_GROUND } from '../games/football/places'
 import { db, playerId } from '../lib/firebase'
 import { cleanUpMyOldRooms, createRoom, joinRoom, randomCode, rememberRoom, roomPath, startMatch, withMyLook } from '../lobby/rooms'
 import { drawCup, isOps, MOST, type Cup, type Entrant, type Pitch, type Tie, type Verdict } from './logic'
@@ -90,7 +91,7 @@ export const settleTie = (code: string, id: string, v: Verdict) => update(at(cod
  * Into the football room for my match: the first of us to press Play opens it, the other joins it.
  * Against Ops it starts at once, with nobody in the second seat (this phone plays her).
  */
-export async function enterTie(code: string, id: string, tie: Tie, name: string): Promise<string> {
+export async function enterTie(code: string, id: string, tie: Tie, name: string, final: boolean): Promise<string> {
   const pid = playerId()
   const roomRef = at(code, `ties/${id}/room`)
   let room = (await get(roomRef)).val() as string | null
@@ -98,7 +99,7 @@ export async function enterTie(code: string, id: string, tie: Tie, name: string)
     const mine = await createRoom('football', name)
     try {
       await set(roomRef, mine)
-      if (isOps(tie.a) || isOps(tie.b)) await startCupMatch(mine)
+      if (isOps(tie.a) || isOps(tie.b)) await startCupMatch(mine, final)
       return mine
     } catch {
       // the other one got there first
@@ -112,12 +113,13 @@ export async function enterTie(code: string, id: string, tie: Tie, name: string)
   // this phone died between opening the room and starting it
   if (isOps(tie.a) || isOps(tie.b)) {
     const r = (await get(ref(db, roomPath('football', room)))).val()
-    if (r?.status === 'waiting' && r.hostId === pid) await startCupMatch(room)
+    if (r?.status === 'waiting' && r.hostId === pid) await startCupMatch(room, final)
   }
   return room
 }
 
-export const startCupMatch = (room: string) => startMatch('football', room, { ...initialFootballState(), cup: true, match: Math.random() < 0.5 ? 1 : 2 })
+/** The final's always at the big stadium; any other match is somewhere different each time. */
+export const startCupMatch = (room: string, final: boolean) => startMatch('football', room, { ...initialFootballState(undefined, undefined, final ? FINAL_GROUND : undefined), cup: true, match: Math.random() < 0.5 ? 1 : 2 })
 
 /** The other one never came: I go through. */
 export const claimWalkover = (code: string, id: string) => settleTie(code, id, { w: playerId(), s: [0, 0], how: 'walk' })

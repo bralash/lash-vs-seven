@@ -23,7 +23,7 @@ import { ShareDialog } from '../match/ShareResult'
 import { PekaSign, Trophy } from './art'
 import { Bracket } from './Bracket'
 import { createCup, cupUrl, draw, enterTie, joinCup, leaveCup, openTie, settleTie, trackCup, useCup, usePitches, type JoinCup } from './cups'
-import { bracket, championOf, FEWEST, isOps, judge, loserOf, MOST, myPlace, NOBODY_MS, outIn, roundName, scoreOf, sizeFor, stillInCup, type Cup, type Pitch, type Place } from './logic'
+import { bracket, championOf, FEWEST, isOps, judge, loserOf, MOST, myPlace, NOBODY_MS, outIn, roundName, roundsIn, scoreOf, sizeFor, stillInCup, type Cup, type Pitch, type Place } from './logic'
 import { clockOf, CUP_RULES, CupMatchView } from './Match'
 import { faceOf } from './people'
 import { drawWinner } from './winnerPicture'
@@ -360,7 +360,7 @@ function Playing({ cup, inIt, onExit }: { cup: Cup; inIt: boolean; onExit: () =>
     setError('')
     play('start')
     try {
-      setAt({ id: mine.id, room: await enterTie(cup.code, mine.id, mine.tie, name) })
+      setAt({ id: mine.id, room: await enterTie(cup.code, mine.id, mine.tie, name, mine.round === roundsIn(cup.slots!.length) - 1) })
     } catch {
       setError('Couldn’t get you onto the pitch. Try again.')
     }

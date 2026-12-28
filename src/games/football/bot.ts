@@ -73,13 +73,34 @@ function value(end: Pos, goal: 'top' | 'bottom' | null, seat: Seat) {
 
 /** Her flick. Hard looks at your best reply to her top few; Medium picks among her best three; Easy is loose. */
 export function opsFlick(pos: Pos, seat: Seat, level: Level): Flick {
+  const think = thinking(pos, seat, level)
+  for (;;) {
+    const t = think.next()
+    if (t.done) return t.value
+  }
+}
+
+/** The same, a little at a time, so a slow phone never freezes while she thinks. */
+export async function opsPonder(pos: Pos, seat: Seat, level: Level): Promise<Flick> {
+  const think = thinking(pos, seat, level)
+  for (let from = performance.now(); ; ) {
+    const t = think.next()
+    if (t.done) return t.value
+    if (performance.now() - from < 6) continue
+    await new Promise((r) => setTimeout(r, 8))
+    from = performance.now()
+  }
+}
+
+function* thinking(pos: Pos, seat: Seat, level: Level): Generator<void, Flick> {
   const slip = SLIP[level]
-  const scored = candidates(pos, seat, level !== 'hard')
-    .map((f) => {
-      const out = simulate(pos, f)
-      return { f, end: out.end, v: value(out.end, out.goal, seat) }
-    })
-    .sort((a, b) => b.v - a.v)
+  const scored: { f: Flick; end: Pos; v: number }[] = []
+  for (const f of candidates(pos, seat, level !== 'hard')) {
+    const out = simulate(pos, f, true)
+    scored.push({ f, end: out.end, v: value(out.end, out.goal, seat) })
+    yield
+  }
+  scored.sort((a, b) => b.v - a.v)
   let pick = scored[0]
   if (level === 'hard' && pick.v < 1000) {
     const foe = (seat === 0 ? 1 : 0) as Seat
@@ -87,7 +108,8 @@ export function opsFlick(pos: Pos, seat: Seat, level: Level): Flick {
     for (const c of scored.slice(0, 6)) {
       let threat = 0
       for (const r of candidates(c.end, foe, false).filter((_, k) => k % 3 === 2)) {
-        const o = simulate(c.end, r)
+        const o = simulate(c.end, r, true)
+        yield
         if (o.goal) {
           threat = 1
           break
