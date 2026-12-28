@@ -127,12 +127,20 @@ export function Home() {
           {!shown.length && <p className="home-none">Ops doesn’t play any of these yet.</p>}
         </section>
 
-        <Link to="/status" className="home-status" onClick={() => play('tap')}>
-          <span><b>Put it on your status</b><small>Pictures to call your friends out with</small></span>
-          <span className="home-status__fan" aria-hidden="true">
-            {['nobody', 'tonight', 'lost'].map((id) => <img key={id} src={`/status/${id}.webp`} alt="" width="540" height="960" loading="lazy" />)}
-          </span>
-        </Link>
+        <div className="home-strips">
+          <Link to="/wallpapers" className="home-status home-status--walls" onClick={() => play('tap')}>
+            <span><b>Dress your phone</b><small>Free wallpapers</small></span>
+            <span className="home-status__fan" aria-hidden="true">
+              {['moon', 'load', 'shore'].map((id) => <img key={id} src={`/wallpapers/${id}.webp`} alt="" width="540" height="1170" loading="lazy" />)}
+            </span>
+          </Link>
+          <Link to="/status" className="home-status" onClick={() => play('tap')}>
+            <span><b>Put it on your status</b><small>Pictures to call your friends out with</small></span>
+            <span className="home-status__fan" aria-hidden="true">
+              {['nobody', 'tonight', 'lost'].map((id) => <img key={id} src={`/status/${id}.webp`} alt="" width="540" height="960" loading="lazy" />)}
+            </span>
+          </Link>
+        </div>
 
         <footer className="home-foot">
           <p>Found a bug? Got an idea?</p>

@@ -19,6 +19,7 @@ const TttLab = import.meta.env.DEV ? lazy(() => import('./dev/TttLab')) : null
 const ShareLab = import.meta.env.DEV ? lazy(() => import('./dev/ShareLab')) : null
 const LogoLab = import.meta.env.DEV ? lazy(() => import('./dev/LogoLab')) : null
 const StatusPosters = import.meta.env.DEV ? lazy(() => import('./dev/StatusPosters')) : null
+const Wallpapers = import.meta.env.DEV ? lazy(() => import('./dev/Wallpapers')) : null
 const C4Lab = import.meta.env.DEV ? lazy(() => import('./dev/C4Lab')) : null
 const DotsLab = import.meta.env.DEV ? lazy(() => import('./dev/DotsLab')) : null
 const OthelloLab = import.meta.env.DEV ? lazy(() => import('./dev/OthelloLab')) : null
@@ -60,6 +61,7 @@ const routes: RouteObject[] = [
   // its pictures are heavy, so it loads like a game does
   { path: '/cards', ...game(() => import('./pages/Cards'), 'CardsPage') },
   { path: '/status', ...game(() => import('./pages/Status'), 'StatusPage') },
+  { path: '/wallpapers', ...game(() => import('./pages/Wallpapers'), 'WallpapersPage') },
   { path: '/hills', element: <HillsPage /> },
   // its old name
   { path: '/tower', element: <Navigate to="/hills" replace /> },
@@ -102,6 +104,7 @@ const routes: RouteObject[] = [
   ...(ShareLab ? [{ path: '/dev/share', element: <Suspense><ShareLab /></Suspense> }] : []),
   ...(LogoLab ? [{ path: '/dev/logos', element: <Suspense><LogoLab /></Suspense> }] : []),
   ...(StatusPosters ? [{ path: '/dev/status', element: <Suspense><StatusPosters /></Suspense> }] : []),
+  ...(Wallpapers ? [{ path: '/dev/wallpapers', element: <Suspense><Wallpapers /></Suspense> }] : []),
   ...(C4Lab ? [{ path: '/dev/c4', element: <Suspense><C4Lab /></Suspense> }] : []),
   ...(DotsLab ? [{ path: '/dev/dots', element: <Suspense><DotsLab /></Suspense> }] : []),
   ...(OthelloLab ? [{ path: '/dev/othello', element: <Suspense><OthelloLab /></Suspense> }] : []),

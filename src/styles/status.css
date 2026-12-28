@@ -25,3 +25,9 @@ html:has(.status-page) .share__preview { aspect-ratio: 9 / 16; width: auto; heig
 }
 @media (width <= 480px) { .home-status { padding: 22px 20px; border-radius: 28px; } .home-status__fan { margin-right: -8px; } }
 @media (height <= 620px) { html:has(.status-page) .share__preview { height: 32svh; } html:has(.status-page) .share { gap: 10px; } html:has(.status-page) .share__note { min-height: 0; margin: 0; } }
+
+/* the wallpapers strip beside it (pages/Wallpapers.tsx) */
+.home-strips { display: grid; gap: 14px; margin-top: 44px; }
+.home-strips .home-status { margin-top: 0; }
+.home-status--walls { background: #a9b8ff; }
+@media (width >= 900px) { .home-strips { grid-template-columns: 1fr 1fr; gap: 18px; } .home-strips .home-status b { font-size: clamp(25px, 2.500vw, 34px); } .home-strips .home-status__fan img { width: clamp(78px, 7.500vw, 100px); } }

@@ -1,0 +1,29 @@
+/* Phone wallpapers (pages/Wallpapers.tsx) */
+.walls-how { margin: 4px 0 20px; font-size: 18px; text-wrap: pretty; }
+.walls-pick { display: grid; grid-auto-flow: dense; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; margin: 0; padding: 0; list-style: none; }
+.walls-pick button { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.walls-pic { display: flex; gap: 6px; transition: transform .35s var(--spring); }
+.walls-pic img { display: block; flex: 1 1 0; min-width: 0; width: 100%; height: auto; border-radius: 26px; background: #f3e8d0; }
+.walls-pick b { display: block; margin-top: 11px; font-size: 17px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; }
+.walls-pick small { display: block; margin-top: 3px; font-size: 14.5px; color: #5d5147; }
+/* the pair takes two places, and its two halves meet in the middle */
+.walls-pick .is-pair { grid-column: span 2; }
+.is-pair .walls-pic img:first-child { border-start-end-radius: 6px; border-end-end-radius: 6px; }
+.is-pair .walls-pic img:last-child { border-start-start-radius: 6px; border-end-start-radius: 6px; }
+.walls-pick button:active .walls-pic { transform: scale(.97); }
+@media (hover: hover) { .walls-pick button:hover .walls-pic { transform: translateY(-5px); } }
+@media (width >= 620px) { .walls-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px 20px; } }
+@media (width >= 1000px) { .walls-pick { grid-template-columns: repeat(5, minmax(0, 1fr)); } .walls-pic img { border-radius: 32px; } }
+
+/* trying one on */
+.walls-try { --tall: min(52svh, 500px); display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 16px; }
+.walls-phones { display: flex; justify-content: center; gap: 4px; width: 100%; }
+.walls-phone { position: relative; flex: 0 1 calc(var(--tall) * 1080 / 2340); min-width: 0; aspect-ratio: 1080 / 2340; container-type: size; border: 5px solid #1c1512; border-radius: 34px; overflow: hidden; background: #1c1512; }
+.walls-phone img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.walls-phone div { position: absolute; inset: 8.2% 0 auto; display: grid; justify-items: center; color: #fff; font-family: system-ui, sans-serif; line-height: 1.05; }
+.walls-phone span { font-size: 5.2cqw; font-weight: 600; white-space: nowrap; }
+.walls-phone b { font-size: 25cqw; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.walls-save { display: flex; gap: 10px; width: 100%; max-width: 360px; }
+.walls-save .soft-go { flex: 1; min-height: 54px; padding: 0 12px; white-space: nowrap; }
+.walls-note { min-height: 2.6em; margin: 0; max-width: 34ch; font-size: 15.5px; line-height: 1.3; text-align: center; text-wrap: balance; color: #5d5147; }
+@media (height <= 620px) { .walls-phone { border-radius: 24px; } .walls-try { --tall: 44svh; gap: 10px; } }
