@@ -131,7 +131,7 @@ export function Home() {
           <Link to="/wallpapers" className="home-status home-status--walls" onClick={() => play('tap')}>
             <span><b>Dress your phone</b><small>Free wallpapers</small></span>
             <span className="home-status__fan" aria-hidden="true">
-              {['moon', 'load', 'shore'].map((id) => <img key={id} src={`/wallpapers/${id}.webp`} alt="" width="540" height="1170" loading="lazy" />)}
+              {['moon', '2027', 'load'].map((id) => <img key={id} src={`/wallpapers/${id}.webp`} alt="" width="540" height="1170" loading="lazy" />)}
             </span>
           </Link>
           <Link to="/status" className="home-status" onClick={() => play('tap')}>

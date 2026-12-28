@@ -13,6 +13,9 @@ import '../styles/wallpapers.css'
    scripts/wallpapers.mjs: <id>.webp to look at, <id>.png (1440×3120) to save. */
 interface Wall { id: string; name: string; /** the two halves, for one that needs two phones */ halves?: [left: string, right: string] }
 const WALLS: Wall[] = [
+  { id: '2027', name: '2027' },
+  { id: 'almanac', name: 'Almanac' },
+  { id: 'crossover', name: 'Crossover night' },
   { id: 'moon', name: 'Goodnight' },
   { id: 'load', name: 'One more bag' },
   { id: 'ops', name: 'Ops is in your phone' },

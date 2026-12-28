@@ -59,7 +59,7 @@ try {
       await open(`/dev/wallpapers?only=${id}${process.env.CLOCK ? '&clock' : ''}`, `[data-wall="${id}"]`)
       for (const [scale, format] of [[4 / 3, 'png'], [0.5, 'webp']]) {
         await size(scale)
-        await run('new Promise((r) => setTimeout(r, 250))')
+        await run(`Promise.all([600, 800].map((w) => document.fonts.load(w + ' 30px "Bricolage Grotesque"'))).then(() => new Promise((r) => setTimeout(r, 250)))`)
         const { result } = await send('Page.captureScreenshot', format === 'webp' ? { format, quality: 84 } : { format })
         writeFileSync(join(OUT, `${id}.${format}`), Buffer.from(result.data, 'base64'))
       }

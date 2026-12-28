@@ -345,7 +345,148 @@ const Halves = ({ side }: { side: 0 | 1 }) => (
   </div>
 )
 
+/* ── 2027: the four numbers, each cut from a game, with the crew moving in ── */
+const TWO = 'M0 118L118 0H302L420 118V262L190 440H420V580H0V432L262 226V160L240 138H180L158 160V206H0Z'
+const NOUGHT = 'M118 0H302L420 118V462L302 580H118L0 462V118ZM180 140L158 162V418L180 440H240L262 418V162L240 140Z'
+const SEVEN = 'M0 0H420V146L232 580H66L250 146H0Z'
+const Numeral = ({ id, x, y, d, children }: { id: string; x: number; y: number; d: string; children: ReactNode }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <clipPath id={id}><path d={d} clipRule="evenodd" /></clipPath>
+    <path d={d} fillRule="evenodd" fill="#7c1f47" opacity=".38" transform="translate(26 24)" />
+    <g clipPath={`url(#${id})`}>{children}<P d="M210 0H420V580H210Z" c="#00000024" /><path d="M0 0H420L0 330Z" fill="#fff" opacity=".12" /></g>
+  </g>
+)
+const NewYear = () => {
+  const heart = 'M0 34L-36 -4L-32 -22L-17 -29L0 -13L17 -29L32 -22L36 -4Z', diamond = 'M0 -38L29 0L0 38L-29 0Z'
+  return (
+    <>
+      <Art>
+        <P d="M0 0H1080V2340H0Z" c="#f2719b" /><P d="M0 0H1080L0 1980Z" c="#f98bb0" />
+        {/* paper thrown in the air */}
+        {Array.from({ length: 46 }, (_, i) => { const x = 30 + rnd(i, 7) * 1020, y = 60 + rnd(i, 8) * 2240; return !(y > 150 && y < 660 && x > 190 && x < 890) && <g key={i} transform={`translate(${x} ${y}) rotate(${rnd(i, 9) * 180})`}><P d="M-17 -11H17V11H-17Z" c={['#ffd257', '#fffaf0', '#3f5fd8', '#2f9a6a', '#c9382c'][i % 5]} /><P d="M0 -11H17V11H0Z" c="#0000001f" /></g> })}
+        <Numeral id="n2" x={90} y={800} d={TWO}>
+          <P d="M0 0H420V580H0Z" c="#fff1d4" />{Array.from({ length: 56 }, (_, i) => [i % 7, Math.floor(i / 7)]).map(([a, b]) => (a + b) % 2 === 0 && <rect key={`${a}${b}`} x={a * 60} y={b * 73} width="60" height="73" fill="#2a2430" />)}
+        </Numeral>
+        <Numeral id="n0" x={570} y={800} d={NOUGHT}>
+          <P d="M0 0H420V580H0Z" c="#b86c3f" />
+          {[[80, 150], [80, 290], [80, 430], [340, 150], [340, 290], [340, 430], [210, 70], [210, 510]].map(([x, y], i) => <g key={i}><circle cx={x} cy={y} r="55" fill="#4d2713" /><path d={`M${x - 55} ${y}A55 55 0 0 1 ${x + 20} ${y - 51}A64 64 0 0 0 ${x - 40} ${y + 37}Z`} fill="#36190b" />{[[-17, 9], [17, 11], [1, -17], [3, 30]].slice(0, [4, 2, 3, 1, 4, 3, 2, 4][i]).map(([a, b]) => <Ball key={a} x={x + a} y={y + b} r={15} c={['#dfe5d3', '#a7b39d']} />)}</g>)}
+        </Numeral>
+        <Numeral id="n2b" x={90} y={1430} d={TWO}>
+          {/* a ludo board: four yards and the road between */}
+          <P d="M0 0H210V290H0Z" c="#c9382c" /><P d="M210 0H420V290H210Z" c="#f6b92f" /><P d="M0 290H210V580H0Z" c="#2b57bd" /><P d="M210 290H420V580H210Z" c="#1d7a4b" />
+          {[[60, 80], [150, 60], [330, 60], [368, 180], [60, 500], [150, 510], [280, 510], [370, 510]].map(([x, y]) => <Ball key={`${x}${y}`} x={x} y={y} r={27} c={['#fffaf0', '#ddd2bd']} />)}
+          <path d="M210 0V580M0 290H420" stroke="#fff1d4" strokeWidth="34" />
+        </Numeral>
+        <Numeral id="n7" x={570} y={1430} d={SEVEN}>
+          {/* a playing card, like the logo */}
+          <P d="M0 0H420V580H0Z" c="#fffaf0" />
+          {[[60, 74, 0], [160, 74, 1], [260, 74, 0], [356, 82, 1], [288, 220, 0], [230, 350, 1], [166, 490, 0]].map(([x, y, k]) => <path key={`${x}${y}`} d={k ? diamond : heart} transform={`translate(${x} ${y})`} fill={k ? '#e85a26' : '#d2342b'} />)}
+        </Numeral>
+      </Art>
+      <Who who="bot" mood="hello" x={290} y={806} w={170} />
+      <Who who="die" mood="win" x={782} y={1244} w={138} />
+      <Who who="anansi" mood="win" x={400} y={2012} w={230} />
+      <Who who="queen" mood="gotcha" x={900} y={2012} w={250} />
+    </>
+  )
+}
+
+/* ── Almanac: the calendar on everybody's grandmother's wall, with this year on it ── */
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const Almanac = () => {
+  const year = 2027
+  return (
+    <>
+      <Art>
+        <P d="M0 0H1080V2340H0Z" c="#2f9187" /><P d="M0 0H1080L0 1900Z" c="#379d92" />
+        <P d="M0 2150H1080V2340H0Z" c="#1c5f59" /><P d="M0 2150H1080V2166H0Z" c="#4db3a7" />
+        {/* the nail, the string, and the shadow on the wall */}
+        <P d="M96 700H1010V2126H96Z" c="#17534d66" />
+        <path d="M130 664L540 596L950 664" fill="none" stroke="#fff3da" strokeWidth="6" /><circle cx="540" cy="594" r="13" fill="#d9d4cc" /><path d="M540 581A13 13 0 0 1 540 607Z" fill="#8d8794" />
+        <P d="M66 690H990V2100H66Z" c="#fffaf0" /><P d="M700 2100L990 1940V2100Z" c="#efe2c6" />
+        <P d="M52 660H1004V696H52Z" c="#c9382c" /><P d="M528 660H1004V696H528Z" c="#a32a21" />
+      </Art>
+      {/* the picture: the family at the photo studio, in front of a painted beach */}
+      <div style={{ position: 'absolute', left: 90, top: 716, width: 876, height: 330, overflow: 'hidden' }}>
+        <svg viewBox="0 0 876 330" width="876" height="330" style={{ position: 'absolute' }}>
+          <P d="M0 0H876V330H0Z" c="#ffb765" /><P d="M0 0H876V60L0 130Z" c="#f98f5c" /><circle cx="438" cy="150" r="96" fill="#ffe08a" /><path d="M438 54A96 96 0 0 1 438 246Z" fill="#ffd166" />
+          <P d="M0 186H876V330H0Z" c="#2394ab" /><P d="M0 186H876L300 226H0Z" c="#3fb0bd" /><P d="M0 270L300 252L876 276V330H0Z" c="#f0cd92" />
+          <P d="M0 0H70L42 330H0ZM876 0H806L834 330H876Z" c="#8b2238" /><P d="M34 0H70L42 330H22ZM842 0H806L834 330H850Z" c="#a93049" />
+        </svg>
+        <Who who="trotro" mood="gg" x={232} y={378} w={270} />
+        <Who who="die" mood="win" x={690} y={352} w={236} />
+        <Who who="queen" mood="idle" x={440} y={410} w={340} />
+      </div>
+      <Art>
+        <g fontFamily="Bricolage Grotesque" fill="#1c1512">
+          <text x="528" y="1132" textAnchor="middle" fontSize="92" fontWeight="800" letterSpacing="-3">{year}</text>
+          {[[96, 372], [684, 960]].map(([a, b]) => <g key={a}>{Array.from({ length: 6 }, (_, i) => <P key={i} d={`M${a + i * 46} 1082h46v34h-46z`} c={['#1d7a4b', '#f6b92f', '#c9382c'][i % 3]} />)}<P d={`M${a} 1094H${b}V1104H${a}Z`} c="#1c1512" /></g>)}
+          {MONTHS.map((m, i) => {
+            const x = 96 + (i % 3) * 298, y = 1190 + Math.floor(i / 3) * 228
+            const first = new Date(year, i, 1).getDay(), days = new Date(year, i + 1, 0).getDate()
+            return (
+              <g key={m} transform={`translate(${x} ${y})`}>
+                <text x="4" fontSize="31" fontWeight="800" letterSpacing="-.6" fill="#a32a21">{m}</text>
+                {Array.from({ length: days }, (_, d) => { const q = first + d; return <text key={d} x={18 + (q % 7) * 39} y={34 + Math.floor(q / 7) * 30} textAnchor="middle" fontSize="24.500" fontWeight={q % 7 ? 600 : 800} letterSpacing="-.5" fill={q % 7 ? '#1c1512' : '#d2342b'}>{d + 1}</text> })}
+              </g>
+            )
+          })}
+        </g>
+      </Art>
+    </>
+  )
+}
+
+/* ── Crossover night: everybody at Black Star Gate as the year turns ── */
+const Firework = ({ x, y, r, c, n = 16, turn = 0 }: { x: number; y: number; r: number; c: [string, string]; n?: number; turn?: number }) => (
+  <g transform={`translate(${x} ${y}) rotate(${turn})`}>
+    {Array.from({ length: n }, (_, i) => <g key={i} transform={`rotate(${(i * 360) / n}) scale(${r})`}><P d="M0 -.24L-.045 -.72L0 -.86Z" c={c[0]} /><P d="M0 -.24L.045 -.72L0 -.86Z" c={c[1]} /><P d="M0 -.92L-.032 -.965L0 -1.01L.032 -.965Z" c={c[0]} /></g>)}
+    {Array.from({ length: n }, (_, i) => <g key={i} transform={`rotate(${((i + 0.5) * 360) / n}) scale(${r})`}><P d="M0 -.2L-.025 -.42L0 -.52L.025 -.42Z" c={c[1]} /></g>)}
+    <circle r={r * 0.07} fill="#fffaf0" />
+  </g>
+)
+const Crossover = () => {
+  const skins = ['#7b4a30', '#613824', '#935c3c'], cloths: [string, string][] = [['#c9382c', '#9f2a20'], ['#f6b92f', '#cf9420'], ['#1d7a4b', '#155c38'], ['#fff1d4', '#d8c8a6'], ['#3f5fd8', '#2f49ad'], ['#e58aa7', '#c26585']]
+  const row = (y: number, s: number, n: number, k: number) => Array.from({ length: n }, (_, i) => {
+    const x = ((i + 0.5) * 1080) / n + (rnd(i, k) - 0.5) * 34, [a, b] = cloths[Math.floor(rnd(i, k + 1) * 6)], skin = skins[Math.floor(rnd(i, k + 2) * 3)], up = rnd(i, k + 3)
+    return (
+      <g key={`${k}${i}`} transform={`translate(${x} ${y + (rnd(i, k + 4) - 0.5) * 30}) scale(${s})`}>
+        {up > 0.4 && <path d={up > 0.72 ? 'M-34 20L-58 -84M34 20L58 -84' : 'M34 20L50 -92'} stroke={skin} strokeWidth="17" strokeLinecap="round" />}
+        {up > 0.4 && up < 0.58 && <><P d="M34 -134H70V-84H34Z" c="#0b1029" /><P d="M39 -129H65V-91H39Z" c="#bfe4ff" /></>}
+        <P d="M-52 200V32L-30 4H30L52 32V200Z" c={a} /><P d="M8 4H30L52 32V200H0Z" c={b} />
+        <circle cy="-26" r="33" fill={skin} /><path d="M0 -59A33 33 0 0 1 0 7Z" fill="#00000026" /><path d="M-33 -28A33 33 0 0 1 33 -28Q0 -46 -33 -28Z" fill="#17110f" />
+      </g>
+    )
+  })
+  return (
+    <Art>
+      <P d="M0 0H1080V2340H0Z" c="#161c4d" /><P d="M0 0H1080L0 1900Z" c="#1d2560" />
+      {Array.from({ length: 26 }, (_, i) => <circle key={i} cx={rnd(i, 3) * 1080} cy={rnd(i, 5) * 1300} r={2 + rnd(i, 6) * 3} fill="#fff3cf" opacity=".7" />)}
+      {/* smoke trails, then the fireworks */}
+      <g fill="none" stroke="#5b67b8" strokeWidth="7" strokeLinecap="round" opacity=".7"><path d="M300 1500Q330 1200 290 960" /><path d="M770 1500Q740 1240 800 1000" /><path d="M560 1420Q540 1120 548 830" /></g>
+      <circle cx="540" cy="1080" r="470" fill="#2c3a8c" opacity=".55" />
+      <Firework x={545} y={860} r={250} n={18} c={['#ffd861', '#f0a92c']} />
+      <Firework x={250} y={1110} r={200} n={16} turn={8} c={['#ff8a7a', '#e2503a']} />
+      <Firework x={850} y={1090} r={215} n={16} turn={4} c={['#8fe6b4', '#3fae76']} />
+      <Firework x={110} y={760} r={96} n={12} c={['#9fb4ff', '#6a83ec']} /><Firework x={975} y={760} r={110} n={12} turn={12} c={['#ffb3d0', '#e5709d']} />
+      {/* the gate */}
+      <P d="M0 1900H1080V2340H0Z" c="#3a2f55" />
+      <P d="M170 1590H910V1960H170Z" c="#fff3df" /><P d="M650 1590H910V1960H610Z" c="#cdbfae" />
+      <P d="M146 1562H934V1602H146Z" c="#fffaf0" /><P d="M640 1562H934V1602H632Z" c="#dccfb8" />
+      <P d="M318 1440H762V1562H318Z" c="#fff3df" /><P d="M620 1440H762V1562H606Z" c="#cdbfae" /><P d="M292 1412H788V1446H292Z" c="#fffaf0" /><P d="M620 1412H788V1446H614Z" c="#dccfb8" />
+      {[360, 420, 480, 540, 600, 660, 720].map((x) => <P key={x} d={`M${x - 13} 1472h26v62h-26z`} c={x > 610 ? '#a89a8c' : '#d9cab2'} />)}
+      <P d="M440 1960V1716Q540 1604 640 1716V1960Z" c="#2b3576" /><P d="M540 1660Q590 1660 640 1716V1960H606V1742Z" c="#1a2154" />
+      {[[212, 368], [712, 868]].map(([a, b], i) => <P key={a} d={`M${a} 1960V1768Q${(a + b) / 2} 1684 ${b} 1768V1960Z`} c={i ? '#1a2154' : '#2b3576'} />)}
+      <P d="M470 1412L494 1368H586L610 1412Z" c="#cdbfae" />
+      <Star x={540} y={1290} r={122} c={['#3d3550', '#0c0a12']} />
+      <path d={`M${Array.from({ length: 10 }, (_, i) => { const a = (i * Math.PI) / 5, q = i % 2 ? 0.386 * 122 : 122; return `${540 + Math.sin(a) * q} ${1290 - Math.cos(a) * q}` }).join('L')}Z`} fill="none" stroke="#ffd861" strokeWidth="9" strokeLinejoin="round" />
+      {row(1990, 0.62, 13, 11)}{row(2085, 0.86, 10, 21)}{row(2215, 1.2, 7, 34)}
+    </Art>
+  )
+}
+
 export const WALLS: Record<string, ReactNode> = {
+  2027: <NewYear />, almanac: <Almanac />, crossover: <Crossover />,
   tower: <Tower />, eyes: <Eyes />, load: <Load />, moon: <Moon />, shore: <Shore />, ops: <Ops />, kente: <Kente />, web: <Web />,
   oware: <Board />, queen: <Queen />, pitch: <Pitch />, 'cup-left': <Halves side={0} />, 'cup-right': <Halves side={1} />,
 }
