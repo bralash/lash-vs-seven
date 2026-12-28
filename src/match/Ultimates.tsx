@@ -68,8 +68,8 @@ export const ULTS: Record<Ult, { name: string; said: string }> = {
 export const ultOf = (look: string | null | undefined): Ult => (look === 'warrior' ? 'rage' : look === 'titan' ? 'snap' : look === 'spider' ? 'thwip' : look === 'prime' ? 'rollout' : look === 'brute' ? 'smash' : look === 'ghost' ? 'smoke' : look === 'anansi' ? 'tales' : look === 'trotro' ? 'kwaa' : look === 'bat' ? 'nightfall' : look === 'queen' ? 'asante' : look === 'addo' ? 'freeshs' : look === 'goat' ? 'golazo' : look === 'die' ? 'highroller' : look === 'cyclops' ? 'stare' : look === 'bot' ? 'rocketfist' : 'static')
 
 /** how long each show runs, and when it lands (the hit on the faces, the shake, the dust) */
-const SHOW_MS: Record<Ult, number> = { rage: 2700, snap: 3300, thwip: 2600, rollout: 2800, smash: 2600, smoke: 3400, tales: 3100, kwaa: 3200, nightfall: 3300, asante: 3400, freeshs: 3200, golazo: 4800, highroller: 2900, stare: 2900, rocketfist: 2700, static: 1700 }
-const IMPACT_MS: Record<Ult, number> = { rage: 420, snap: 1400, thwip: 520, rollout: 750, smash: 480, smoke: 1800, tales: 1500, kwaa: 700, nightfall: 1300, asante: 1100, freeshs: 900, golazo: 1500, highroller: 950, stare: 600, rocketfist: 1250, static: 150 }
+const SHOW_MS: Record<Ult, number> = { rage: 2700, snap: 3300, thwip: 2600, rollout: 2800, smash: 2900, smoke: 3400, tales: 3100, kwaa: 3200, nightfall: 3300, asante: 3400, freeshs: 3200, golazo: 4800, highroller: 2900, stare: 2900, rocketfist: 2700, static: 1700 }
+const IMPACT_MS: Record<Ult, number> = { rage: 420, snap: 1400, thwip: 520, rollout: 750, smash: 800, smoke: 1800, tales: 1500, kwaa: 700, nightfall: 1300, asante: 1100, freeshs: 900, golazo: 1500, highroller: 950, stare: 600, rocketfist: 1250, static: 150 }
 /** Laser Stare: how long the beam burns */
 const STARE_MS = 1400
 /** what the faces it lands on wear, like a throw */
@@ -190,6 +190,15 @@ export function useStruck(id: string | undefined) {
   return id ? struck.get(id) : undefined
 }
 
+/** It lands: everyone else's face wears what it left. */
+function strike({ n, ult, from }: Show) {
+  const item = MARK[ult]
+  if (!item) return
+  const targets = new Set([...document.querySelectorAll<HTMLElement>('[data-ops-face]')].map((e) => e.dataset.opsFace!).filter((t) => t !== from))
+  for (const t of targets) struck.set(t, { n, item })
+  notify()
+}
+
 /** Play one: fired on this phone (`mine`), or heard from another (online) or Ops. */
 export function unleash(from: string, mine: boolean) {
   charged.delete(from)
@@ -202,13 +211,6 @@ export function unleash(from: string, mine: boolean) {
   firing.set(from, ult)
   notify()
   heard.forEach((f) => f(from))
-  const item = MARK[ult]
-  if (item && !quiet)
-    setTimeout(() => {
-      const targets = new Set([...document.querySelectorAll<HTMLElement>('[data-ops-face]')].map((e) => e.dataset.opsFace!).filter((t) => t !== from))
-      for (const t of targets) struck.set(t, { n, item })
-      notify()
-    }, IMPACT_MS[ult])
   setTimeout(() => {
     if (show?.n === n) show = null
     if (firing.get(from) === ult) firing.delete(from)
@@ -347,6 +349,10 @@ function Play({ s }: { s: Show }) {
   const [geo, setGeo] = useState<Geo | null>(null)
   const axe = useRef<HTMLSpanElement>(null)
   const ball = useRef<HTMLSpanElement>(null)
+  /** what happens when, counted from when the show is first on screen */
+  const cues = useRef<[number, () => void][]>([])
+  /** Hulk Smash: what the fist does when it gets there */
+  const land = useRef<(() => void) | null>(null)
 
   useLayoutEffect(() => {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -357,8 +363,9 @@ function Play({ s }: { s: Show }) {
     const at = br ? centre(br) : { x: innerWidth / 2, y: innerHeight / 2 }
     const fe = faceEl(s.from)
     const from = fe ? centre(fe.getBoundingClientRect()) : null
-    const timers: ReturnType<typeof setTimeout>[] = []
-    const later = (ms: number, f: () => void) => timers.push(setTimeout(f, ms))
+    cues.current = []
+    const later = (ms: number, f: () => void) => cues.current.push([ms, f])
+    if (s.ult !== 'smash') later(IMPACT_MS[s.ult], () => strike(s))
     const app = document.getElementById('root')
     let bits: Geo['bits'] = []
     let dusted: Element[] = []
@@ -411,7 +418,10 @@ function Play({ s }: { s: Show }) {
       play('whoosh')
       // every piece of the board jumps when the fist lands, then settles
       const pieces = found?.pieces ?? []
-      later(IMPACT_MS.smash, () => {
+      const hit = () => {
+        if (land.current !== hit) return
+        land.current = null
+        strike(s)
         play('boom')
         navigator.vibrate?.([120, 40, 160])
         if (!calm) {
@@ -421,8 +431,11 @@ function Play({ s }: { s: Show }) {
             k.classList.add('ult-jump')
           }
         }
-      })
-      later(IMPACT_MS.smash + 900, () => pieces.forEach((k) => k.classList.remove('ult-jump')))
+      }
+      // the fist says when it has landed; the clock only stands in where it isn't drawn (reduced motion)
+      land.current = hit
+      later(IMPACT_MS.smash + (calm ? 0 : 500), hit)
+      later(IMPACT_MS.smash + 1400, () => pieces.forEach((k) => k.classList.remove('ult-jump')))
       dusted = pieces
     }
     if (s.ult === 'smoke') {
@@ -547,12 +560,28 @@ function Play({ s }: { s: Show }) {
     setGeo({ at, from, bits, span, goal: Math.min(Math.max(span * 0.95, 200), 320, innerWidth - 32, innerHeight * 0.75), keeper: asLook(other?.dataset.opsLook) ?? 'bot', wear: asWear(fe?.dataset.opsWear), rivals })
 
     return () => {
-      timers.forEach(clearTimeout)
+      land.current = null
       app?.classList.remove('ult-glitch')
       dusted.forEach((k) => k.classList.remove('ult-dust', 'ult-jump'))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // The clock starts once the show is on screen, as its animations do: a phone busy with a 3D board can take a
+  // while over that first picture, and the shake and the hits on the faces used to come before what caused them.
+  useLayoutEffect(() => {
+    if (!geo) return
+    const timers: ReturnType<typeof setTimeout>[] = []
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
+        for (const [ms, f] of cues.current) timers.push(setTimeout(f, ms))
+      })
+    })
+    return () => {
+      cancelAnimationFrame(raf)
+      timers.forEach(clearTimeout)
+    }
+  }, [geo])
 
   // the axe: out of his card, spinning, into the middle of the screen; and home again at the end
   useLayoutEffect(() => {
@@ -721,9 +750,9 @@ function Play({ s }: { s: Show }) {
       )}
       {s.ult === 'smash' && (
         <>
-          {/* the fist comes down from above the screen, a shockwave rings out from where it lands */}
+          {/* the fist hangs at the top of the screen a moment, then comes down; a shockwave rings out from where it lands */}
           <span className="ult__ring" />
-          <span className="ult__fist">
+          <span className="ult__fist" onAnimationEnd={(e) => e.animationName === 'ult-fist' && land.current?.()}>
             <FistArt size={Math.min(220, innerWidth * 0.5)} />
           </span>
         </>
