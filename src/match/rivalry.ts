@@ -1,11 +1,14 @@
 /**
  * The head-to-head record: you vs one person, all-time, kept on this device. Both players' devices
- * record the same finished matches, so their records agree without any shared storage.
+ * record the same finished matches, so their records agree without any shared storage. For someone signed in on several
+ * devices it's what each one counted, added up (lib/kept.ts): `own` is this device's part, `read` all of them.
  * See docs/rivalry-plan.md.
  */
 
 import type { Wear } from '../components/faces/wardrobe'
 import type { OpsStyle } from '../components/OpsFace'
+import { nowId, otherParts, rawParts, rawSame } from '../lib/kept'
+import { load, save } from '../lib/storage'
 
 export type Outcome = 'win' | 'loss' | 'draw'
 export interface Tally {
@@ -63,22 +66,83 @@ interface Store {
 const KEY = 'lvs_rivals'
 const SEEN_MAX = 200
 
-function read(): Store {
+const whole = (s: Partial<Store>): Store => ({ rivals: s.rivals ?? {}, groups: s.groups ?? {}, seen: s.seen ?? [] })
+function own(): Store {
   try {
-    const raw = localStorage.getItem(KEY)
-    const s = raw ? (JSON.parse(raw) as Partial<Store>) : {}
-    return { rivals: s.rivals ?? {}, groups: s.groups ?? {}, seen: s.seen ?? [] }
+    return whole(JSON.parse(load(KEY) ?? '{}') as Partial<Store>)
   } catch {
-    return { rivals: {}, groups: {}, seen: [] }
+    return whole({})
   }
 }
+const write = (s: Store) => save(KEY, JSON.stringify(s))
 
-function write(s: Store) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(s))
-  } catch {
-    /* storage unavailable: the record just isn't kept */
+let added: { from: string; all: Store } | null = null
+/** Everything, whichever device it was played on, with people who have changed id under the one they have now. */
+function read(): Store {
+  const from = [load(KEY), rawParts(), rawSame()].join('\n')
+  if (added?.from !== from) added = { from, all: addUp([own(), ...otherParts<Store>('r').map(whole)]) }
+  return { rivals: { ...added.all.rivals }, groups: { ...added.all.groups }, seen: added.all.seen }
+}
+
+const plus = (a: Tally, b: Tally): Tally => ({ w: a.w + b.w, l: a.l + b.l, d: a.d + b.d })
+const sums = (a: Record<string, number>, b: Record<string, number>) => {
+  const out = { ...a }
+  for (const [k, n] of Object.entries(b)) out[k] = (out[k] ?? 0) + n
+  return out
+}
+function addRival(a: Rival, b: Rival): Rival {
+  const [late, early] = a.updatedAt >= b.updatedAt ? [a, b] : [b, a]
+  const byGame = { ...a.byGame }
+  for (const [g, t] of Object.entries(b.byGame)) byGame[g] = byGame[g] ? plus(byGame[g], t) : t
+  const feats = { ...a.feats }
+  for (const [id, t] of Object.entries(b.feats ?? {})) feats[id] = { me: (feats[id]?.me ?? 0) + t.me, them: (feats[id]?.them ?? 0) + t.them }
+  return { ...early, ...late, total: plus(a.total, b.total), byGame, ...(Object.keys(feats).length ? { feats } : {}) }
+}
+function addGroup(a: Group, b: Group): Group {
+  const [late, early] = a.updatedAt >= b.updatedAt ? [a, b] : [b, a]
+  const byGame = { ...a.byGame }
+  for (const [g, t] of Object.entries(b.byGame)) byGame[g] = byGame[g] ? { played: byGame[g].played + t.played, wins: sums(byGame[g].wins, t.wins) } : t
+  return { ...early, ...late, members: { ...early.members, ...late.members }, played: a.played + b.played, wins: sums(a.wins, b.wins), byGame }
+}
+/** a group whose members' ids are today's; null when two of them turned out to be one person */
+function today(key: string, g: Group): [string, Group] | null {
+  if (!key.startsWith('group:')) return [key, g]
+  const ids = Object.keys(g.members)
+  if (ids.every((id) => nowId(id) === id)) return [key, g]
+  if (new Set(ids.map(nowId)).size < ids.length) return null
+  const as = <T,>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).map(([id, v]) => [nowId(id), v]))
+  const next: Group = { ...g, members: as(g.members), ...(g.you ? { you: nowId(g.you) } : {}), wins: as(g.wins), byGame: Object.fromEntries(Object.entries(g.byGame).map(([k, t]) => [k, { ...t, wins: as(t.wins) }])), streak: g.streak && { ...g.streak, who: nowId(g.streak.who) }, ...(g.looks ? { looks: as(g.looks) } : {}) }
+  return [groupKey(Object.keys(next.members), false), next]
+}
+function addUp(parts: Store[]): Store {
+  const all: Store = { rivals: {}, groups: {}, seen: [...new Set(parts.flatMap((p) => p.seen))] }
+  // a match between two of your own devices, from when they were two players, is nobody's record
+  const me = new Set(parts.flatMap((p) => Object.values(p.groups).flatMap((g) => (g.you ? [nowId(g.you)] : []))))
+  if (ME.id) me.add(nowId(ME.id))
+  for (const p of parts) {
+    for (const [k, r] of Object.entries(p.rivals)) {
+      const key = nowId(k)
+      if (me.has(key)) continue
+      all.rivals[key] = all.rivals[key] ? addRival(all.rivals[key], r) : r
+    }
+    for (const [k, g] of Object.entries(p.groups)) {
+      const t = today(k, g)
+      if (t) all.groups[t[0]] = all.groups[t[0]] ? addGroup(all.groups[t[0]], t[1]) : t[1]
+    }
   }
+  return all
+}
+/** my own id, once it's known (account.ts) */
+const ME: { id: string | null } = { id: null }
+export function thisIsMe(id: string) {
+  if (ME.id === id) return
+  ME.id = id
+  added = null
+}
+/** The ids of everyone in the record, to ask whether they've changed. */
+export function knownIds(): string[] {
+  const { rivals, groups } = read()
+  return [...new Set([...Object.keys(rivals).filter((k) => !k.startsWith('local:')), ...Object.entries(groups).flatMap(([k, g]) => (k.startsWith('group:') ? Object.keys(g.members) : []))])].filter((id) => id !== ME.id)
 }
 
 const empty = (): Tally => ({ w: 0, l: 0, d: 0 })
@@ -106,11 +170,13 @@ export function recordResult(r: {
   look?: OpsStyle
   wear?: Wear
 }): Rival {
-  const s = read()
-  const prev = s.rivals[r.key]
-  if (s.seen.includes(r.matchId) && prev) return prev
+  const all = read()
+  const known = all.rivals[r.key]
+  if (all.seen.includes(r.matchId) && known) return known
 
-  const base: Rival = prev ?? { name: r.name, total: empty(), byGame: {}, streak: null, updatedAt: 0 }
+  // counted on this device's part; a run of wins goes on from wherever the last match was played
+  const s = own()
+  const base: Rival = s.rivals[r.key] ?? { name: r.name, total: empty(), byGame: {}, streak: null, updatedAt: 0 }
   const who = r.outcome === 'win' ? 'me' : r.outcome === 'loss' ? 'them' : null
   const feats = { ...base.feats }
   for (const side of ['me', 'them'] as const)
@@ -122,7 +188,7 @@ export function recordResult(r: {
     name: r.name,
     total: bump(base.total, r.outcome),
     byGame: { ...base.byGame, [r.game]: bump(base.byGame[r.game] ?? empty(), r.outcome) },
-    streak: who ? { who, n: base.streak?.who === who ? base.streak.n + 1 : 1 } : null,
+    streak: who ? { who, n: known?.streak?.who === who ? known.streak.n + 1 : 1 } : null,
     updatedAt: Date.now(),
     last: r.game,
     ...(Object.keys(feats).length ? { feats } : {}),
@@ -131,7 +197,7 @@ export function recordResult(r: {
   s.rivals[r.key] = next
   s.seen = [...s.seen, r.matchId].slice(-SEEN_MAX)
   write(s)
-  return next
+  return read().rivals[r.key] ?? next
 }
 
 /** Flip a record to the other side's point of view (pass & play, when seat 1's name sorts first). */
@@ -193,10 +259,11 @@ export const groupKey = (members: string[], local: boolean) => `${local ? 'local
 
 /** Count one finished match for a group. `winner` is the winning member's key, or null when level at the top. */
 export function recordGroup(r: { game: string; key: string; members: Record<string, string>; you?: string; winner: string | null; matchId: string; looks?: Record<string, OpsStyle> }): Group {
-  const s = read()
-  const prev = s.groups[r.key]
-  if (s.seen.includes(r.matchId) && prev) return prev
-  const base: Group = prev ?? { members: r.members, played: 0, wins: {}, byGame: {}, streak: null, updatedAt: 0 }
+  const all = read()
+  const known = all.groups[r.key]
+  if (all.seen.includes(r.matchId) && known) return known
+  const s = own()
+  const base: Group = s.groups[r.key] ?? { members: r.members, played: 0, wins: {}, byGame: {}, streak: null, updatedAt: 0 }
   const add = (w: Record<string, number>) => (r.winner ? { ...w, [r.winner]: (w[r.winner] ?? 0) + 1 } : w)
   const g = base.byGame[r.game] ?? { played: 0, wins: {} }
   const next: Group = {
@@ -205,7 +272,7 @@ export function recordGroup(r: { game: string; key: string; members: Record<stri
     played: base.played + 1,
     wins: add(base.wins),
     byGame: { ...base.byGame, [r.game]: { played: g.played + 1, wins: add(g.wins) } },
-    streak: r.winner ? { who: r.winner, n: base.streak?.who === r.winner ? base.streak.n + 1 : 1 } : null,
+    streak: r.winner ? { who: r.winner, n: known?.streak?.who === r.winner ? known.streak.n + 1 : 1 } : null,
     updatedAt: Date.now(),
     last: r.game,
     ...(r.looks ? { looks: { ...base.looks, ...r.looks } } : {}),
@@ -213,7 +280,7 @@ export function recordGroup(r: { game: string; key: string; members: Record<stri
   s.groups[r.key] = next
   s.seen = [...s.seen, r.matchId].slice(-SEEN_MAX)
   write(s)
-  return next
+  return read().groups[r.key] ?? next
 }
 
 /** Members by wins, most first: [key, name, wins]. `you` (online: your uid) is named "You". */

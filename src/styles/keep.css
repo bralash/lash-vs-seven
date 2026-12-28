@@ -1,0 +1,23 @@
+/* "Keep my stuff": the card in the Locker and the Shop, and its sheets */
+.keep-card { display: grid; justify-items: center; gap: 10px; margin-top: 26px; padding: 22px 20px; border-radius: 32px; background: #ffe39a; color: #1c1512; text-align: center; }
+.keep-card--on { background: #d6efd9; }
+.keep-card h3 { margin: 0; font: 800 22px/1.1 var(--display); letter-spacing: -.03em; }
+.keep-card p, .keep-sheet p { max-width: 42ch; margin: 0; font-size: 15.5px; line-height: 1.4; text-wrap: pretty; overflow-wrap: anywhere; }
+.keep-card small, .keep-small { font-size: 13.5px !important; color: #6b4e12; }
+.keep-go { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; padding: 0 24px; border: 0; border-radius: 99px; background: #fff; color: #1c1512; font: 700 17px var(--display); cursor: pointer; }
+.keep-go:disabled { opacity: .65; }
+@media (width <= 360px) { .keep-go { gap: 9px; padding: 0 14px; font-size: 15.5px; white-space: nowrap; } }
+.keep-g { width: 22px; height: 22px; }
+.keep-no { min-height: 44px; padding: 0 18px; border: 0; border-radius: 99px; background: none; color: #1c1512; font: 600 15.5px var(--display); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+.keep-back { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgb(28 21 18 / .45); }
+.keep-sheet { display: grid; justify-items: center; gap: 14px; width: min(400px, 100%); max-height: calc(100svh - 32px); overflow-y: auto; padding: 26px 20px 18px; border-radius: 36px; background: #ffe39a; color: #1c1512; text-align: center; animation: keep-in .45s var(--spring) both; }
+@keyframes keep-in { from { translate: 0 30px; scale: .92; opacity: 0; } }
+.keep-sheet h2 { margin: 0; font: 800 28px/1.05 var(--display); letter-spacing: -.04em; text-wrap: balance; }
+.keep-sheet .keep-go, .keep-sheet .soft-go { width: 100%; min-height: 54px; }
+.keep-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.keep-two button { display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 12px 8px 14px; border: 0; border-radius: 26px; background: #fffaf0; color: inherit; font-family: var(--display); cursor: pointer; }
+.keep-two svg { width: 100%; height: clamp(110px, 24svh, 170px); }
+.keep-two b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 800; }
+.keep-two small { font-size: 13.5px; color: #6b4e12; }
+@media (prefers-reduced-motion: reduce) { .keep-sheet { animation: none; } }

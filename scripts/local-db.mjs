@@ -137,6 +137,8 @@ const refused = (auth, now, next, ps) => {
 }
 
 /* ── phones ── */
+/** Google accounts → the player each belongs to */
+const google = new Map()
 const phones = new Set()
 const tell = (before) => {
   for (const c of phones) for (const [p, ps] of c.listening) if (JSON.stringify(read(before, ps)) !== JSON.stringify(read(tree, ps))) c.push(p, read(tree, ps))
@@ -188,6 +190,20 @@ const server = createServer((req, res) => {
       const now = Math.floor(Date.now() / 1000)
       return `${b({ alg: 'none', typ: 'JWT' })}.${b({ sub: uid, user_id: uid, iat: now, exp: now + 3600, firebase: { sign_in_provider: 'anonymous' } })}.`
     }
+    const uidIn = (t) => JSON.parse(Buffer.from(t.split('.')[1], 'base64url')).sub
+    // "Google": the id token is {"sub", "email"} as plain JSON (the app takes it from lvs_test_google)
+    if (url.endsWith('accounts:signInWithIdp')) {
+      const b = JSON.parse(body)
+      const idToken = new URLSearchParams(b.postBody).get('id_token')
+      const who = JSON.parse(idToken)
+      const has = google.get(who.sub)
+      const mine = b.idToken && uidIn(b.idToken)
+      const about = { providerId: 'google.com', federatedId: who.sub, rawId: who.sub, email: who.email, emailVerified: true, oauthIdToken: idToken }
+      if (mine && has && has.uid !== mine) return send({ ...about, errorMessage: 'FEDERATED_USER_ID_ALREADY_LINKED' })
+      const uid = has?.uid ?? mine ?? randomUUID().replaceAll('-', '').slice(0, 28)
+      google.set(who.sub, { uid, ...who })
+      return send({ ...about, localId: uid, idToken: tokenFor(uid), refreshToken: uid, expiresIn: '3600' })
+    }
     if (url.endsWith('accounts:signUp')) {
       const uid = randomUUID().replaceAll('-', '').slice(0, 28)
       return send({ idToken: tokenFor(uid), refreshToken: uid, localId: uid, expiresIn: '3600' })
@@ -195,7 +211,8 @@ const server = createServer((req, res) => {
     if (url.endsWith('accounts:delete')) return send({})
     if (url.endsWith('accounts:lookup')) {
       const uid = JSON.parse(Buffer.from(JSON.parse(body).idToken.split('.')[1], 'base64url')).sub
-      return send({ users: [{ localId: uid, createdAt: '1', lastLoginAt: '1' }] })
+      const g = [...google.values()].find((x) => x.uid === uid)
+      return send({ users: [{ localId: uid, createdAt: '1', lastLoginAt: '1', ...(g ? { email: g.email, emailVerified: true, providerUserInfo: [{ providerId: 'google.com', rawId: g.sub, federatedId: g.sub, email: g.email }] } : {}) }] })
     }
     if (url.endsWith('/token')) {
       const uid = new URLSearchParams(body).get('refresh_token')

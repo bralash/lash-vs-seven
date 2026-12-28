@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useMemo } from 'react'
+import { useKept } from '../lib/kept'
 import { useSound } from '../lib/sound'
 import { Chip } from '../components/Chip'
 import { PAPER } from '../components/crew/paper'
@@ -23,7 +24,9 @@ import '../styles/home.css'
 
 /** The homepage tiles: rivals (count + the latest score) and stakes (what's open, a badge when it's your tick). */
 export function CornerTiles() {
-  const [rivals] = useState(rivalsSummary)
+  const kept = useKept()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const rivals = useMemo(rivalsSummary, [kept])
   const { me, debts } = useDebts()
   const { play } = useSound()
   const chips = useChips()

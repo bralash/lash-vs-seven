@@ -1,6 +1,7 @@
 import { onValue, ref, remove, serverTimestamp, set } from 'firebase/database'
 import { useEffect, useMemo, useState } from 'react'
 import { db, playerId, signIn } from '../lib/firebase'
+import { nowId, useKept } from '../lib/kept'
 import type { Room } from '../lobby/rooms'
 
 /**
@@ -127,6 +128,16 @@ export interface Debt {
   paid?: Record<string, boolean>
 }
 
+/** which id I had in a debt from before this device joined my account */
+const wasMe: Record<string, string> = {}
+/** a debt with everyone in it under the id they have now */
+function today(d: Debt): Debt {
+  const [from, to] = [nowId(d.from), nowId(d.to)]
+  if (from === d.from && to === d.to) return d
+  for (const id of [d.from, d.to]) if (nowId(id) === playerId()) wasMe[d.id] = id
+  return { ...d, from, to, ...(d.paid ? { paid: Object.fromEntries(Object.entries(d.paid).map(([id, v]) => [nowId(id), v])) } : {}) }
+}
+
 /** My debts, both ways, newest first. Settled ones (both ticked Paid) are dropped from my index. */
 export function useDebts(): { me: string | null; debts: Debt[]; /** the list has arrived (it may be empty) */ ready: boolean } {
   const [me, setMe] = useState<string | null>(null)
@@ -177,12 +188,14 @@ export function useDebts(): { me: string | null; debts: Debt[]; /** the list has
     }
   }, [me])
 
-  const list = useMemo(() => Object.values(debts).sort((a, b) => b.at - a.at), [debts])
+  const kept = useKept()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const list = useMemo(() => Object.values(debts).map(today).filter((d) => d.from !== d.to).sort((a, b) => b.at - a.at), [debts, kept])
   return { me, debts: list, ready: total === 0 || list.length > 0 }
 }
 
 /** Ticks (or unticks) my side of a debt. */
 export function markPaid(id: string, paid: boolean) {
-  const r = ref(db, `debts/${id}/paid/${playerId()}`)
+  const r = ref(db, `debts/${id}/paid/${wasMe[id] ?? playerId()}`)
   return (paid ? set(r, true) : remove(r)).catch(() => {})
 }

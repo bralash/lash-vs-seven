@@ -1,12 +1,15 @@
 import { useSyncExternalStore } from 'react'
 import type { OpsStyle } from '../components/OpsFace'
+import { nowId, onKept, otherParts } from '../lib/kept'
+import { load, save } from '../lib/storage'
 import { listRivals, type Rival } from './rivalry'
 
 /*
  * The cards you win by playing: which there are, how far along each one is, and which are still waiting
  * to be opened. Matches with people are already counted in the rivals record (rivalry.ts), so those counts
  * are read from it, old matches included; only what it doesn't keep is stored here: games against Ops,
- * wins by character, finished mission weeks and special days. Kept on this device, like the record itself.
+ * wins by character, finished mission weeks and special days. Kept on this device, like the record itself,
+ * and added up with your other devices' the same way (lib/kept.ts): `own` is this one's part, `read` all of them.
  *
  * The pictures (src/cards) are heavy, so they load only when a card is shown.
  */
@@ -116,17 +119,36 @@ function statesOf(s: Store): CardState[] {
 const listeners = new Set<() => void>()
 let now: CardState[] | null = null
 
+const whole = (got: Partial<Store>): Store => ({ seen: got.seen ?? [], ops: got.ops ?? {}, crew: got.crew ?? {}, weeks: got.weeks ?? [], march: got.march ?? [], first: got.first ?? {}, opened: got.opened ?? {} })
+/** a rival's card goes with them when their id changes */
+const cardId = (id: string) => (id.startsWith('rival:') ? `rival:${nowId(id.slice(6))}` : id)
+
+/** (one with no date is older than cards, or from a device that couldn't know) */
+const earlier = (a: First | undefined, b: First) => (!a || !a.at || (b.at && b.at < a.at) ? (b.at || !a ? b : a) : a)
+
 function read(): Store {
+  const parts = [own(), ...otherParts<Store>('c').map(whole)]
+  const all = whole({ seen: [...new Set(parts.flatMap((p) => p.seen))], weeks: [...new Set(parts.flatMap((p) => p.weeks))], march: [...new Set(parts.flatMap((p) => p.march))] })
+  for (const p of parts) {
+    for (const [g, t] of Object.entries(p.ops)) all.ops[g] = { p: (all.ops[g]?.p ?? 0) + t.p, w: (all.ops[g]?.w ?? 0) + t.w }
+    for (const [l, n] of Object.entries(p.crew) as [OpsStyle, number][]) all.crew[l] = (all.crew[l] ?? 0) + n
+    for (const [k, f] of Object.entries(p.first)) all.first[cardId(k)] = earlier(all.first[cardId(k)], f)
+    for (const [k, l] of Object.entries(p.opened)) if (RANK[l] > RANK[all.opened[cardId(k)] ?? 'none']) all.opened[cardId(k)] = l
+  }
+  return all
+}
+
+function own(): Store {
   let got: Partial<Store> = {}
   let fresh = true
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = load(KEY)
     fresh = !raw
     if (raw) got = JSON.parse(raw) as Partial<Store>
   } catch {
     /* unreadable: start again from the record */
   }
-  const s: Store = { seen: got.seen ?? [], ops: got.ops ?? {}, crew: got.crew ?? {}, weeks: got.weeks ?? [], march: got.march ?? [], first: got.first ?? {}, opened: got.opened ?? {} }
+  const s = whole(got)
   // the first time: whatever the record already earned was won before cards were kept
   if (fresh) {
     for (const c of statesOf(s)) {
@@ -139,21 +161,16 @@ function read(): Store {
   return s
 }
 
-function write(s: Store) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(s))
-  } catch {
-    /* storage unavailable: nothing is kept */
-  }
-}
+const write = (s: Store) => save(KEY, JSON.stringify(s))
 
 function changed() {
   now = null
   listeners.forEach((f) => f())
 }
+onKept(changed)
 
 /** Call before the record takes in a new match: it settles what was already there. */
-export const openAlbum = () => void read()
+export const openAlbum = () => void own()
 
 export interface Counted {
   matchId: string
@@ -175,8 +192,8 @@ const TELLS: Record<string, string> = { 'oware:haul': 'haul', 'chess:quick': 'mo
 
 /** Counts one finished match towards the cards, after the record has it. The same match twice is ignored. */
 export function countMatch(m: Counted) {
-  const s = read()
-  if (s.seen.includes(m.matchId)) return
+  if (read().seen.includes(m.matchId)) return
+  const s = own()
   s.seen = [...s.seen, m.matchId].slice(-SEEN_MAX)
   const quick = !!m.startedAt && Date.now() - m.startedAt < MIN_MATCH_MS
   const won = m.outcome === 'win'
@@ -189,38 +206,41 @@ export function countMatch(m: Counted) {
     const d = new Date()
     if (d.getMonth() === 2 && d.getDate() === 6 && !s.march.includes(d.getFullYear())) s.march = [...s.march, d.getFullYear()]
   }
-  stamp(s, m)
   write(s)
+  stamp(m)
   // counted while a results screen is being drawn: tell the others once it's done
   now = null
   queueMicrotask(changed)
 }
 
 /** writes down when, and how, each newly found card was won */
-function stamp(s: Store, m?: Counted) {
-  for (const c of statesOf(s)) {
-    if (c.level === 'none' || s.first[c.id]) continue
+function stamp(m?: Counted) {
+  const s = own()
+  const all = read()
+  for (const c of statesOf(all)) {
+    if (c.level === 'none' || all.first[c.id]) continue
     const n = m?.did?.[TELLS[c.id]]
     const { mine, theirs } = m?.did ?? {}
     s.first[c.id] = { at: Date.now(), ...(m?.who ? { who: m.who } : {}), ...(n ? { n } : {}), ...(mine !== undefined && theirs !== undefined ? { score: [mine, theirs] } : {}) }
   }
+  write(s)
 }
 
 /** All three of a week's missions, collected. Safe to call again for the same week. */
 export function countWeek(week: number) {
-  const s = read()
-  if (s.weeks.includes(week)) return
+  if (read().weeks.includes(week)) return
+  const s = own()
   s.weeks = [...s.weeks, week]
-  stamp(s)
   write(s)
+  stamp()
   changed()
 }
 
 /** This card has been opened, at the level it's at. */
 export function markOpened(id: string) {
-  const s = read()
-  const c = statesOf(s).find((x) => x.id === id)
+  const c = statesOf(read()).find((x) => x.id === id)
   if (!c || c.opened === c.level) return
+  const s = own()
   s.opened[id] = c.level
   write(s)
   changed()

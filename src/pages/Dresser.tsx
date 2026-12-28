@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Link } from 'react-router-dom'
 import { Chip, ChipStack } from '../components/Chip'
 import { ArrowLeft } from '../components/Icons'
+import { KeepCard, KeepNudge, tapTitle } from '../components/KeepStuff'
 import { CREW_STYLES, priceOf, setCrewLook, useCrewLook, type OpsStyle } from '../components/OpsFace'
 import { PlayerCode } from '../components/PlayerCode'
 import { TopBar } from '../components/TopBar'
@@ -107,6 +108,8 @@ function Dresser({ mode }: { mode: Mode }) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [bought, setBought] = useState(0)
+  const [, letIn] = useState(false)
   const [cheer, setCheer] = useState<{ win: WinId | null; n: number } | null>(null)
   const [flights, setFlights] = useState<Flight[]>([])
   const pile = useRef<HTMLSpanElement>(null)
@@ -268,6 +271,7 @@ function Dresser({ mode }: { mode: Mode }) {
     const res = await t.pay()
     setBusy(false)
     if (res === 'ok') {
+      setBought((n) => n + 1)
       fly(t.price)
       t.use()
       setMood(3)
@@ -337,7 +341,7 @@ function Dresser({ mode }: { mode: Mode }) {
         left={
           <>
             <Link to="/" className="icon-btn" aria-label="All games"><ArrowLeft /></Link>
-            <h1 className="dress-title">{mode === 'shop' ? 'Shop' : 'Locker'}</h1>
+            <h1 className="dress-title" onClick={() => tapTitle() && (play('findBig'), letIn(true))}>{mode === 'shop' ? 'Shop' : 'Locker'}</h1>
           </>
         }
         right={
@@ -406,6 +410,7 @@ function Dresser({ mode }: { mode: Mode }) {
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
             </Link>
           )}
+          <KeepCard />
           {mode === 'shop' && (
             <footer className="dress-foot">
               <p>Looks only. Nothing here helps anyone win.</p>
@@ -416,6 +421,7 @@ function Dresser({ mode }: { mode: Mode }) {
       </main>
 
       <ThrowLayer me="shop" view />
+      <KeepNudge bought={bought} />
       {cheer && <Confetti key={cheer.n} win={cheer.win} />}
       {flights.map((f) => (
         <span key={f.id} className="shop__fly" aria-hidden="true" style={{ left: f.x, top: f.y, '--dx': `${f.dx}px`, '--dy': `${f.dy}px`, animationDelay: `${f.delay}ms` } as CSSProperties}>

@@ -7,6 +7,10 @@ export function load(key: string): string | null {
   }
 }
 
+const savers = new Set<(key: string) => void>()
+/** told whenever something's saved (account.ts passes it on to your other devices) */
+export const onSave = (f: (key: string) => void) => void savers.add(f)
+
 export function save(key: string, value: string | null) {
   try {
     if (value === null) localStorage.removeItem(key)
@@ -14,6 +18,7 @@ export function save(key: string, value: string | null) {
   } catch {
     /* ignore */
   }
+  savers.forEach((f) => f(key))
 }
 
 // Same keys as the legacy site so returning players keep their name and sound setting.
