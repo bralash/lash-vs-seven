@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app'
-import { getAuth, onAuthStateChanged, signInAnonymously } from 'firebase/auth'
-import { getDatabase } from 'firebase/database'
+import { connectAuthEmulator, getAuth, onAuthStateChanged, signInAnonymously } from 'firebase/auth'
+import { connectDatabaseEmulator, getDatabase } from 'firebase/database'
 
 // Public web config for the lash-vs-seven project (recovered from the original site).
 // Web API keys are identifiers, not secrets — access is governed by Realtime DB rules.
@@ -16,6 +16,13 @@ const app = initializeApp({
 
 export const db = getDatabase(app)
 export const auth = getAuth(app)
+
+// For testing only (never set when deploying): VITE_LOCAL_DB=9000 plays against scripts/local-db.mjs on this computer instead of the live database.
+if (import.meta.env.VITE_LOCAL_DB) {
+  const port = Number(import.meta.env.VITE_LOCAL_DB)
+  connectDatabaseEmulator(db, 'localhost', port)
+  connectAuthEmulator(auth, `http://localhost:${port}`, { disableWarnings: true })
+}
 
 let signingIn: Promise<string> | null = null
 

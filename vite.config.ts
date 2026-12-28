@@ -63,7 +63,8 @@ function gamePages(): Plugin {
     configResolved: (c) => void (out = c.build.outDir),
     writeBundle() {
       const home = readFileSync(join(out, 'index.html'), 'utf8')
-      for (const g of GAMES) {
+      const cup = { slug: 'pekacup', name: 'The Peka Cup', title: 'You’re wanted in the Peka Cup', blurb: 'A football knockout for you and your friends. Tap to join, no sign-up.', status: 'live', tagline: '', hidden: false }
+      for (const g of [...GAMES, cup]) {
         if (g.status !== 'live') continue
         let html = home
         const set = (prop: string, value: string) => {
@@ -71,7 +72,7 @@ function gamePages(): Plugin {
           if (next === html) throw new Error(`index.html has no ${prop} to change for ${g.slug}`)
           html = next
         }
-        set('og:title', `Let’s play ${g.name}`)
+        set('og:title', 'title' in g ? g.title : `Let’s play ${g.name}`)
         set('og:description', g.tagline ? `${g.tagline}. Tap to play, no sign-up.` : g.blurb)
         const pic = `invite/${g.slug}.jpg`
         if (existsSync(join('public', pic))) {

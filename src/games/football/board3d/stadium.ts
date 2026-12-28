@@ -158,8 +158,6 @@ export function buildStadium(stage: Stage, world: THREE.Group) {
     for (let k = 0; k < n; k++) {
       // the bakery has every other board
       if ((k + first) % 2 === 0) {
-        g.fillStyle = '#fff6e6'
-        g.fillRect(k * 256, 0, 256, 64)
         paintPeka(stage, s, k * 256, 0, 256, 64)
         continue
       }

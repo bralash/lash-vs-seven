@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { MatchExit, Me } from '../lobby/Lobby'
 import { stillIn, type Room } from '../lobby/rooms'
+import { useCupMatch } from './cup'
 import { Stage } from './EndScene'
 import { useWatching } from './session'
 import { useSoftPage } from './stage'
@@ -24,6 +25,7 @@ export function MatchEnded({ room, me, seats, exit, scoreboard }: Props) {
   const iLeft = room.leftBy === me.id
   const dropped = room.endReason === 'disconnected'
   const watching = useWatching()
+  const cup = useCupMatch()
   // in a staked match, whoever pressed Leave owes whoever's left (a dropped connection voids it)
   const [stakes] = useState(() => stakeResult(room, stillIn(room).filter((p) => p.id !== room.leftBy).map((p) => ({ id: p.id, score: 0 })), me.id, 'A lost connection doesn’t count, so the stake is off'))
   const title = iLeft
@@ -61,6 +63,7 @@ export function MatchEnded({ room, me, seats, exit, scoreboard }: Props) {
           </ul>
         )}
         <div className="end-go">
+          {cup ? <button type="button" className="soft-go" onClick={cup.back}>Back to the cup</button> : <>
           <button type="button" className="soft-go" onClick={exit.now}>
             {watching ? 'Stop watching' : 'New room'}
           </button>
@@ -75,6 +78,7 @@ export function MatchEnded({ room, me, seats, exit, scoreboard }: Props) {
           >
             All games
           </button>
+          </>}
         </div>
       </div>
     </main>

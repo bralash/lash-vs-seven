@@ -10,7 +10,10 @@ import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
 import { ScoreCard } from '../../match/ScoreCard'
 import { useLying } from '../../match/useLying'
+import { useCupMatch } from '../../match/cup'
 import { useSession } from '../../match/session'
+import { useServerOffset } from '../../lib/serverTime'
+import { GOLDEN_MS } from '../../cup/logic'
 import { shareLink, shareMessage } from '../../match/share'
 import type { CardInput } from '../../match/shareCard'
 import type { Seated } from '../../match/types'
@@ -21,7 +24,7 @@ import { OPS_THINK, opsFlick } from './bot'
 import { footballFeats } from './feats'
 import { FRAME_DT, R, simulate, teamOf } from './physics'
 import { PitchBoard, type BoardHandle } from './Board'
-import { GOAL_MS, freshLive, playFlick, type Live } from './rules'
+import { GOAL_MS, SHOT_MS, freshLive, loseTurn, playFlick, type Live } from './rules'
 import '../../styles/football.css'
 
 const GAME = 'football'
@@ -33,6 +36,8 @@ export interface FootballState {
   match: number
   live: Live
   ready?: Record<string, boolean>
+  /** a Peka Cup match: a clock on every shot, and the next goal wins once it's gone on too long */
+  cup?: boolean
 }
 
 export function initialFootballState(target = 3, match = 1): FootballState {
@@ -76,6 +81,42 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   useScrollLock(inMatch)
   const opp = seats[me.seat === 0 ? 1 : 0]
   const awaySecs = useOpponentAway(GAME, room.code, opp, inMatch && !vsOps)
+
+  /* ── in a cup the others are waiting: 30 seconds a shot, and after 8 minutes the next goal wins ── */
+  const offset = useServerOffset()
+  const overtime = () => !!st.cup && !!room.startedAt && Date.now() + offset - room.startedAt > GOLDEN_MS
+  const [golden, setGolden] = useState(overtime)
+  const [secs, setSecs] = useState(SHOT_MS / 1000)
+  const shotN = live.shot?.n ?? 0
+  const lost = live.lost ?? 0
+  // nobody loses a shot while the other phone is away
+  const clock = !!st.cup && inMatch && !rolling && awaySecs === null
+  useEffect(() => {
+    if (!st.cup) return
+    const t = setInterval(() => setGolden(overtime()), 1000)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [st.cup, room.startedAt, offset])
+  useEffect(() => {
+    setSecs(SHOT_MS / 1000)
+    if (!clock) return
+    const from = Date.now()
+    const by = live.turn
+    // the shooter's own phone calls it; if that phone is asleep the other one does, a little later
+    const limit = SHOT_MS + (by === me.seat ? 0 : 4000)
+    const t = setInterval(() => {
+      const gone = Date.now() - from
+      setSecs(Math.max(0, Math.ceil((SHOT_MS - gone) / 1000)))
+      if (gone >= limit && !watching) session.move<Live>((cur) => loseTurn(cur, by, shotN, lost)).catch(() => {})
+    }, 250)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clock, live.turn, shotN, lost, watching])
+  const ticking = clock && secs <= 10
+  useEffect(() => {
+    if (ticking && secs > 0 && live.turn === me.seat && !watching) sound('tick')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ticking, secs])
 
   const board = useRef<BoardHandle>(null)
   useEffect(() => {
@@ -139,7 +180,7 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
     const n = live.shot?.n ?? 0
     const t = setTimeout(() => {
       const f = opsFlick(live.pos, 1, level)
-      session.move<Live>((cur) => ((cur.shot?.n ?? 0) === n ? playFlick(cur, 1, f, st.target) : undefined)).catch(() => {})
+      session.move<Live>((cur) => ((cur.shot?.n ?? 0) === n ? playFlick(cur, 1, f, st.target, overtime()) : undefined)).catch(() => {})
     }, lo + Math.random() * (hi - lo))
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -190,7 +231,7 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
     const { angle, power, off } = pullOf(a)
     if (off) return
     const by = live.turn
-    session.move<Live>((cur) => playFlick(cur, by, { disc: a.disc, angle, power }, st.target)).catch(() => {})
+    session.move<Live>((cur) => playFlick(cur, by, { disc: a.disc, angle, power }, st.target, overtime())).catch(() => {})
   }
 
   /* ── screens ── */
@@ -230,7 +271,9 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
       : myTurn
       ? session.local
         ? `${name(live.turn)}’s turn · ${COLOUR[live.turn].toLowerCase()}`
-        : 'Your turn · pull a disc back, let go'
+        : ticking
+          ? 'Your turn, quick!'
+          : 'Your turn · pull a disc back, let go'
       : watching
         ? `${name(live.turn)}’s shot`
         : `${name(live.turn)} ${vsOps ? 'is lining one up' : 'is lining up a shot'}`
@@ -240,8 +283,8 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
       <div className="mt-hud">
         {card(0)}
         <div className="fbm-to">
-          <span className="label">Goals</span>
-          <span>{seriesLabel(st.target)}</span>
+          <span className="label">{golden ? 'Next goal' : 'Goals'}</span>
+          <span>{golden ? 'wins' : seriesLabel(st.target)}</span>
         </div>
         {card(1)}
       </div>
@@ -265,8 +308,9 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
         )}
         {/* what to do now, under the near end of the pitch; while you pull, how to call it off */}
         {hint && (
-          <p key={hint} className="fbm-hint" role="status">
+          <p key={hint} className={`fbm-hint${ticking ? ' fbm-hint--late' : ''}`} role="status">
             {hint}
+            {ticking && <b aria-hidden="true">{secs}</b>}
           </p>
         )}
       </div>
@@ -280,6 +324,7 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
 /* ── Match results ──────────────────────────────────────────────────── */
 
 function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: FootballState; seats: [Seated | null, Seated | null]; exit: MatchExit }) {
+  const cup = useCupMatch()
   const { play: sound } = useSound()
   const session = useSession(GAME, room.code)
   const s = [st.live.scores.s0, st.live.scores.s1]
@@ -326,6 +371,8 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Footba
     <EndScene
       game={GAME}
       winner={winner}
+      note={cup && `Peka Cup · ${cup.round}`}
+      line={cup && `${s[winner] < st.target ? 'Next goal won it. ' : ''}${iWon && !noYou ? 'You’re' : `${seats[winner]?.name ?? 'They'} is`} ${cup.prize}`}
       party={iWon}
       title={iWon && !noYou ? 'You win' : `${seats[winner]?.name ?? 'They'} wins`}
       cast={
@@ -349,6 +396,7 @@ function Results({ room, me, st, seats, exit }: { room: Room; me: Me; st: Footba
           }}
           onLeave={exit.now}
           watching={session.watching}
+          cup={cup ?? undefined}
         />
       }
     />

@@ -47,7 +47,7 @@ export function setWinPick(id: WinId | null) {
 
 /* ── Flair ── */
 
-export type FlairKind = 'frame' | 'title' | 'gold'
+export type FlairKind = 'frame' | 'title' | 'gold' | 'cup'
 export interface FlairItem {
   id: string
   kind: FlairKind
@@ -69,13 +69,16 @@ export const FLAIR: FlairItem[] = [
   { id: 'tnomercy', kind: 'title', name: 'No Mercy', title: 'No Mercy', price: 300, blurb: 'Over your card, in every match.' },
   { id: 'goldname', kind: 'gold', name: 'Name in gold', price: 500, blurb: 'Your name in shining gold on your card.' },
 ]
-export const flairOf = (id: string) => FLAIR.find((f) => f.id === id)
+/** won, never sold: a small cup beside your name for winning the Peka Cup */
+const CUP: FlairItem = { id: 'pekacup', kind: 'cup', name: 'Peka Cup', price: 0, blurb: 'You won the Peka Cup.' }
+export const flairOf = (id: string) => (id === CUP.id ? CUP : FLAIR.find((f) => f.id === id))
 
 /** what a card wears: one of each kind at most */
 export interface Flair {
   frame?: string
   title?: string
   gold?: boolean
+  cup?: boolean
 }
 /** a sent or stored list ("fkente,tchair,goldname") as flair we still draw, one of each kind */
 export function asFlair(v: unknown): Flair {
@@ -85,6 +88,7 @@ export function asFlair(v: unknown): Flair {
     if (!f) continue
     if (f.kind === 'frame') out.frame ??= f.id
     else if (f.kind === 'title') out.title ??= f.title
+    else if (f.kind === 'cup') out.cup = true
     else out.gold = true
   }
   return out

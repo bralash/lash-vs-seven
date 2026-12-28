@@ -6,6 +6,7 @@ import { PokeOps } from '../components/PokeOps'
 import { BOT_SEAT } from './bot'
 import { HeadSpot } from './HeadSpot'
 import type { CardProps } from './ScoreCard'
+import { MiniCup } from '../cup/art'
 import { useVsOps } from './session'
 import { castOf, type StageInfo } from './stage'
 import { useCardFace } from './useCardFace'
@@ -51,7 +52,7 @@ export function Stander({ p, you, value, meta, stage }: CardProps & { stage: Sta
       </div>
       <div className={`end-block${flair.frame ? ` mt-score--frame mt-score--${flair.frame}` : ''}`}>
         {flair.title && <span className="end-block__title">{flair.title}</span>}
-        <span className={`end-block__name${flair.gold ? ' end-block__name--gold' : ''}`}><span className={flair.gold ? 'mt-score__name--gold' : undefined}>{you ? 'You' : p.name}</span></span>
+        <span className={`end-block__name${flair.gold ? ' end-block__name--gold' : ''}`}><span className={flair.gold ? 'mt-score__name--gold' : undefined}>{you ? 'You' : p.name}</span>{flair.cup && <MiniCup />}</span>
         <span className="end-block__n">{value}</span>
         {meta !== undefined && <span className="end-block__meta">{meta}</span>}
         {ult?.charged && !gone && <span className="end-block__ult">Ultimate ready</span>}

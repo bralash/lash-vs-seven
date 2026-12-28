@@ -4,16 +4,19 @@
 //
 //   node scripts/test-rules.mjs
 //
+// Or against scripts/local-db.mjs, before deploying them: TEST_DB=http://localhost:9000 node scripts/test-rules.mjs
+//
 // Needs Anonymous sign-in enabled in Firebase Auth.
 
 const API_KEY = 'AIzaSyByYiN4eBZtRSTwaB3H64djW_lXpifVaqY'
-const DB = 'https://lash-vs-seven-default-rtdb.firebaseio.com'
+const DB = process.env.TEST_DB ?? 'https://lash-vs-seven-default-rtdb.firebaseio.com'
+const SIGN_IN = process.env.TEST_DB ? `${process.env.TEST_DB}/` : 'https://'
 const GAME = 'wordhunt'
 const CODE = 'QZQZ'
 const ROOM = `matches/${GAME}/${CODE}`
 
 async function anon() {
-  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${API_KEY}`, {
+  const r = await fetch(`${SIGN_IN}identitytoolkit.googleapis.com/v1/accounts:signUp?key=${API_KEY}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ returnSecureToken: true }),
@@ -24,7 +27,7 @@ async function anon() {
 }
 
 async function dropUser(u) {
-  await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${API_KEY}`, {
+  await fetch(`${SIGN_IN}identitytoolkit.googleapis.com/v1/accounts:delete?key=${API_KEY}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ idToken: u.token }),
@@ -56,6 +59,10 @@ const [host, guest, stranger, third] = await Promise.all([anon(), anon(), anon()
 const H = host.uid
 const G = guest.uid
 const T = third.uid
+// a drawn cup can't be deleted for a day, so each run makes its own
+const CUPCODE = `QZ${Array.from({ length: 2 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')}`
+const CUP = `cups/${CUPCODE}`
+const CROOM = `matches/football/${CUPCODE}` // a match in the cup
 const MROOM = `matches/spar/QZQX` // a room for up to three
 
 try {
@@ -274,7 +281,51 @@ try {
   await expect('third drops out; the last one ends it', true, call(guest, 'PUT', `${MROOM}/out/${T}`, 'dropped'))
   await expect('guest ends the match', true, call(guest, 'PATCH', MROOM, { status: 'abandoned', leftBy: T, endReason: 'disconnected', endedAt: SERVER_TS }))
   await expect('a player deletes the abandoned room', true, call(third, 'DELETE', MROOM))
+
+  // ── the Peka Cup: joining, the draw, matches, results ─────────────────
+  const entry = (name, seat) => ({ name, seat, online: true, at: SERVER_TS })
+  const join = (u, name, seat) => call(u, 'PATCH', CUP, { [`seats/${seat}`]: u.uid, [`players/${u.uid}`]: entry(name, seat) })
+  const tie = (a, b) => ({ a, b, at: SERVER_TS })
+  await expect('someone makes a cup in another name', false, call(stranger, 'PUT', CUP, { code: CUPCODE, hostId: H, createdAt: SERVER_TS, seats: { 0: H }, players: { [H]: entry('Lash', 0) } }))
+  await expect('host makes a cup', true, call(host, 'PUT', CUP, { code: CUPCODE, hostId: H, createdAt: SERVER_TS, seats: { 0: H }, players: { [H]: entry('Lash', 0) } }))
+  await expect('guest takes a taken place', false, join(guest, 'Seven', 0))
+  await expect('guest joins', true, join(guest, 'Seven', 1))
+  await expect('guest takes a second place', false, call(guest, 'PUT', `${CUP}/seats/2`, G))
+  await expect('guest makes the draw', false, call(guest, 'PATCH', CUP, { slots: [G, 'ops1', H, 'ops2'], drawnAt: SERVER_TS }))
+  await expect('host draws somebody who never joined', false, call(host, 'PATCH', CUP, { slots: [G, 'ops1', H, T], drawnAt: SERVER_TS }))
+  await expect('third joins', true, join(third, 'Esi', 2))
+  await expect('a match before the draw', false, call(host, 'PUT', `${CUP}/ties/r0m0`, tie(H, G)))
+  await expect('guest closes the cup', false, call(guest, 'DELETE', CUP))
+  await expect('host makes the draw', true, call(host, 'PATCH', CUP, { slots: [H, G, T, 'ops1'], drawnAt: SERVER_TS }))
+  await expect('host draws again', false, call(host, 'PATCH', CUP, { slots: [G, 'ops1', H, T], drawnAt: SERVER_TS }))
+  await expect('stranger joins after the draw', false, join(stranger, 'Kofi', 3))
+  await expect('guest gives up their place after the draw', false, call(guest, 'PATCH', CUP, { 'seats/1': null, [`players/${G}`]: null }))
+  await expect('host closes the cup after the draw', false, call(host, 'DELETE', CUP))
+  await expect('stranger writes a match down', false, call(stranger, 'PUT', `${CUP}/ties/r0m0`, tie(H, G)))
+  await expect('a match written down with its winner', false, call(guest, 'PUT', `${CUP}/ties/r0m0`, { ...tie(H, G), w: G, s: [0, 3], how: 'played' }))
+  await expect('any player writes a match down', true, call(third, 'PUT', `${CUP}/ties/r0m0`, tie(H, G)))
+  await expect('guest says they won before playing', false, call(guest, 'PATCH', `${CUP}/ties/r0m0`, { w: G, s: [0, 3], how: 'played' }))
+  await expect('guest says nobody turned up, straight away', false, call(guest, 'PATCH', `${CUP}/ties/r0m0`, { w: G, s: [0, 0], how: 'toss' }))
+  await call(host, 'PUT', CROOM, { game: 'football', code: CUPCODE, status: 'waiting', hostId: H, createdAt: SERVER_TS, seats: { s0: H }, players: { [H]: { name: 'Lash', seat: 0, online: true, joinedAt: SERVER_TS } } })
+  await expect('guest points the match at a room that isn’t theirs', false, call(guest, 'PUT', `${CUP}/ties/r0m0/room`, CUPCODE))
+  await expect('third (not in this match) sets its room', false, call(third, 'PUT', `${CUP}/ties/r0m0/room`, CUPCODE))
+  await expect('host sets the match’s room', true, call(host, 'PUT', `${CUP}/ties/r0m0/room`, CUPCODE))
+  await expect('host claims a no-show before three minutes', false, call(host, 'PATCH', `${CUP}/ties/r0m0`, { w: H, s: [0, 0], how: 'walk' }))
+  await call(guest, 'PUT', `${CROOM}/seats/s1`, G)
+  await call(guest, 'PUT', `${CROOM}/players/${G}`, { name: 'Seven', seat: 1, online: true, joinedAt: SERVER_TS })
+  await call(host, 'PATCH', CROOM, { status: 'playing', startedAt: SERVER_TS, state: { live: { scores: { s0: 0, s1: 3 }, result: { winner: 1 } } } })
+  await expect('host says they won a match they lost', false, call(host, 'PATCH', `${CUP}/ties/r0m0`, { w: H, s: [3, 0], how: 'played' }))
+  await expect('stranger writes the result', false, call(stranger, 'PATCH', `${CUP}/ties/r0m0`, { w: G, s: [0, 3], how: 'played' }))
+  await expect('third puts themself through in it', false, call(third, 'PATCH', `${CUP}/ties/r0m0`, { w: T, s: [0, 3], how: 'played' }))
+  await expect('any player writes the real result', true, call(third, 'PATCH', `${CUP}/ties/r0m0`, { w: G, s: [0, 3], how: 'played' }))
+  await expect('host changes the result', false, call(host, 'PATCH', `${CUP}/ties/r0m0`, { w: H, s: [3, 0], how: 'played' }))
+  await expect('host deletes a match', false, call(host, 'DELETE', `${CUP}/ties/r0m0`))
+  await expect('host adds a junk field to the cup', false, call(host, 'PUT', `${CUP}/junk`, 1))
+  await expect('stranger with the code watches the cup', true, call(stranger, 'GET', CUP))
+  await expect('stranger lists every cup', false, call(stranger, 'GET', 'cups'))
 } finally {
+  await call(guest, 'PATCH', CROOM, { status: 'abandoned', leftBy: G, endReason: 'left', endedAt: SERVER_TS }).catch(() => {})
+  await call(host, 'DELETE', CROOM).catch(() => {})
   await call(host, 'DELETE', ROOM).catch(() => {})
   await call(host, 'DELETE', `matches/${GAME}/QZQY`).catch(() => {})
   await call(host, 'DELETE', MROOM).catch(() => {})

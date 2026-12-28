@@ -56,6 +56,7 @@ import { ThrowLayer, throwsIn } from '../match/Throws'
 import { UltEarn, UltLayer } from '../match/Ultimates'
 import { VoiceNotes } from '../match/Voice'
 import { useRoom } from './useRoom'
+import { CupDoor } from '../cup/art'
 import { touchProfile } from '../lib/profile'
 import { playedGame } from '../lib/recent'
 
@@ -380,7 +381,10 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
   const ground = ICONS[game.slug]?.bg ?? '#fff0c4'
   useAboveKeyboard('.lb', 'form')
   usePageColour(soft ? '#fffaec' : PLACES[game.slug] ?? ground)
-  useLayoutEffect(() => document.documentElement.style.setProperty('--ground', ground), [ground])
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty('--ground', ground)
+    document.documentElement.style.setProperty('--beyond', PLACES[game.slug] ?? ground)
+  }, [ground, game.slug])
 
   let screen: ReactNode
   if (local) {
@@ -577,7 +581,7 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
 
 /* ── Name field shared by start + invite screens ────────────────────────── */
 
-function useSavedName() {
+export function useSavedName() {
   const [name, setName] = useState(() => load(KEYS.name) ?? '')
   const commit = () => {
     const clean = name.trim().slice(0, 16)
@@ -590,7 +594,7 @@ function useSavedName() {
   return { name, setName, commit }
 }
 
-function NameField({ value, onChange, autoFocus, placeholder = 'Player 1', label = 'Your name' }: { value: string; onChange: (v: string) => void; autoFocus?: boolean; placeholder?: string; label?: string }) {
+export function NameField({ value, onChange, autoFocus, placeholder = 'Player 1', label = 'Your name' }: { value: string; onChange: (v: string) => void; autoFocus?: boolean; placeholder?: string; label?: string }) {
   return (
     <label className="lb-field">
       <span>{label}</span>
@@ -600,7 +604,7 @@ function NameField({ value, onChange, autoFocus, placeholder = 'Player 1', label
 }
 
 /** Joining with a code: the same four bits of paper the host's room shows, blank until you type on them. */
-function CodeField({ value, busy, disabled, onChange, onSubmit }: { value: string; busy: boolean; disabled: boolean; onChange: (v: string) => void; onSubmit: () => void }) {
+export function CodeField({ value, busy, disabled, say = 'Join a room', onChange, onSubmit }: { value: string; busy: boolean; disabled: boolean; say?: string; onChange: (v: string) => void; onSubmit: () => void }) {
   return (
     <form
       className={`lb-join${busy ? ' lb-join--busy' : ''}`}
@@ -612,7 +616,7 @@ function CodeField({ value, busy, disabled, onChange, onSubmit }: { value: strin
       {/* it joins by itself; the button is for trying again, or for adding a name after the code */}
       {value.length === CODE_LENGTH && !disabled
         ? <button type="submit" className="lb-soft lb-join__go">Join</button>
-        : <span className="lb-join__say">{busy ? 'Joining…' : 'Join a room'}<small>{busy ? 'Finding your friend' : 'Type their code'}</small></span>}
+        : <span className="lb-join__say">{busy ? 'Joining…' : say}<small>{busy ? 'Finding your friend' : 'Type their code'}</small></span>}
       {/* one real box lies over the papers, so pasting and the phone's keyboard work as usual */}
       <span className="lb-join__papers">
         {Array.from({ length: CODE_LENGTH }, (_, i) => (
@@ -627,7 +631,7 @@ function CodeField({ value, busy, disabled, onChange, onSubmit }: { value: strin
             if (box.selectionStart === box.selectionEnd && box.selectionEnd !== box.value.length) box.setSelectionRange(box.value.length, box.value.length)
           }}
           readOnly={disabled}
-          aria-label={`Join a room: type its code, ${CODE_LENGTH} letters`}
+          aria-label={`${say}: type its code, ${CODE_LENGTH} letters`}
           inputMode="text"
           enterKeyHint="go"
           autoCapitalize="characters"
@@ -743,6 +747,7 @@ function StartScreen({
             {onWatch && watchable && watchable === code && (
               <button type="button" className="lb-soft lb-soft--big" onClick={() => onWatch(watchable, commit())}>Watch instead</button>
             )}
+            {game.slug === 'football' && <CupDoor />}
             {(onLocal || onBot) && (
               <div className="lb-doors">
                 {onBot && (
@@ -1120,9 +1125,9 @@ function WaitingRoom({
 }
 
 /** the room's code, on four bits of paper */
-export const Code = ({ code }: { code: string }) => (
-  <div className="lb-code" role="img" aria-label={`Room code ${code.split('').join(' ')}`}>
-    Room
+export const Code = ({ code, label = 'Room' }: { code: string; label?: string }) => (
+  <div className="lb-code" role="img" aria-label={`${label} code ${code.split('').join(' ')}`}>
+    {label}
     <div aria-hidden="true">{code.split('').map((ch, i) => <span key={i} style={{ animationDelay: `${i * 70}ms` }}>{ch}</span>)}</div>
   </div>
 )

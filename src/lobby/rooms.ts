@@ -123,7 +123,7 @@ const myLook = (withFlair: boolean): MyLook => {
  * deployed rules (Hulkops before his rules went out) then just means a random face, never a room you
  * can't make or join. Flair goes on player entries only (watchers have no score card).
  */
-async function withMyLook(write: (look: MyLook) => Promise<unknown>, withFlair = true) {
+export async function withMyLook(write: (look: MyLook) => Promise<unknown>, withFlair = true) {
   const look = myLook(withFlair)
   const tries: MyLook[] = [look]
   // rules from before flair: drop it; from before the wardrobe: keep the face, drop what it wears; then drop the face too
@@ -144,7 +144,7 @@ export const roomPath = (game: string, code: string) => `matches/${game}/${code}
 const roomRef = (game: string, code: string) => ref(db, roomPath(game, code))
 const at = (game: string, code: string, rest: string) => ref(db, `${roomPath(game, code)}/${rest}`)
 
-function randomCode() {
+export function randomCode() {
   return Array.from({ length: CODE_LENGTH }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('')
 }
 
@@ -435,18 +435,19 @@ function myRooms(): MyRoom[] {
   }
 }
 
-function rememberRoom(game: string, code: string) {
+/** `game` 'cup': a Peka Cup rather than a match. */
+export function rememberRoom(game: string, code: string) {
   save(MINE_KEY, JSON.stringify([...myRooms(), { game, code, at: Date.now() }].slice(-50)))
 }
 
-async function cleanUpMyOldRooms() {
+export async function cleanUpMyOldRooms() {
   const now = Date.now()
   const all = myRooms()
   // a little margin over a day so a slightly fast device clock can't ask before the rules allow it
   const old = all.filter((r) => now - r.at > STALE_MS + 10 * 60 * 1000)
   if (!old.length) return
   save(MINE_KEY, JSON.stringify(all.filter((r) => !old.includes(r))))
-  await Promise.all(old.map((r) => remove(roomRef(r.game, r.code)).catch(() => {})))
+  await Promise.all(old.map((r) => remove(r.game === 'cup' ? ref(db, `cups/${r.code}`) : roomRef(r.game, r.code)).catch(() => {})))
 }
 
 /** Calls `fn` with whether this device is connected to the database (false while offline or reconnecting). */

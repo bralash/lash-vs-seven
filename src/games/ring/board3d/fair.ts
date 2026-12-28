@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Stage } from '../../../match/board3d/stage'
-import { paintPeka } from '../../../match/board3d/peka'
+import { PEKA_BOARD, paintPeka } from '../../../match/board3d/peka'
 
 /*
  * Where Ring Dash is run: a funfair, from a bright afternoon round to the next morning. The longer a run lasts the
@@ -109,7 +109,7 @@ export function buildFair(stage: Stage) {
     const { g, t } = s
     g.scale(2, 2)
     const peka = word === 'Peka'
-    g.fillStyle = peka ? '#fff6e6' : '#2a1746'
+    g.fillStyle = peka ? PEKA_BOARD : '#2a1746'
     g.beginPath()
     g.roundRect(0, 0, 256, 64, 16)
     g.fill()

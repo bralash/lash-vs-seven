@@ -40,7 +40,12 @@ export interface Live {
   /** every goal so far (missing until the first: the database drops empty lists) */
   goals?: Goal[]
   result?: { winner: Seat } | null
+  /** in a cup, shots lost to the clock so far (so every phone knows a new turn has begun) */
+  lost?: number
 }
+
+/** in a cup: how long you have for a shot */
+export const SHOT_MS = 30_000
 
 export const other = (s: Seat) => (s === 0 ? 1 : 0) as Seat
 
@@ -51,8 +56,14 @@ export function freshLive(first: Seat): Live {
 /** Is the ball in `seat`'s own half? (Seat 0 defends the bottom.) */
 export const inOwnHalf = (pos: Pos, seat: Seat) => (seat === 0 ? pos[BALL * 2 + 1] > LENGTH / 2 : pos[BALL * 2 + 1] < LENGTH / 2)
 
-/** `by` flicks. Returns the next state, or undefined when it isn't theirs to play. */
-export function playFlick(l: Live, by: Seat, flick: Flick, target: number): Live | undefined {
+/** `by` ran out of time on the turn that began after shot `n` with `lost` turns gone: it passes to the other side. */
+export function loseTurn(l: Live, by: Seat, n: number, lost: number): Live | undefined {
+  if (l.result || l.turn !== by || (l.shot?.n ?? 0) !== n || (l.lost ?? 0) !== lost) return undefined
+  return { ...l, turn: other(by), lost: lost + 1 }
+}
+
+/** `by` flicks. Returns the next state, or undefined when it isn't theirs to play. `golden`: the next goal wins, whatever the score. */
+export function playFlick(l: Live, by: Seat, flick: Flick, target: number, golden = false): Live | undefined {
   if (l.result || l.turn !== by || teamOf(flick.disc) !== by) return undefined
   const from = l.pos
   const out = simulate(from, flick)
@@ -62,7 +73,7 @@ export function playFlick(l: Live, by: Seat, flick: Flick, target: number): Live
   const scorer: Seat = out.goal === 'top' ? 0 : 1
   const scores = { ...l.scores, [`s${scorer}`]: l.scores[`s${scorer}`] + 1 } as Live['scores']
   const goal: Goal = { for: scorer, by, score: [scores.s0, scores.s1], ...(scorer === by && inOwnHalf(from, by) ? { long: true } : {}) }
-  const won = scores[`s${scorer}`] >= target
+  const won = golden || scores[`s${scorer}`] >= target
   return {
     ...l,
     pos: won ? out.end : kickoff(),

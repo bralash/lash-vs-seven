@@ -62,6 +62,7 @@ const routes: RouteObject[] = [
   { path: '/cards', ...game(() => import('./pages/Cards'), 'CardsPage') },
   { path: '/status', ...game(() => import('./pages/Status'), 'StatusPage') },
   { path: '/wallpapers', ...game(() => import('./pages/Wallpapers'), 'WallpapersPage') },
+  { path: '/pekacup', ...game(() => import('./cup/PekaCup'), 'PekaCup') },
   { path: '/hills', element: <HillsPage /> },
   // its old name
   { path: '/tower', element: <Navigate to="/hills" replace /> },

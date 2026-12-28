@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildCrowd, type Fan } from '../../../match/board3d/crowd'
 import type { Stage } from '../../../match/board3d/stage'
 import { FLOOR } from './court'
-import { paintPeka, pekaSign } from '../../../match/board3d/peka'
+import { PEKA_BOARD, paintPeka, pekaSign } from '../../../match/board3d/peka'
 
 /*
  * Where it's played: a night market. Stalls lit from inside, bulbs strung across, and a crowd of folded-paper
@@ -98,7 +98,7 @@ export function buildMarket(stage: Stage) {
     const sign = sheet(512, 128)
     const { g } = sign
     const peka = name === 'PEKA'
-    g.fillStyle = peka ? '#fff6e6' : '#1c1512'
+    g.fillStyle = peka ? PEKA_BOARD : '#1c1512'
     g.fillRect(0, 0, 512, 128)
     if (peka) paintPeka(stage, sign, 0, 0, 512, 128)
     else {

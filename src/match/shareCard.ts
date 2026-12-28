@@ -73,7 +73,7 @@ export interface CardInput {
 const W = 1080
 const H = 1350
 
-const C = {
+export const C = {
   ink: '#1c1512',
   mute: '#6b5f55',
   sheet: '#fffaec',
@@ -98,7 +98,7 @@ type Of<K extends CardDetail['kind']> = Extract<CardDetail, { kind: K }>
 
 const font = (size: number, weight = 800) => `${weight} ${size}px ${FONT}`
 
-function rounded(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string) {
+export function rounded(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string) {
   ctx.beginPath()
   ctx.moveTo(x + r, y)
   ctx.arcTo(x + w, y, x + w, y + h, r)
@@ -109,7 +109,7 @@ function rounded(ctx: Ctx, x: number, y: number, w: number, h: number, r: number
   ctx.fillStyle = fill
   ctx.fill()
 }
-function shape(ctx: Ctx, points: number[][], fill: string) {
+export function shape(ctx: Ctx, points: number[][], fill: string) {
   ctx.beginPath()
   points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
   ctx.closePath()
@@ -153,7 +153,7 @@ function line(ctx: Ctx, points: number[][], width: number, colour: string) {
 /* ── words ── */
 
 interface Words { weight?: number; align?: CanvasTextAlign; /** shrink to this width, then cut short */ width?: number; min?: number }
-function text(ctx: Ctx, s: string, x: number, y: number, size: number, colour: string, { weight = 800, align = 'left', width, min = 18 }: Words = {}) {
+export function text(ctx: Ctx, s: string, x: number, y: number, size: number, colour: string, { weight = 800, align = 'left', width, min = 18 }: Words = {}) {
   const set = () => {
     ctx.font = font(size, weight)
     // big letters sit closer together, as on the page
@@ -266,7 +266,7 @@ function sun(ctx: Ctx, x: number, y: number) {
 }
 
 /** the site's logo (components/Logo) */
-function logo(ctx: Ctx, x: number, y: number, size: number) {
+export function logo(ctx: Ctx, x: number, y: number, size: number) {
   const turn = (deg: number) => {
     ctx.translate(50, 50)
     ctx.rotate((deg * Math.PI) / 180)

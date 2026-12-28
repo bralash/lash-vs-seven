@@ -16,6 +16,7 @@ import { CornerTiles } from './Corner'
 import '../styles/home.css'
 import '../styles/homepage.css'
 import '../styles/status.css'
+import { CupStrip } from '../cup/art'
 import { GameIcon, Mark3D } from './home/icons'
 import { AmpeScene, ChessScene, SparScene } from './home/scenes'
 
@@ -90,6 +91,8 @@ export function Home() {
             })}
           </ul>
         </section>
+
+        <CupStrip />
 
         <div className="home-tiles">
           <Again />

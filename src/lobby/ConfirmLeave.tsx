@@ -15,6 +15,8 @@ interface Props {
   stake?: string
   /** a Tower floor still being played: leaving loses it (and a heart) */
   tower?: boolean
+  /** a cup match: whoever's left goes through */
+  cup?: boolean
   onStay: () => void
   onLeave: () => void
 }
@@ -22,7 +24,7 @@ interface Props {
 /** How long the destructive button stays inert, so a double-tap on "Leave" can't confirm by accident. */
 const ARM_MS = 400
 
-export function ConfirmLeave({ kind, other, carryOn, stake, tower, onStay, onLeave }: Props) {
+export function ConfirmLeave({ kind, other, carryOn, stake, tower, cup, onStay, onLeave }: Props) {
   const [armed, setArmed] = useState(false)
   useEffect(() => {
     const t = setTimeout(() => setArmed(true), ARM_MS)
@@ -49,7 +51,7 @@ export function ConfirmLeave({ kind, other, carryOn, stake, tower, onStay, onLea
       ? {
           title: 'Leave the match?',
           body:
-            (carryOn ? `${them} will play on without you, and you can’t come back into this match.` : `This ends the match for ${them} too.`) +
+            (cup ? `${them} goes through and you’re out of the cup.` : carryOn ? `${them} will play on without you, and you can’t come back into this match.` : `This ends the match for ${them} too.`) +
             (stake ? ` It counts as a loss, so you’ll owe ${stake}.` : ''),
           stay: 'Keep playing',
           leave: 'Leave match',

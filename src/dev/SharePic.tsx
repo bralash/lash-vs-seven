@@ -5,6 +5,7 @@ import { PAPER } from '../components/crew/paper'
 import { PaperFigure } from '../components/crew/paper/kit'
 import { gameBySlug } from '../games/registry'
 import { ICONS } from '../pages/home/icons'
+import { PEKA_LOGO, Trophy } from '../cup/art'
 
 /*
  * Dev-only (route: /dev/sharepic): the pictures that carry the logo outside the app.
@@ -14,6 +15,7 @@ import { ICONS } from '../pages/home/icons'
  *   The card stays inside the middle 80%, since phones cut icons to their own shape.
  * - /dev/sharepic?game=ludo at 1200×630 → public/invite/ludo.jpg, what a link to that game shows.
  *   scripts/invite-pics.mjs makes them all (every new game needs one).
+ * - /dev/sharepic?game=pekacup → public/invite/pekacup.jpg, for a link to the Peka Cup.
  * To redo one of the others: open it at that size in headless Chrome and screenshot it.
  */
 const full: CSSProperties = { position: 'fixed', inset: 0, zIndex: 99, overflow: 'hidden', background: '#ffc93c' }
@@ -28,6 +30,7 @@ export default function SharePic() {
       </main>
     )
   }
+  if (params.get('game') === 'pekacup') return <CupPic />
   const game = gameBySlug(params.get('game') ?? '')
   const icon = game && ICONS[game.slug]
   const side = (who: 'bot' | 'die', mood: 'win' | 'lose', colour: string, top: string, x: 'left' | 'right') => (
@@ -61,6 +64,25 @@ export default function SharePic() {
             <span style={{ marginTop: 18, fontSize: 37, fontWeight: 700, letterSpacing: '-.025em' }}>Pick a game. Settle it.</span>
           </>
         )}
+      </div>
+    </main>
+  )
+}
+
+function CupPic() {
+  return (
+    <main data-ready style={{ ...full, width: 1200, height: 630, background: '#8e1414', color: '#fffaf0', fontFamily: '"Bricolage Grotesque", sans-serif', textAlign: 'center' }}>
+      <style>{'*, *::before, *::after { animation: none !important; transition: none !important; } .pic-mini { width: 48px; height: 48px } .pic-cup svg { width: 100%; height: auto; display: block }'}</style>
+      <svg viewBox="0 0 1200 630" style={{ position: 'absolute', inset: 0 }} fill="#fff" opacity=".07">
+        {Array.from({ length: 16 }, (_, i) => <path key={i} d="M600 230L1500 130V330Z" transform={`rotate(${i * 22.5} 600 230)`} />)}
+      </svg>
+      <div style={{ position: 'absolute', left: 30, bottom: -8, width: 262 }}><PaperFigure who={PAPER.goat} mood="win" plain still /></div>
+      <div style={{ position: 'absolute', right: 30, bottom: -8, width: 262 }}><PaperFigure who={PAPER.brute} mood="win" plain still /></div>
+      <div style={{ position: 'relative', display: 'grid', justifyItems: 'center', paddingTop: 34 }}>
+        <img src={PEKA_LOGO} alt="" style={{ display: 'block', height: 150 }} />
+        <span className="pic-cup" style={{ width: 190, marginTop: 14 }}><Trophy /></span>
+        <b style={{ marginTop: 14, font: '800 92px/1 "Bricolage Grotesque"', letterSpacing: '-.045em', whiteSpace: 'nowrap' }}>The Peka Cup</b>
+        <span style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 12, fontSize: 32, fontWeight: 700, letterSpacing: '-.025em' }}><LogoMark className="pic-mini" />Football, on Lash vs Seven</span>
       </div>
     </main>
   )

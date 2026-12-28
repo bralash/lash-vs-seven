@@ -3,6 +3,7 @@ import { PAPER } from '../components/crew/paper'
 import { PaperFigure } from '../components/crew/paper/kit'
 import { HeadSpot } from './HeadSpot'
 import { useScoreMood } from './looks'
+import { MiniCup } from '../cup/art'
 import { OnStage } from './stage'
 import { Stander } from './Stander'
 import { ULTS, ultOf } from './Ultimates'
@@ -55,7 +56,7 @@ function Card({ p, you, active, turn, score, value, meta }: CardProps) {
         {flair.title && <span className="mt-score__title">{flair.title}</span>}
         <span className="mt-score__n">{value}</span>
         <span className="mt-score__text">
-          <span className={`mt-score__name${flair.gold ? ' mt-score__name--gold' : ''}`}>{you ? 'You' : p.name}</span>
+          <span className={`mt-score__name${flair.gold ? ' mt-score__name--gold' : ''}`}>{you ? 'You' : p.name}{flair.cup && <MiniCup />}</span>
           {!p.online ? <span className="mt-score__meta">away</span> : meta !== undefined && <span className="mt-score__meta">{meta}</span>}
         </span>
         {ult && (

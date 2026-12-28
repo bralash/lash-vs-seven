@@ -1,4 +1,5 @@
 import { ShareResult } from './ShareResult'
+import type { CupMatch } from './cup'
 import type { CardInput } from './shareCard'
 
 interface Props {
@@ -16,13 +17,23 @@ interface Props {
   onLeave: () => void
   /** a watcher shares the result but has no rematch to ask for */
   watching?: boolean
+  /** part of a cup: back to the bracket, no rematch */
+  cup?: CupMatch
 }
 
 /**
  * The one row of actions under every result: share (icon) beside the rematch button.
  * Leaving mid-series is the top bar's Leave; once the other player is gone the rematch button becomes the way out.
  */
-export function ResultActions({ card, message, again = 'Play again', oppName = 'Opponent', imReady, oppReady, oppGone, onReady, onLeave, watching }: Props) {
+export function ResultActions({ card, message, again = 'Play again', oppName = 'Opponent', imReady, oppReady, oppGone, onReady, onLeave, watching, cup }: Props) {
+  if (cup) {
+    return (
+      <div className="mt-result-actions">
+        <ShareResult card={card} message={message} />
+        <button type="button" className="soft-go" onClick={cup.back}>Back to the cup</button>
+      </div>
+    )
+  }
   if (watching) {
     return (
       <div className="mt-result-actions" aria-live="polite">

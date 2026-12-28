@@ -11,6 +11,7 @@ const SITE = process.env.SITE ?? 'http://localhost:5173'
 const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const asked = process.argv.slice(2)
 const todo = GAMES.filter((g) => (asked.length ? asked.includes(g.slug) : g.status === 'live' && !g.hidden)).map((g) => g.slug)
+if (!asked.length || asked.includes('pekacup')) todo.push('pekacup')
 
 mkdirSync('public/invite', { recursive: true })
 const profile = mkdtempSync(join(tmpdir(), 'invite-pics-'))

@@ -200,6 +200,21 @@ export function payOut(r: Result) {
     .catch(() => {})
 }
 
+/** Winning the Peka Cup: this many chips for every real person who was in it, once a cup. */
+export const CUP_PAY = 25
+export function payCup(cup: string, chips: number) {
+  signIn()
+    .then((uid) =>
+      runTransaction(ref(db, `wallets/${uid}`), (cur: Wallet | null) => {
+        const w: Wallet = cur ?? { chips: 0 }
+        const key = `cup:${cup}`
+        if (w.paid?.[key]) return
+        return { ...w, chips: (w.chips ?? 0) + chips, paid: { ...w.paid, [key]: { d: today(), t: chips } } }
+      }),
+    )
+    .catch(() => {})
+}
+
 /** My balance, live (null until it's known). */
 export function useChips(): number | null {
   const [chips, setChips] = useState<number | null>(null)
