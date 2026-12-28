@@ -1,24 +1,10 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEventHandler, type ReactNode, type Ref } from 'react'
+import { useImperativeHandle, useLayoutEffect, useRef, type PointerEventHandler, type ReactNode, type Ref } from 'react'
 import { preload3D, useScene3D } from '../../match/board3d/useScene3D'
 import { FlatTable, type FlatHandle } from './Table'
 import type { Sink, Spot, Strike, View } from './ways'
 
 const load = () => import('./board3d/scene')
 export const preloadPool = () => preload3D(load)
-
-/** The table lies across a wide screen and stands up a tall one: the bigger way round for either. */
-const WIDE = '(orientation: landscape)'
-export function useLying() {
-  const [lying, setLying] = useState(() => matchMedia(WIDE).matches)
-  useEffect(() => {
-    const m = matchMedia(WIDE)
-    const on = () => setLying(m.matches)
-    on()
-    m.addEventListener('change', on)
-    return () => m.removeEventListener('change', on)
-  }, [])
-  return lying
-}
 
 export interface BoardHandle {
   /** where every ball is right now */

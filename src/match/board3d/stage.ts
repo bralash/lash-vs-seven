@@ -28,6 +28,8 @@ export interface StageLook {
   corners: THREE.Vector3[]
   /** the board stands up (connect four) instead of lying flat */
   upright?: boolean
+  /** the game moves the camera itself, before every frame (`aspect`: the shape of its place on the page); `from` and `corners` don't matter then */
+  own?: (camera: THREE.PerspectiveCamera, now: number, aspect: number) => void
 }
 export type Stage = Awaited<ReturnType<typeof createStage>>
 
@@ -143,6 +145,8 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
     if (last) cope(now - last)
     if (finished) return
     last = now
+    // (a scene that never rests has to notice for itself that its place on the page has moved)
+    if (drawn % 20 === 1 && where() !== placed) fit()
     let busy = step(now)
     if (aimCamera(now)) busy = true
     // the gap before a drowsy frame says nothing about how fast this phone is
@@ -152,7 +156,7 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
     raf = busy === true ? requestAnimationFrame(tick) : 0
     if (busy === 'idle') nap = setTimeout(wake, IDLE_MS)
   }
-  function wake() {
+  function wake(): void {
     if (raf || finished) return
     // the page may have moved the board's place without resizing it
     if (where() !== placed) return fit()
@@ -184,6 +188,12 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
   }
   /** puts the camera where it should be by now; true while it's still moving */
   function aimCamera(now: number) {
+    if (look3d.own) {
+      look3d.own(camera, now, shape)
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      return false
+    }
     let busy = false
     if (flight) {
       const k = Math.min(1, Math.max(0, (now - flight.at) / flight.dur))
@@ -223,6 +233,7 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
   }
   const slot = host.parentElement!
   let placed = ''
+  let shape = 1
   const boxes = () => {
     const c = canvas.getBoundingClientRect()
     const s = slot.getBoundingClientRect()
@@ -231,11 +242,19 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
   function where() {
     return Object.values(boxes()).map(Math.round).join()
   }
-  function fit() {
+  function fit(): void {
     const { w: W, h: H, x: left, y: top, sw: w, sh: h } = boxes()
     placed = where()
     if (!W || !H || !w || !h) return
     renderer.setSize(W, H, false)
+    shape = w / h
+    if (look3d.own) {
+      camera.aspect = shape
+      camera.setViewOffset(w, h, -left, -top, W, H)
+      aimCamera(performance.now())
+      renderer.render(scene, camera)
+      return wake()
+    }
     from.set(...(W > H * 1.2 && look3d.fromWide ? look3d.fromWide : look3d.from)).normalize()
     // aim at the board's own place first, then widen the view to the whole screen round it
     camera.clearViewOffset()
@@ -300,6 +319,7 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
 
   return {
     calm,
+    camera,
     scene,
     keep,
     put,

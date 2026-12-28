@@ -142,4 +142,27 @@ html:has(.ampe-stage) .lobby > .topbar { position: relative; z-index: 2; }
   pointer-events: none;
 }
 
-/* results */
+/* the school yard in 3D fills the screen; .ampe-yard marks where the two stand, their names under them */
+.ampe-yard { position: absolute; inset: 238px 0 max(84px, env(safe-area-inset-bottom)); width: min(100%, 62svh); margin-inline: auto; display: grid; grid-template-columns: 1fr 1fr; align-items: end; justify-items: center; pointer-events: none; }
+.ampe-yard__view { position: fixed; inset: 0; background: #eec38a; }
+.ampe-yard__view > canvas { display: block; width: 100%; height: 100%; animation: fade .5s ease both; }
+.ampe-yard--flat > .ampe-yard__view { visibility: hidden; }
+.ampe--3d .ampe-stage { background: #eec38a; }
+.ampe-yard > .ampe-tag { position: relative; translate: 0 6px; }
+.play .ampe-yard > .ampe-tag:not(.ampe-tag--lead) { background: #fffaf0eb; color: #1c1512; }
+.ampe--3d .ampe-word { top: 256px; z-index: 1; color: #fffaf0; -webkit-text-stroke: 8px #1c1512; paint-order: stroke fill; }
+.ampe--3d .ampe-word--kick { color: #ffd23f; }
+.ampe--3d .ampe-banner { top: 252px; }
+.play:has(.ampe--3d) .topbar__title { padding: 6px 14px 8px; border-radius: 99px; background: #fffaf0eb; color: #1c1512; }
+html:has(.ampe--3d) .play .topbar .icon-btn, .play .ampe--3d .ampe-to { background: #fffaf0eb; }
+/* a phone on its side: the scores in the top corners, the two of them between */
+@media (max-height: 520px) and (orientation: landscape) {
+  .ampe--3d .ampe-hint { width: max-content; max-width: 94%; }
+  .ampe-yard { inset: 74px 0 54px; width: min(100%, 360px); }
+  .ampe--3d { width: 100%; max-width: none; }
+  .ampe--3d > .mt-hud { position: fixed; top: 58px; left: 12px; right: 12px; width: auto; display: flex; justify-content: space-between; pointer-events: none; }
+  .ampe--3d > .mt-hud > .mt-score { flex: 0 0 176px; }
+  .ampe--3d > .mt-hud .ampe-to { display: none; }
+  .ampe--3d > .ampe-status { position: fixed; top: 10px; left: 50%; translate: -50% 0; width: auto; min-height: 36px; }
+  .ampe--3d .ampe-word, .ampe--3d .ampe-banner { top: 82px; }
+}

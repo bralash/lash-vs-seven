@@ -19,6 +19,7 @@ import { useOpponentAway } from '../../match/useOpponentAway'
 import { useRivalry } from '../../match/useRivalry'
 import { REVEAL_WAIT_MS, SHOW_MS, beatOf, commitOf, freshLive, honest, key, lockIn, newSalt, opsFoot, revealIn, type AmpeLive, type Foot, type Reveal, type Seat } from './engine'
 import { ampeFeats } from './feats'
+import { Yard } from './Yard'
 import orangeSheet from './sprites/player.webp'
 import blueSheet from './sprites/player-blue.webp'
 import '../../styles/ampe.css'
@@ -132,6 +133,7 @@ export function AmpeMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   /** your feet so far (Ops reads them) */
   const history = useRef<Foot[]>([])
   const figEls = useRef<(HTMLDivElement | null)[]>([null, null])
+  const [yard, setYard] = useState<'coming' | '3d' | 'flat'>('coming')
   const wordEl = useRef<HTMLParagraphElement>(null)
   const [banner, setBanner] = useState<{ text: string; mine: boolean; n: number } | null>(null)
 
@@ -221,6 +223,7 @@ export function AmpeMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     seen.current = last.n
     const lead = (s: Seat) => (s === mine ? 'you' : oppName)
     const iWon = last.winner === mine
+    if (last.feet[0] || last.feet[1]) sound('kick')
     sound(last.winner === -1 ? 'tick' : iWon ? 'find' : 'error')
     const feetSaid = last.why === 'match' ? 'Same foot' : last.why === 'apart' ? 'Different feet' : null
     let text: string
@@ -297,15 +300,16 @@ export function AmpeMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
 
   const iLead = live.leader === mine
   const myPick = picked && picked.n === live.n ? picked.foot : 0
+  const tag = (s: Seat) => <p className={`ampe-tag${live.leader === s ? ' ampe-tag--lead' : ''}`}>{live.leader === s ? `${nameOf(s)} lead${s === mine ? '' : 's'}` : nameOf(s)}</p>
   const figure = (s: Seat) => (
     <div className={`ampe-spot ampe-spot--${s === mine ? 'me' : 'them'}`}>
-      <p className={`ampe-tag${live.leader === s ? ' ampe-tag--lead' : ''}`}>{live.leader === s ? `${nameOf(s)} lead${s === mine ? '' : 's'}` : nameOf(s)}</p>
+      {tag(s)}
       <div ref={(el) => void (figEls.current[s === mine ? 0 : 1] = el)} className="ampe-fig" style={{ backgroundImage: `url(${s === 0 ? orangeSheet : blueSheet})` }} aria-hidden="true" />
     </div>
   )
 
   return (
-    <main className="ampe">
+    <main className={`ampe${yard === 'flat' ? '' : ' ampe--3d'}`}>
       <div className="mt-hud">
         {card(0)}
         <div className="ampe-to">
@@ -326,16 +330,24 @@ export function AmpeMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         }}
       >
         <p ref={wordEl} className="ampe-word" aria-live="off" />
-        <div className="ampe-floor" data-ult-board>
-          {figure(mine)}
-          {figure(theirs)}
-        </div>
-        <span className={`ampe-side ampe-side--l${myPick === -1 ? ' ampe-side--on' : ''}`} aria-hidden="true">
-          L
-        </span>
-        <span className={`ampe-side ampe-side--r${myPick === 1 ? ' ampe-side--on' : ''}`} aria-hidden="true">
-          R
-        </span>
+        <Yard
+          read={() => ({ t: now(), live, mine, pick: myPick })}
+          players={[seats[mine], seats[theirs]]}
+          onYard={setYard}
+          flat={
+            <>
+              <div className="ampe-floor" data-ult-board>
+                {figure(mine)}
+                {figure(theirs)}
+              </div>
+              <span className={`ampe-side ampe-side--l${myPick === -1 ? ' ampe-side--on' : ''}`} aria-hidden="true">L</span>
+              <span className={`ampe-side ampe-side--r${myPick === 1 ? ' ampe-side--on' : ''}`} aria-hidden="true">R</span>
+            </>
+          }
+        >
+          {tag(mine)}
+          {tag(theirs)}
+        </Yard>
         {banner && (
           <div key={banner.n} className={`ampe-banner${banner.mine ? ' ampe-banner--mine' : ''}`} aria-hidden="true">
             {banner.text}

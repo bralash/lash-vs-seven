@@ -58,6 +58,8 @@ import {
   type Spot,
 } from './engine'
 import { HowTo } from './HowTo'
+import { Park, type ParkHandle } from './Park'
+import type { KickView } from './board3d/scene'
 import { shootoutFeats } from './feats'
 import keeperOrange from './sprites/keeper.webp'
 import keeperBlue from './sprites/keeper-blue.webp'
@@ -286,16 +288,22 @@ export function ShootoutMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
 
   // the clock the scene is drawn at
   const [t, setT] = useState(() => now())
+  /** the park: the 3D one draws itself (so this page only needs to keep up with the words), the flat one every frame */
+  const [park, setPark] = useState<'coming' | '3d' | 'flat'>('coming')
+  const parkRef = useRef<ParkHandle>(null)
+  const hearNow = useRef<(at: number) => void>(() => {})
   useEffect(() => {
     if (showResults) return
     let raf = 0
     const frame = () => {
-      setT(now())
+      const at = now()
+      hearNow.current(at)
+      setT((was) => (park === 'flat' || Math.abs(at - was) > 70 ? at : was))
       raf = requestAnimationFrame(frame)
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
-  }, [showResults, now])
+  }, [showResults, now, park])
 
   const [howTo, setHowTo] = useState(() => vsOps && load(HOWTO_KEY) !== 'seen')
 
@@ -365,7 +373,7 @@ export function ShootoutMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
     if (!r) return { x: 50, y: H / 2 }
     return { x: ((cx - r.left) / r.width) * 100, y: ((cy - r.top) / r.height) * H }
   }
-  const metresPerPx = () => 9.5 / Math.max(320, Math.min(window.innerWidth, 640))
+  const metresPerPx = () => parkRef.current?.perPx() ?? 9.5 / Math.max(320, Math.min(window.innerWidth, 640))
 
   const onDown = (e: React.PointerEvent) => {
     e.preventDefault()
@@ -376,6 +384,11 @@ export function ShootoutMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
       return
     }
     // in goal: the spot you tapped (above the middle of the goal is high)
+    if (parkRef.current) {
+      const s = parkRef.current.spot(e.clientX, e.clientY)
+      if (s !== null) pickDive(s)
+      return
+    }
     const w = toWorld(e.clientX, e.clientY)
     const [, midY] = project('keeper', 0, GOAL_H / 2, 0)
     const [postX] = project('keeper', GOAL_W, 0, 0)
@@ -500,7 +513,7 @@ export function ShootoutMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
 
   // sounds: the whistle, the boot on the ball, the ball arriving (net, gloves, woodwork) and the crowd, full time
   const heard = useRef({ whistle: -1, strike: live.last?.strike ?? 0, land: live.last?.n ?? -1, over: over })
-  useEffect(() => {
+  hearNow.current = (t) => {
     const h = heard.current
     const k = live.last
     if (live.start && t >= live.start && h.whistle !== live.n && !over) {
@@ -530,7 +543,7 @@ export function ShootoutMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
       h.over = true
       sound('fullTime')
     }
-  }, [t, live.start, live.strike, live.n, live.last, over, sound])
+  }
 
   /* ── screens ── */
 
@@ -571,6 +584,30 @@ export function ShootoutMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   const sudden = Math.min(taken[0], taken[1]) >= KICKS
   const myDive = !last && dived && dived.n === live.n ? dived.spot : null
   const picking = !last && !over && !iShoot && !!live.start && t >= live.start && !struck
+
+  /** the kick as the 3D park draws it, at this very moment */
+  const read = (): KickView => {
+    const at = now()
+    const k = live.last && (!live.start || at < live.start || over) ? live.last : null
+    const hit = !!live.strike && at >= live.strike
+    const o = opsShotRef.current
+    const early = easyTells && opsKeep.current?.n === live.n && !k && live.start && at >= live.start + 900 ? opsKeep.current.spot : null
+    return {
+      t: at,
+      last: k,
+      kt: k ? k.strike + replayMs(k, at - k.strike) : at,
+      strike: live.strike ?? 0,
+      cam: k || hit || !iShoot ? 'keeper' : 'shooter',
+      shooter: k ? k.shooter : shooter,
+      dive: !k && !iShoot && dived && dived.n === live.n ? dived.spot : null,
+      zones: !k && !over && !iShoot && !!live.start && at >= live.start && !hit,
+      aim: aim.current && !k ? sway(aim.current.x, aim.current.y, at) : null,
+      giveaway: early,
+      // (his left is the right of the picture from in front)
+      tell: easyTells && shooter === theirs && o?.n === live.n && Math.abs(o.x) > 1 / 3 ? -Math.sign(o.x) : 0,
+      winner: live.result?.winner ?? null,
+    }
+  }
 
   const lostMatch = (s: Seat) => over && live.result?.winner !== s
   /** the replay's clock: the same as t, but slowed through the end of a close call's flight */
@@ -661,7 +698,7 @@ export function ShootoutMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   else status = struck ? '' : t >= live.start && live.start ? 'In goal · tap where you’ll dive' : `${oppName} is up to shoot`
 
   return (
-    <main className="so">
+    <main className={`so${park === 'flat' ? '' : ' so--3d'}`}>
       <div className="mt-hud">
         {card(0)}
         <div className="so-round">
@@ -675,6 +712,12 @@ export function ShootoutMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
       </p>
 
       <div className={`so-stage${slowMo ? ' so-stage--slow' : ''}`} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+        <Park
+          ref={parkRef}
+          read={read}
+          players={seats}
+          onPark={setPark}
+          flat={
         <div ref={worldEl} className="so-world" style={{ aspectRatio: `100 / ${H}` }} data-ult-board>
           <svg className="so-scene" viewBox={`0 0 100 ${H}`} aria-label={cam === 'keeper' ? 'The goal, from behind the keeper' : 'The goal, from behind the ball'}>
             {cam === 'keeper' ? (
@@ -693,6 +736,8 @@ export function ShootoutMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
             )}
           </svg>
         </div>
+          }
+        />
 
         {banner && (
           <div key={banner.n} className={`so-banner${bannerMine ? ' so-banner--mine' : ''}`} aria-hidden="true">

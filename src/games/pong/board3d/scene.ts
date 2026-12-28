@@ -1,11 +1,12 @@
 import * as THREE from 'three'
+import type { Costume } from '../../../match/board3d/figure'
 import { createStage } from '../../../match/board3d/stage'
 import type { Side } from '../../pingpong/engine'
 import type { Flight, Lane } from '../engine'
 import type { Act, Phase } from '../PongMatch'
 import { D, FLOOR, W, buildTable } from './court'
 import { NIGHT, buildMarket, type Mood } from './market'
-import { buildPlayer, type Costume, type Doing } from './player'
+import { buildPlayer, type Doing } from './player'
 
 /*
  * Ping Pong at a real table. It draws whatever `read` says is happening, every frame, and decides nothing: who

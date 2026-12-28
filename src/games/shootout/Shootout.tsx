@@ -1,12 +1,15 @@
+import { useEffect } from 'react'
 import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
 import { ShootoutMatch, initialShootoutState } from './ShootoutMatch'
 import { ShootoutDemo } from './HowTo'
+import { preloadPark } from './Park'
 import { shootoutBrain, shootoutSense } from './bot'
 
 const game = gameBySlug('shootout')!
 
 export function Shootout() {
+  useEffect(preloadPark, [])
   return (
     <Lobby
       game={game}

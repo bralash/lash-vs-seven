@@ -1,11 +1,14 @@
+import { useEffect } from 'react'
 import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
+import { preloadTrack } from './Track'
 import { dashBrain, dashSense } from './bot'
 import { DashMatch, initialDashState } from './DashMatch'
 
 const game = gameBySlug('dash')!
 
 export function Dash() {
+  useEffect(preloadTrack, [])
   return (
     <Lobby
       game={game}

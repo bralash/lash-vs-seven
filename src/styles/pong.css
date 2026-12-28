@@ -317,9 +317,6 @@ html:has(.pong-lesson) .react__pop--ops { display: none; }
 .pong-court__view { position: fixed; inset: 0; background: #1d1540; }
 .pong-court__view > canvas { display: block; width: 100%; height: 100%; animation: fade .5s ease both; }
 .pong-court--flat > .pong-court__view { visibility: hidden; }
-.pong-court__faces { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-/* the back of a head is the same head without its face */
-.pong-court__faces [data-face='back'] g:has(> .crew-gaze), .pong-court__faces [data-face='back'] circle { display: none; }
 .play:has(.pong-stage[data-3d]) .topbar__title { padding: 6px 14px 8px; border-radius: 99px; background: #fffaf0eb; color: #1c1512; }
 .pong-stage[data-3d] > .pong-call { top: 86%; padding: 6px 14px 7px; border: 0; border-radius: 99px; font: 700 15px/1.2 var(--display); }
 @media (max-height: 520px) { .pong-court { inset: 60px 0 8px; } }

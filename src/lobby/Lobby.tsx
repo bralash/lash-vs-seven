@@ -137,7 +137,7 @@ interface LeaveGuard {
 }
 
 /** games played in a 3D place that fills the screen: the colour at its edges, for the phone's own bars */
-const PLACES: Record<string, string> = { chess: '#0b0705', oware: '#a8683f', checkers: '#a98f6f', battleship: '#1d6d92', connect4: '#7a4a28', spar: '#1c2752', uno: '#e3bd84', quoridor: '#b86238', ludo: '#7a4128', ring: '#58a9dc', pool: '#1f0b16', memory: '#c08a55', pong: '#1d1540', dotrush: '#e09a2c' }
+const PLACES: Record<string, string> = { chess: '#0b0705', oware: '#a8683f', checkers: '#a98f6f', battleship: '#1d6d92', connect4: '#7a4a28', spar: '#1c2752', uno: '#e3bd84', quoridor: '#b86238', ludo: '#7a4128', ring: '#58a9dc', pool: '#1f0b16', memory: '#c08a55', pong: '#1d1540', dotrush: '#e09a2c', football: '#7fc7a4', shootout: '#c9683f', ampe: '#eec38a', dash: '#f3ecd0' }
 
 export function Lobby({ game, renderGame, initialState, option, bot, sense, rulesDemo }: Props) {
   const [params, setParams] = useSearchParams()

@@ -9,6 +9,7 @@ import { EndScene } from '../../match/EndScene'
 import { MatchEnded } from '../../match/MatchEnded'
 import { ResultActions } from '../../match/ResultActions'
 import { ScoreCard } from '../../match/ScoreCard'
+import { useLying } from '../../match/useLying'
 import { useSession } from '../../match/session'
 import { shareLink, shareMessage } from '../../match/share'
 import type { CardInput } from '../../match/shareCard'
@@ -18,8 +19,8 @@ import { useOpponentAway } from '../../match/useOpponentAway'
 import { useRivalry } from '../../match/useRivalry'
 import { OPS_THINK, opsFlick } from './bot'
 import { footballFeats } from './feats'
-import { BALL, BODIES, BR, FRAME_DT, LENGTH, R, WIDTH, simulate, teamOf } from './physics'
-import { Ball, Disc, PitchArt, S, VH, VW, X, Y } from './Pitch'
+import { FRAME_DT, R, simulate, teamOf } from './physics'
+import { PitchBoard, type BoardHandle } from './Board'
 import { GOAL_MS, freshLive, playFlick, type Live } from './rules'
 import '../../styles/football.css'
 
@@ -56,13 +57,17 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   const name = (s: Seat) => (mine(s) ? 'You' : (seats[s]?.name ?? (s === 0 ? 'Player 1' : 'Player 2')))
   // online, the second player sees the pitch turned round, so they too attack up the screen
   const flip = !session.local && !watching && me.seat === 1
-  const vx = (x: number) => (flip ? WIDTH - x : x)
-  const vy = (y: number) => (flip ? LENGTH - y : y)
+  const lying = useLying()
 
   /* ── the flick that just came in plays out on screen before anything else changes ── */
   const [settled, setSettled] = useState<number | undefined>(live.shot?.n)
   const [goalFlash, setGoalFlash] = useState<number | null>(null)
   const rolling = !!live.shot && live.shot.n !== settled
+  const rollingNow = useRef(rolling)
+  rollingNow.current = rolling
+  /** the score, without a goal that's still on its way in */
+  const scores = useRef(live.scores)
+  if (!rolling || goalFlash !== null) scores.current = live.scores
   const seriesOver = !!live.result
   const showResults = useHold(seriesOver && !rolling, 600)
   const abandoned = room.status === 'abandoned'
@@ -72,12 +77,9 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   const opp = seats[me.seat === 0 ? 1 : 0]
   const awaySecs = useOpponentAway(GAME, room.code, opp, inMatch && !vsOps)
 
-  const bodyEls = useRef<(SVGGElement | null)[]>([])
-  const place = (p: ArrayLike<number>) => {
-    for (let i = 0; i < BODIES; i++) bodyEls.current[i]?.setAttribute('transform', `translate(${X(vx(p[i * 2]))} ${Y(vy(p[i * 2 + 1]))})`)
-  }
+  const board = useRef<BoardHandle>(null)
   useEffect(() => {
-    if (!rolling) place(live.pos)
+    if (!rolling) board.current?.bodies(live.pos, false)
   })
 
   useEffect(() => {
@@ -93,15 +95,18 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
     const tick = (now: number) => {
       const t = Math.max(0, (now - t0) / 1000)
       const k = Math.min(out.frames.length - 1, Math.floor(t / FRAME_DT))
-      place(out.frames[k])
+      const p = out.frames[k]
+      board.current?.bodies(p, true)
       while (e < out.events.length && out.events[e].t <= t) {
         const ev = out.events[e++]
         if (ev.k === 'goal') {
           sound('net')
           sound('roar')
+          board.current?.goal(ev.end, ev.end === 'top' ? 0 : 1, p[20])
           setGoalFlash(shot.n)
           continue
         }
+        if (ev.k === 'hit') board.current?.knock(ev.x, ev.y, ev.speed)
         if (now - lastSound < 45) continue
         lastSound = now
         if (ev.k === 'post') sound('post')
@@ -142,7 +147,6 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
 
   /* ── flicking: put a finger on one of your discs, pull back, let go ── */
   const myTurn = inMatch && !watching && !rolling && (session.local ? true : live.turn === me.seat) && !(vsOps && live.turn !== 0)
-  const svg = useRef<SVGSVGElement>(null)
   const [aim, setAimState] = useState<{ disc: number; x: number; y: number } | null>(null)
   const aimRef = useRef(aim)
   const setAim = (a: typeof aim) => {
@@ -152,13 +156,7 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   useEffect(() => setAim(null), [myTurn])
 
   /** a finger on the pitch, in pitch units */
-  const toPitch = (e: { clientX: number; clientY: number }) => {
-    const el = svg.current
-    const m = el?.getScreenCTM()
-    if (!el || !m) return null
-    const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())
-    return { x: vx((q.x - X(0)) / S), y: vy((q.y - Y(0)) / S) }
-  }
+  const toPitch = (e: { clientX: number; clientY: number }) => board.current?.at(e.clientX, e.clientY) ?? null
   const onDown = (e: ReactPointerEvent) => {
     const t = toPitch(e)
     if (!myTurn || !t) return
@@ -197,7 +195,7 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
 
   /* ── screens ── */
   const card = (s: Seat) => (
-    <ScoreCard p={seats[s]} you={mine(s)} active={session.local && inMatch && live.turn === s} turn={inMatch && !rolling && live.turn === s} value={live.scores[`s${s}`]} meta={COLOUR[s]} />
+    <ScoreCard p={seats[s]} you={mine(s)} active={session.local && inMatch && live.turn === s} turn={inMatch && !rolling && live.turn === s} value={scores.current[`s${s}`]} meta={COLOUR[s]} />
   )
 
   if (abandoned && !seriesOver) {
@@ -222,8 +220,7 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
   const lastGoal = live.goals?.[live.goals.length - 1]
   const flash = goalFlash !== null && lastGoal ? (lastGoal.for !== lastGoal.by ? `Own goal! ${name(lastGoal.for)} score${mine(lastGoal.for) ? '' : 's'}` : `Goal! ${name(lastGoal.for)}`) : null
   const aiming = aim && pullOf(aim)
-  const ad = aiming && { x: Math.cos(aiming.angle), y: Math.sin(aiming.angle) }
-  const aimer = aim && { x: live.pos[aim.disc * 2], y: live.pos[aim.disc * 2 + 1] }
+  const pull = aim && aiming ? { disc: aim.disc, ...aiming } : null
   const hint = rolling || !inMatch
     ? null
     : aiming
@@ -239,7 +236,7 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
         : `${name(live.turn)} ${vsOps ? 'is lining one up' : 'is lining up a shot'}`
 
   return (
-    <main className="fbm screen-in">
+    <main className="fbm">
       <div className="mt-hud">
         {card(0)}
         <div className="fbm-to">
@@ -250,45 +247,23 @@ export function FootballMatch({ room, me, exit }: { room: Room; me: Me; exit: Ma
       </div>
 
       <div className="fbm-stage">
-        <svg
-          ref={svg}
-          className="fbm-pitch"
-          viewBox={`0 0 ${VW} ${VH}`}
-          data-ult-board
-          aria-label="The pitch"
+        <PitchBoard
+          ref={board}
+          way={{ lying, flip }}
+          ready={myTurn ? live.turn : null}
+          pull={pull}
+          busy={() => aimRef.current !== null || rollingNow.current}
           onPointerDown={onDown}
           onPointerMove={onMove}
           onPointerUp={onUp}
           onPointerCancel={() => setAim(null)}
-        >
-          <PitchArt />
-
-          {/* the pull: a ring round the disc that grows, and a dotted line the way it'll go */}
-          {aimer && aiming && ad && !aiming.off && (
-            <g pointerEvents="none" className="fbm-aim">
-              <line
-                x1={X(vx(aimer.x))}
-                y1={Y(vy(aimer.y))}
-                x2={X(vx(aimer.x + ad.x * (R + 0.08 + aiming.power * 0.45)))}
-                y2={Y(vy(aimer.y + ad.y * (R + 0.08 + aiming.power * 0.45)))}
-              />
-              <circle cx={X(vx(aimer.x))} cy={Y(vy(aimer.y))} r={(R + 0.02 + aiming.power * 0.05) * S} className={aiming.power > 0.9 ? 'fbm-aim__full' : ''} />
-            </g>
-          )}
-
-          {Array.from({ length: BODIES }, (_, i) => (
-            <g key={i} ref={(el) => void (bodyEls.current[i] = el)} className={i === BALL ? undefined : `fbm-disc${myTurn && teamOf(i) === live.turn && !aim ? ' fbm-disc--go' : ''}`}>
-              {i === BALL ? <Ball r={BR * S} /> : <Disc seat={teamOf(i)} r={R * S} />}
-              {i !== BALL && myTurn && teamOf(i) === live.turn && !aim && <circle r={R * S + 5} className="fbm-ready" />}
-            </g>
-          ))}
-        </svg>
+        />
         {flash && (
           <p key={goalFlash} className="fbm-goal" role="status">
             {flash}
           </p>
         )}
-        {/* what to do now, over the near end of the pitch; while you pull, how to call it off */}
+        {/* what to do now, under the near end of the pitch; while you pull, how to call it off */}
         {hint && (
           <p key={hint} className="fbm-hint" role="status">
             {hint}

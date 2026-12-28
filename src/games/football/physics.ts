@@ -51,7 +51,7 @@ export interface Flick {
 }
 
 export type Ev =
-  | { t: number; k: 'hit'; speed: number; ball: boolean }
+  | { t: number; k: 'hit'; speed: number; ball: boolean; x: number; y: number }
   | { t: number; k: 'wall'; speed: number }
   | { t: number; k: 'post'; speed: number }
   | { t: number; k: 'goal'; end: 'top' | 'bottom' }
@@ -139,6 +139,9 @@ export function simulate(start: Pos, flick: Flick): Outcome {
           goalAt = t
           events.push({ t, k: 'goal', end: goal })
         }
+        // once it's in it stays in
+        if (goal === 'top' && y > -r) (y = -r), (vy = 0)
+        if (goal === 'bottom' && y < LENGTH + r) (y = LENGTH + r), (vy = 0)
       }
       // the posts
       for (const px of POSTS)
@@ -189,7 +192,7 @@ export function simulate(start: Pos, flick: Flick): Outcome {
         v[i * 2 + 1] -= imp * mj * ny
         v[j * 2] += imp * mi * nx
         v[j * 2 + 1] += imp * mi * ny
-        events.push({ t, k: 'hit', speed: rel, ball: i === BALL || j === BALL })
+        events.push({ t, k: 'hit', speed: rel, ball: i === BALL || j === BALL, x: p[i * 2] + nx * radius(i), y: p[i * 2 + 1] + ny * radius(i) })
         moving = true
       }
     if (n % STEPS_PER_FRAME === 0) frames.push(p.slice())

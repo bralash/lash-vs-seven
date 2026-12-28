@@ -128,4 +128,31 @@ html:has(.dash-stage) .topbar__title { color: var(--dash-ink, var(--ink-soft)); 
   text-align: center;
 }
 
-/* results */
+/* the race in 3D fills the screen; .dash-track marks where the runners go, everything else floats over it */
+.dash-track { position: absolute; inset: 216px 0 70px; }
+.dash-track__view { position: fixed; inset: 0; background: var(--dash-bg, #f3ecd0); pointer-events: none; }
+.dash-track__view > canvas { display: block; width: 100%; height: 100%; animation: fade .5s ease both; }
+.dash-track--flat > .dash-track__view { visibility: hidden; }
+.play .dash--3d .dash-pad { height: auto; bottom: 14px; border: 0; background: none; }
+.dash--3d .dash-pad__word { display: none; }
+.dash--3d .dash-over { position: fixed; inset: 230px 0 auto; height: 0; pointer-events: none; }
+.dash--3d .dash-over > .dash-banner { top: 0; translate: -50% 0; }
+/* how far each of you is, on a line to the flag */
+.dash > .dash-bar { position: relative; width: min(300px, 74%); height: 8px; margin-top: 2px; border-radius: 9px; background: #fffaf0eb; }
+.dash-bar::after { content: ''; position: absolute; right: -7px; top: -9px; width: 13px; height: 13px; border-radius: 2px 7px 7px 2px; background: #ffc531; border-left: 3px solid #1c1512; }
+.dash-bar i { position: absolute; top: 50%; width: 17px; height: 17px; translate: -50% -50%; border-radius: 50%; border: 3px solid #fffaf0; box-shadow: 0 1px 0 2px #1c151226; }
+.play:has(.dash--3d) .topbar__title { padding: 6px 14px 8px; border-radius: 99px; background: #fffaf0eb; color: #1c1512; }
+/* solid, so they read over any scene */
+.dash .dash-status:not([class*='--']) { background: #fffaf0eb; color: #1c1512; opacity: 1; }
+html:has(.dash--3d) .play .topbar .icon-btn, .play .dash--3d .dash-to { background: #fffaf0eb; }
+/* a phone on its side: the scores in the top corners, the race between and under them */
+@media (max-height: 520px) and (orientation: landscape) {
+  .dash-track { inset: 70px 0 6px; }
+  .dash--3d { width: 100%; max-width: none; }
+  .dash--3d > .mt-hud { position: fixed; top: 58px; left: 12px; right: 12px; width: auto; display: flex; justify-content: space-between; pointer-events: none; }
+  .dash--3d > .mt-hud > .mt-score { flex: 0 0 150px; }
+  .dash--3d > .mt-hud .dash-to { display: none; }
+  .dash--3d > .dash-status { position: fixed; top: 10px; left: 50%; translate: -50% 0; width: auto; height: 34px; }
+  .dash--3d > .dash-bar { position: fixed; top: 54px; left: 50%; translate: -50% 0; margin: 0; }
+  .dash--3d .dash-over { inset: 84px 0 auto; }
+}

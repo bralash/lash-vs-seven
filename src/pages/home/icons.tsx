@@ -45,6 +45,7 @@ export const ICONS: Record<string, { bg: string; art: ReactNode }> = {
   shootout: { bg: '#7fd0a8', art: <><path d="M7 38V11h34v27" {...none} strokeWidth="3.5" /><path d="M7 20h34M7 29h34M16 11v27M25 11v27M34 11v27" {...none} strokeWidth="1.2" /><circle cx="29" cy="34" r="8" fill={W} /><path d="M29 30l4 3-1.500 4.500h-5L25 33z" fill={K} strokeWidth="1" /></> },
   pong: { bg: '#ff9a7c', art: <><path d="M26 30l10 11" {...none} strokeWidth="7" /><circle cx="19" cy="21" r="13" fill={O} /><path d="M10 31l19-6" {...none} />{dot(38, 13, 4.500, W)}</> },
   pool: { bg: '#8fd4ff', art: <><circle cx="24" cy="24" r="17" fill={K} /><circle cx="24" cy="21" r="8" fill={W} /><text x="24" y="25.5" textAnchor="middle" fontSize="12" fontWeight="800" fill={K} stroke="none">8</text></> },
+  dash: { bg: '#a9dcf5', art: <><path d="M5 43V33h17v10zM29 43V27h14v16z" fill={G} /><path d="M36 27V8" {...none} /><path d="M36 8l-12 4.500L36 17z" fill={Y} /><path d="M10 27c2-9 8-13 14-11" {...none} strokeDasharray="1 5" />{dot(12, 27, 5.500, O)}</> },
   football: { bg: '#7fd0a8', art: <><circle cx="16" cy="16" r="9" fill={B} /><circle cx="34" cy="32" r="8" fill={W} /><path d="M34 28l4 3-1.500 4.500h-5L30 31z" fill={K} strokeWidth="1" /><path d="M23 21l5 5" {...none} strokeDasharray="1 5" /></> },
   golf: { bg: '#ffc531', art: <><ellipse cx="24" cy="38" rx="17" ry="5" fill={G} /><path d="M27 38V7" {...none} /><path d="M27 8l13 5-13 6z" fill={O} />{dot(14, 35, 3.500, W)}</> },
 }

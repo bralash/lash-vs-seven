@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { FACES, type Costume, type Face } from '../../../match/board3d/figure'
 import type { Stage } from '../../../match/board3d/stage'
 import type { Side } from '../../pingpong/engine'
 import { FLOOR, buildBat } from './court'
@@ -8,13 +9,6 @@ import { FLOOR, buildBat } from './court'
  * run, reach and swing. You play facing away; at the end of a point you turn round.
  */
 
-export type Face = 'back' | 'idle' | 'win' | 'sulk' | 'ouch' | 'shock'
-export const FACES: Face[] = ['back', 'idle', 'win', 'sulk', 'ouch', 'shock']
-export interface Costume {
-  shades: readonly string[]
-  hand?: string
-  heads: Record<Face, HTMLImageElement>
-}
 
 /** what they're up to this frame */
 export interface Doing {

@@ -57,6 +57,8 @@ export interface Scene {
   rings?: Ring[]
   cannons?: Cannon[]
   portals: { a: { x: number; y: number }; b: { x: number; y: number } }[]
+  /** drums on the ground: run onto one and it throws you up, with a jump still to use in the air */
+  pads?: { x: number; y: number }[]
   /** the posts: where a restart puts you (the first is the start) */
   checks: number[]
   stars: { x: number; y: number }[]
@@ -65,7 +67,7 @@ export interface Scene {
 
 const PAPER = { bg: '#f3ead8', ink: '#121016', accent: '#ffd23f', saw: '#e8291c', grain: 'rgba(18,16,22,.08)' }
 
-export const SCENES: Scene[] = [
+const SHORT: Scene[] = [
   {
     name: 'Paper',
     theme: PAPER,
@@ -234,6 +236,72 @@ export const SCENES: Scene[] = [
   },
 ]
 
+/** what each scene has on top, put in before its last stretch (x from where that begins); `len` is how much longer it gets */
+const EXTRA: (Pick<Scene, 'plats' | 'saws' | 'checks' | 'stars'> & Partial<Pick<Scene, 'rings' | 'pads' | 'portals'>> & { len: number })[] = [
+  {
+    len: 1400,
+    plats: [{ x1: 0, x2: 260, y: 250 }, { x1: 390, x2: 640, y: 130 }, { x1: 730, x2: 960, y: 250 }, { x1: 1050, x2: 1300, y: 210 }],
+    pads: [{ x: 215, y: 250 }],
+    saws: [{ x: 850, y: 234, r: 16 }, { x: 1180, y: 194, r: 16, bob: 60 }],
+    checks: [0, 730],
+    stars: [{ x: 330, y: 50 }, { x: 1005, y: 130 }],
+  },
+  {
+    len: 1420,
+    plats: [{ x1: 0, x2: 220, y: 220 }, { x1: 320, x2: 420, y: 180 }, { x1: 520, x2: 620, y: 150 }, { x1: 740, x2: 980, y: 110 }, { x1: 1070, x2: 1320, y: 250 }],
+    pads: [{ x: 585, y: 150 }],
+    saws: [{ x: 880, y: 94, r: 16 }],
+    rings: [{ x: 1200, y: 240, r: 46, spikes: 3, spin: 1.7 }],
+    checks: [0, 740],
+    stars: [{ x: 680, y: -10 }, { x: 1025, y: 60 }],
+  },
+  {
+    len: 1460,
+    plats: [{ x1: 0, x2: 240, y: 250 }, { x1: 340, x2: 580, y: 300 }, { x1: 720, x2: 920, y: 190 }, { x1: 1140, x2: 1360, y: 180 }],
+    pads: [{ x: 545, y: 300 }],
+    saws: [{ x: 440, y: 284, r: 16 }, { x: 1270, y: 164, r: 16 }],
+    portals: [{ a: { x: 895, y: 170 }, b: { x: 1165, y: 130 } }],
+    checks: [0, 720],
+    stars: [{ x: 650, y: 100 }, { x: 820, y: 90 }],
+  },
+  {
+    len: 1450,
+    plats: [{ x1: 0, x2: 140, y: 260 }, { x1: 270, x2: 420, y: 160 }, { x1: 520, x2: 620, y: 220 }, { x1: 720, x2: 860, y: 260 }, { x1: 1000, x2: 1130, y: 170 }, { x1: 1230, x2: 1350, y: 250 }],
+    pads: [{ x: 95, y: 260 }, { x: 825, y: 260 }],
+    saws: [],
+    checks: [0, 720],
+    stars: [{ x: 190, y: 60 }, { x: 930, y: 60 }],
+  },
+  {
+    len: 1540,
+    plats: [{ x1: 0, x2: 230, y: 250 }, { x1: 380, x2: 520, y: 140 }, { x1: 620, x2: 710, y: 200 }, { x1: 810, x2: 1110, y: 260 }, { x1: 1250, x2: 1440, y: 170 }],
+    pads: [{ x: 195, y: 250 }, { x: 1070, y: 260 }],
+    saws: [{ x: 1350, y: 154, r: 16 }],
+    rings: [{ x: 930, y: 250, r: 46, spikes: 4, spin: -1.8 }],
+    checks: [0, 810],
+    stars: [{ x: 290, y: 50 }, { x: 1170, y: 50 }],
+  },
+]
+
+export const SCENES: Scene[] = SHORT.map((s, i) => {
+  const e = EXTRA[i]
+  const from = s.plats[s.plats.length - 1].x1
+  /** the last stretch moves along, the new part goes where it was */
+  const put = <T extends { x: number }>(old: T[] = [], more: T[] = []) => [...old.filter((o) => o.x < from), ...more.map((o) => ({ ...o, x: o.x + from })), ...old.filter((o) => o.x >= from).map((o) => ({ ...o, x: o.x + e.len }))]
+  return {
+    ...s,
+    plats: [...s.plats.slice(0, -1), ...e.plats.map((p) => ({ ...p, x1: p.x1 + from, x2: p.x2 + from })), { ...s.plats[s.plats.length - 1], x1: from + e.len, x2: s.plats[s.plats.length - 1].x2 + e.len }],
+    saws: put(s.saws, e.saws),
+    rings: put(s.rings, e.rings),
+    cannons: put(s.cannons),
+    pads: put([], e.pads),
+    portals: [...s.portals, ...(e.portals ?? []).map((q) => ({ a: { x: q.a.x + from, y: q.a.y }, b: { x: q.b.x + from, y: q.b.y } }))],
+    checks: [...s.checks.filter((c) => c < from), ...e.checks.map((c) => c + from), from + e.len],
+    stars: put(s.stars, e.stars),
+    flag: s.flag + e.len,
+  }
+})
+
 /* ── the runner ── */
 
 /** the runner's radius, its speed, its jump (and the second one in the air), gravity */
@@ -245,11 +313,14 @@ const G = 1500
 /** after a saw or a fall, this long before you're back at the post (ms) */
 export const RESPAWN_MS = 650
 const PORTAL_R = 20
+/** a drum: half its width, and how hard it throws you */
+export const PAD = 15
+const BOUNCE = 760
 const STAR_R = 14
 /** fixed steps */
 const STEP = 1 / 240
 /** the race is called this long after the start (ms), whoever's furthest */
-export const MAX_MS = 45000
+export const MAX_MS = 60000
 /** the lowest platform, plus a bit: below this you've fallen */
 const deadY = (s: Scene) => Math.max(...s.plats.map((p) => p.y)) + 50
 
@@ -285,10 +356,12 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
 /** does a runner at (x, y) touch anything deadly at time t */
 function hurt(s: Scene, x: number, y: number, t: number) {
   for (const sw of s.saws) {
+    if (Math.abs(x - sw.x) > 60) continue
     const q = sawAt(sw, t)
     if (Math.hypot(x - q.x, y - q.y) < q.r + PR - 3) return true
   }
   for (const g of s.rings ?? []) {
+    if (Math.abs(x - g.x) > 100) continue
     if (Math.abs(Math.hypot(x - g.x, y - g.y) - g.r) > SPIKE + PR) continue
     for (const a of spikesAt(g, t)) {
       const c = Math.cos(a)
@@ -297,6 +370,7 @@ function hurt(s: Scene, x: number, y: number, t: number) {
     }
   }
   for (const c of s.cannons ?? []) {
+    if (x > c.x + 40 || x < c.x - c.range - 60) continue
     if (Math.abs(x - c.x) < CANNON + PR - 3 && y > c.y - CANNON * 2 - PR + 3) return true
     for (const b of ballsAt(c, t)) if (Math.hypot(x - b.x, y - b.y) < BALL_R + PR - 2) return true
   }
@@ -320,11 +394,13 @@ export interface Run {
   restarts: number
   /** stars taken (bits) */
   stars: number
+  /** thrown up by a drum so many times */
+  bounces: number
   /** a few recent spots in the air, oldest first (the dotted trail) */
   trail: { x: number; y: number }[]
 }
 
-export const fresh = (s: Scene): Run => ({ x: s.checks[0] + 40, y: s.plats[0].y - PR, vy: 0, ground: true, jumps: 0, check: 0, down: 0, downAt: null, finish: null, restarts: 0, stars: 0, trail: [] })
+export const fresh = (s: Scene): Run => ({ x: s.checks[0] + 40, y: s.plats[0].y - PR, vy: 0, ground: true, jumps: 0, check: 0, down: 0, downAt: null, finish: null, restarts: 0, stars: 0, bounces: 0, trail: [] })
 export const starCount = (r: Run) => {
   let n = 0
   for (let b = r.stars; b; b >>= 1) n += b & 1
@@ -364,6 +440,14 @@ export function step(s: Scene, r: Run, dt: number, t: number): 'down' | 'flag' |
       r.ground = true
       r.jumps = 0
     }
+  if (r.ground)
+    for (const q of s.pads ?? [])
+      if (Math.abs(r.x - q.x) < PAD && Math.abs(r.y + PR - q.y) < 2) {
+        r.vy = -BOUNCE
+        r.ground = false
+        r.jumps = 1
+        r.bounces++
+      }
   for (const q of s.portals)
     if (Math.hypot(r.x - q.a.x, r.y - q.a.y) < PORTAL_R + PR - 4) {
       r.x = q.b.x
@@ -502,14 +586,20 @@ export function settle(l: DashLive, g: number, winner: Seat | -1, runs: [Run, Ru
 /**
  * A route from where a runner is: the spots to jump at, found by trying the options every 0.025s (run
  * on first, then jump) and backing up from any that end in a saw or a fall. Null if there's none.
+ * `ahead`: far enough once it's standing safely this much further on.
  */
-export function route(scene: number, r0: Run, t0: number): number[] | null {
+export function route(scene: number, r0: Run, t0: number, ahead = Infinity): number[] | null {
   const s = SCENES[scene]
   const TICK = 6
   const jumps: number[] = []
-  let budget = 30000
+  let budget = 60000
+  /** moments already known to end badly, whichever way they came about */
+  const dead = new Set<number>()
+  const far = r0.x + ahead
   const go = (r: Run, t: number): boolean => {
     if (--budget < 0) return false
+    const here = (((Math.round((t - t0) * 40) * 8192 + Math.round(r.x)) * 2048 + Math.round(r.y * 2) + 600) * 512 + Math.round(r.vy / 6) + 200) * 3 + r.jumps
+    if (dead.has(here)) return false
     for (const leap of [false, true]) {
       const c: Run = { ...r, trail: [] }
       if (leap && !jump(c)) continue
@@ -518,9 +608,10 @@ export function route(scene: number, r0: Run, t0: number): number[] | null {
       for (let k = 0; k < TICK && !res; k++) res = step(s, c, STEP, (tt += STEP))
       if (res === 'down') continue
       if (leap) jumps.push(r.x)
-      if (res === 'flag' || go(c, tt)) return true
+      if (res === 'flag' || (c.ground && c.x > far) || go(c, tt)) return true
       if (leap) jumps.pop()
     }
+    dead.add(here)
     return false
   }
   return go({ ...r0, trail: [] }, t0) ? jumps : null
@@ -529,6 +620,8 @@ export function route(scene: number, r0: Run, t0: number): number[] | null {
 /** per jump: the chance she mistimes it (a real mistake, up to MISTIME either way) */
 const MISS: Record<Level, number> = { easy: 0.2, medium: 0.09, hard: 0.035 }
 const MISTIME = 30
+/** how far she looks ahead: a few platforms (planning the whole race over and over would hold up a phone) */
+const AHEAD = 700
 /** how early (at most) she goes for a jump, inside the window that works */
 const EARLY = 26
 
@@ -538,6 +631,15 @@ const EARLY = 26
  * then she mistimes one outright. After every jump, and every restart, she looks again.
  */
 export function opsTaps(scene: number, level: Level, rand: () => number = Math.random): number[] {
+  const plan = opsPlan(scene, level, rand)
+  for (;;) {
+    const n = plan.next()
+    if (n.done) return n.value
+  }
+}
+
+/** the same a piece at a time: it stops after each bit of thinking, so the page can go on moving */
+export function* opsPlan(scene: number, level: Level, rand: () => number = Math.random): Generator<void, number[]> {
   const s = SCENES[scene]
   const r = fresh(s)
   const taps: number[] = []
@@ -547,7 +649,10 @@ export function opsTaps(scene: number, level: Level, rand: () => number = Math.r
   for (let i = 1; i * STEP * 1000 <= MAX_MS; i++) {
     const t = i * STEP
     if (!r.down) {
-      plan ??= route(scene, r, t) ?? []
+      if (!plan) {
+        plan = route(scene, r, t, AHEAD) ?? []
+        yield
+      }
       if (!next && plan.length) {
         const slip = rand() < MISS[level]
         next = { at: slip ? plan[0] + (rand() * 2 - 1) * MISTIME : plan[0] - rand() * EARLY, latest: plan[0], slip }
@@ -556,8 +661,9 @@ export function opsTaps(scene: number, level: Level, rand: () => number = Math.r
         let go = next.slip || r.x >= next.latest
         if (!go) {
           const c: Run = { ...r, trail: [] }
-          go = jump(c) && route(scene, c, t) !== null
+          go = jump(c) && route(scene, c, t, AHEAD) !== null
           if (!go) next.at = next.latest
+          yield
         }
         // a tap at this step: written as the ms it falls in, so a replay takes it at this same step
         if (go && jump(r)) {

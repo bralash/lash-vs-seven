@@ -125,3 +125,7 @@
 .crew--x-hello .crew-move, .crew--x-love .crew-move { animation: none; }
 /* small heads hold still, but what's round them moves; a sideways look stays to one side */
 .crew-face .crew-glance { animation: none; transform: translateX(6px); }
+
+/* the heads the 3D players' faces are drawn from (match/board3d/useCostumes.tsx); the back of a head is the same head without its face */
+.crew3d-faces { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.crew3d-faces [data-face='back'] g:has(> .crew-gaze), .crew3d-faces [data-face='back'] circle { display: none; }

@@ -18,8 +18,10 @@ import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
 import { useRivalry } from '../../match/useRivalry'
-import { BALL_R, CANNON, FIRST_MS, MAX_MS, PR, RESPAWN_MS, RUN, SCENES, SPIKE, ballsAt, decide, fresh, freshLive, jump, opsTaps, progress, sawAt, sceneOf, settle, spikesAt, starCount, step, tapsOf, type DashLive, type Run, type Seat } from './engine'
+import { BALL_R, CANNON, FIRST_MS, MAX_MS, PAD, PR, RESPAWN_MS, RUN, SCENES, SPIKE, ballsAt, decide, fresh, freshLive, BREAK_MS, jump, opsPlan, progress, sawAt, sceneOf, settle, spikesAt, starCount, step, tapsOf, type DashLive, type Run, type Seat } from './engine'
 import { dashFeats } from './feats'
+import { Track } from './Track'
+import type { RaceView } from './board3d/scene'
 import '../../styles/dash.css'
 
 const GAME = 'dash'
@@ -196,6 +198,24 @@ function draw(ctx: CanvasRenderingContext2D, px: number, VIEW_W: number, scene: 
         ctx.stroke()
         ctx.globalAlpha = 1
       }
+    }
+  }
+  // drums: they throw you up
+  for (const q of s.pads ?? []) {
+    ctx.fillStyle = th.saw
+    ctx.strokeStyle = th.ink
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.roundRect(q.x - PAD, q.y - 7, PAD * 2, 9, 3)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = th.accent
+    for (const up of [16, 26]) {
+      ctx.beginPath()
+      ctx.moveTo(q.x - 6, q.y - up + Math.sin(t * 5) * 2)
+      ctx.lineTo(q.x, q.y - up - 7 + Math.sin(t * 5) * 2)
+      ctx.lineTo(q.x + 6, q.y - up + Math.sin(t * 5) * 2)
+      ctx.fill()
     }
   }
   // portals: rings
@@ -503,6 +523,8 @@ function Board({ scene, seat, frame }: { scene: number; seat: Seat; frame: (draw
   return <canvas ref={canvas} className="dash-canvas" />
 }
 
+const clampMs = (ms: number) => Math.max(0, Math.min(5, ms))
+
 /* ── the match ── */
 
 export function DashMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchExit }) {
@@ -522,6 +544,9 @@ export function DashMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const theme = SCENES[scene].theme
 
   const over = !!live.result
+  const overAt = useRef(0)
+  if (over && !overAt.current) overAt.current = Date.now()
+  if (!over) overAt.current = 0
   const showResults = useHold(over, 2600)
   const abandoned = room.status === 'abandoned'
   const inMatch = !abandoned && !over
@@ -538,11 +563,32 @@ export function DashMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   /** your taps this race (ms into the run), kept here as you make them */
   const myTaps = useRef<{ g: number; taps: number[] }>({ g: live.g, taps: [] })
   if (myTaps.current.g !== live.g) myTaps.current = { g: live.g, taps: [] }
-  /** Ops' taps for this race, worked out when it starts */
-  const ops = useMemo(() => (vsOps ? opsTaps(scene, level) : []), [vsOps, scene, level, live.g])
+  /** Ops' taps for this race: worked out while you wait for it, a bit at a time so nothing stalls */
+  const opsRef = useRef<number[]>([])
+  useEffect(() => {
+    opsRef.current = []
+    if (!vsOps || over) return
+    const plan = opsPlan(scene, level)
+    let timer: ReturnType<typeof setTimeout>
+    const think = () => {
+      const until = performance.now() + 7
+      while (performance.now() < until) {
+        const n = plan.next()
+        if (n.done) return void (opsRef.current = n.value)
+      }
+      timer = setTimeout(think, 9)
+    }
+    timer = setTimeout(think, 60)
+    return () => clearTimeout(timer)
+  }, [vsOps, scene, level, live.g, over])
   /** the runs, kept up to date frame by frame: yours, theirs as judged, theirs as shown */
   const runs = useMemo(() => ({ me: new LiveRun(scene), them: new LiveRun(scene), shown: new LiveRun(scene) }), [scene, live.g])
   const [, setTick] = useState(0)
+  const [track, setTrack] = useState<'coming' | '3d' | 'flat'>('coming')
+  const barEls = useRef<(HTMLElement | null)[]>([null, null])
+  /** the race just run, as it ended: it stays up for a moment before the next one's scene */
+  const ended = useRef<{ g: number; scene: number; you: Run; them: Run } | null>(null)
+  const lastPair = useRef<{ g: number; scene: number; you: Run; them: Run } | null>(null)
   const [banner, setBanner] = useState<{ text: string; mine: boolean; n: number } | null>(null)
 
   // the stage takes the scene's colour
@@ -566,20 +612,23 @@ export function DashMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
 
   // dev only: the race clock, for scripted test runs
   useEffect(() => {
-    if (import.meta.env.DEV) (window as unknown as { __dashT: () => number }).__dashT = () => (liveRef.current.start ? now() - liveRef.current.start : -Infinity)
+    if (!import.meta.env.DEV) return
+    const w = window as unknown as { __dashT: () => number; __dashPlay: (taps: number[]) => void }
+    w.__dashT = () => (liveRef.current.start ? now() - liveRef.current.start : -Infinity)
+    w.__dashPlay = (taps) => void (myTaps.current.taps = taps)
   }, [now])
 
   /** both runs as far as this phone can trust them */
   const runsAt = useCallback(
     (t: number) => {
       const l = liveRef.current
-      const theirTaps = vsOps ? ops : tapsOf(l, l.g, theirs)
+      const theirTaps = vsOps ? opsRef.current : tapsOf(l, l.g, theirs)
       const me_ = runs.me.at(myTaps.current.taps, t)
       const them = runs.them.at(theirTaps, online ? t - GRACE : t)
       const shown = online ? runs.shown.at(theirTaps, t - SHOWN_LAG) : them
       return { me_, them, shown, tMe: t, tThem: online ? t - GRACE : t }
     },
-    [vsOps, ops, theirs, online, runs],
+    [vsOps, theirs, online, runs],
   )
 
   /** a tap: jump */
@@ -614,19 +663,25 @@ export function DashMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
 
   // every frame: sounds, settling the race once it's decided, and the board
   const sent = useRef(0)
-  const heard = useRef<{ g: number; restarts: number; stars: number; flag: boolean }>({ g: 0, restarts: 0, stars: 0, flag: false })
+  const heard = useRef<{ g: number; restarts: number; stars: number; bounces: number; flag: boolean }>({ g: 0, restarts: 0, stars: 0, bounces: 0, flag: false })
   const frame = useCallback(
     (paint: (me: Run, ghost: Run | null, t: number) => void) => {
       const l = liveRef.current
       const t = l.start ? Math.max(0, now() - l.start) : 0
       const { me_, them, shown, tMe, tThem } = runsAt(l.start && !l.result ? t : 0)
       paint(me_, shown, t / 1000)
+      if (lastPair.current && lastPair.current?.g !== l.g && ended.current?.g !== lastPair.current?.g) ended.current = lastPair.current
+      lastPair.current = { g: l.g, scene: sceneOf(l), you: { ...me_ }, them: { ...them } }
       if (!l.start || l.result || now() < l.start) return
-      if (heard.current.g !== l.g) heard.current = { g: l.g, restarts: 0, stars: 0, flag: false }
+      if (heard.current.g !== l.g) heard.current = { g: l.g, restarts: 0, stars: 0, bounces: 0, flag: false }
       if (me_.restarts > heard.current.restarts) {
         heard.current.restarts = me_.restarts
         sound('boom')
         navigator.vibrate?.(60)
+      }
+      if (me_.bounces > heard.current.bounces) {
+        heard.current.bounces = me_.bounces
+        sound('clack')
       }
       if (starCount(me_) > heard.current.stars) {
         heard.current.stars = starCount(me_)
@@ -647,6 +702,35 @@ export function DashMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     },
     [now, runsAt, mine, session, st.need, sound],
   )
+
+  /** the race as the 3D track draws it, at this very moment; it also keeps the race going (the flat board does that itself) */
+  const view = (): RaceView => {
+    const l = liveRef.current
+    let out: RaceView | null = null
+    frame((you, them, t) => {
+      const wait = l.start ? (now() - l.start) / 1000 : -FIRST_MS / 1000
+      out = { scene: sceneOf(l), t: wait < 0 ? wait : t, seat: mine, you, them: them ?? you, winner: null }
+    })
+    let v = out! as RaceView
+    // (the run goes in steps: the bit since the last one, so it glides)
+    if (v.t > 0) {
+      const glide = (r: Run, by: number): Run => (r.down || r.finish !== null ? r : { ...r, x: r.x + (RUN * clampMs(by)) / 1000, y: r.ground ? r.y : r.y + (r.vy * clampMs(by)) / 1000 })
+      const ms = v.t * 1000
+      v = { ...v, you: glide(v.you, ms - runs.me.t), them: glide(v.them, online ? ms - SHOWN_LAG - runs.shown.t : ms - runs.them.t) }
+    }
+    const was = lastPair.current && l.last && lastPair.current.g === l.last.g ? lastPair.current : ended.current
+    // just over: how it ended, till the next one's nearly up
+    if (was && l.last && was.g === l.last.g && (l.result || now() < l.start - 1700)) {
+      const since = (now() - (l.result ? overAt.current : l.start - BREAK_MS)) / 1000
+      const first = Math.min(was.you.finish ?? MAX_MS, was.them.finish ?? MAX_MS) / 1000
+      v = { ...v, scene: was.scene, you: was.you, them: was.them, t: first + Math.max(0, since), winner: l.last.winner }
+    }
+    ;[v.you, v.them].forEach((r, i) => {
+      const el = barEls.current[i]
+      if (el) el.style.left = `${progress(v.scene, r) * 100}%`
+    })
+    return v
+  }
 
   // the words above the board keep up a few times a second; the board draws every frame
   useEffect(() => {
@@ -672,7 +756,7 @@ export function DashMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
 
   /* ── screens ── */
 
-  const card = (s: Seat) => <ScoreCard p={seats[s]} you={s === mine} value={live.wins[s]} meta={st.need > 1 ? `Races · first to ${st.need}` : 'One race'} />
+  const card = (s: Seat) => <ScoreCard p={seats[s]} you={s === mine} value={live.wins[s]} meta={st.need > 1 ? `First to ${st.need}` : 'One race'} />
   if (abandoned && !over) {
     return (
       <MatchEnded
@@ -704,7 +788,7 @@ export function DashMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   else status = `${SCENES[scene].name} · ${starCount(me_)}/${SCENES[scene].stars.length} ★`
 
   return (
-    <main className="dash">
+    <main className={`dash${track === 'flat' ? '' : ' dash--3d'}`}>
       <div className="mt-hud">
         {card(0)}
         <div className="dash-to">
@@ -716,6 +800,12 @@ export function DashMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
       <p className={`dash-status${me_.down > 0 ? ' dash-status--down' : ''}`} role="status">
         {status}
       </p>
+      {track !== 'flat' && (
+        <div className="dash-bar" aria-hidden="true">
+          <i ref={(el) => void (barEls.current[1] = el)} style={{ background: theirs ? '#1c49f5' : '#fb4707' }} />
+          <i ref={(el) => void (barEls.current[0] = el)} style={{ background: mine ? '#1c49f5' : '#fb4707' }} />
+        </div>
+      )}
       {/* the whole page is the button; the pad at the bottom keeps thumbs off the board */}
       <div
         className="dash-stage"
@@ -724,13 +814,14 @@ export function DashMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           tap()
         }}
       >
+        <Track read={view} players={seats} onTrack={setTrack} next={over ? null : scene} flat={null} />
         <div className="dash-pad" aria-hidden="true">
           <span className="dash-pad__word">Jump</span>
           {live.g === 1 && t < 5000 && !over && <p className="dash-hint">Tap to jump · tap again in the air to jump again · first to the flag</p>}
         </div>
       </div>
-      <div className="dash-board" data-ult-board>
-        <Board scene={scene} seat={mine} frame={frame} />
+      <div className={track === 'flat' ? 'dash-board' : 'dash-over'} data-ult-board={track === 'flat' || undefined}>
+        {track === 'flat' && <Board scene={scene} seat={mine} frame={frame} />}
         {banner && (
           <div key={banner.n} className={`dash-banner${banner.mine ? ' dash-banner--mine' : ''}`} aria-hidden="true">
             {banner.text}

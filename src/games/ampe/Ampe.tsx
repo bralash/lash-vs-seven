@@ -1,11 +1,14 @@
+import { useEffect } from 'react'
 import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
 import { AmpeMatch, initialAmpeState } from './AmpeMatch'
+import { preloadYard } from './Yard'
 import { ampeBrain, ampeSense } from './bot'
 
 const game = gameBySlug('ampe')!
 
 export function Ampe() {
+  useEffect(preloadYard, [])
   return (
     <Lobby
       game={game}
