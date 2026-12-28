@@ -230,9 +230,10 @@ html:has(.so-stage) .lobby > .topbar { position: relative; z-index: 2; }
 .play:has(.so--3d) .topbar__title { padding: 6px 14px 8px; border-radius: 99px; background: #fffaf0eb; color: #1c1512; }
 html:has(.so--3d) .play .topbar .icon-btn, .play .so--3d .so-round { background: #fffaf0eb; }
 /* slow motion: the film bars cross the whole screen */
-.so--3d .so-stage::before, .so--3d .so-stage::after { content: ''; position: absolute; left: 0; right: 0; z-index: 1; height: 7svh; background: #1c1512; pointer-events: none; transition: transform .25s ease-out; }
+.so--3d .so-stage::before, .so--3d .so-stage::after { content: ''; position: absolute; left: 0; right: 0; z-index: 1; height: 7svh; background: #1c1512; pointer-events: none; transition: transform .25s ease-out, visibility .4s; }
 .so--3d .so-stage::before { top: 0; transform: translateY(-100%); }
 .so--3d .so-stage::after { bottom: 0; transform: translateY(100%); }
+.so--3d .so-stage:not(.so-stage--slow)::before, .so--3d .so-stage:not(.so-stage--slow)::after { visibility: hidden; }
 .so--3d .so-stage--slow::before, .so--3d .so-stage--slow::after { transform: none; }
 /* a phone on its side: the players in the top corners, the goal between them */
 @media (max-height: 520px) and (orientation: landscape) {

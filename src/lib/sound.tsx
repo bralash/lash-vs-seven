@@ -319,11 +319,13 @@ const SoundContext = createContext<SoundApi | null>(null)
 /**
  * What kind of audio this page makes, on an iPhone (Safari 17+). 'ambient' is plain sound effects:
  * they mix with music from other apps, follow the silent switch, and never show on the lock screen
- * as something playing ('playback' did all three the other way, like a video). The mic needs
- * 'play-and-record' while a voice note is being recorded.
+ * as something playing ('playback' does all three the other way, like a video). The mic needs
+ * 'play-and-record' while a voice note is being recorded, and a voice note being played has 'playback'
+ * for just as long as it talks: it's someone speaking to you, so it's heard with the phone on silent.
  */
-function setAudioSession(type: 'ambient' | 'play-and-record') {
-  const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+const session = () => (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+function setAudioSession(type: 'ambient' | 'play-and-record' | 'playback') {
+  const s = session()
   if (!s || s.type === type) return
   try {
     s.type = type
@@ -335,16 +337,35 @@ function setAudioSession(type: 'ambient' | 'play-and-record') {
 /** recordings open: a quick second press can start one before the last has quite closed */
 let mics = 0
 const afterMic = new Set<() => void>()
+/** a voice note is being played */
+let noteOn = false
+const aroundNote = new Set<() => void>()
+/** what the phone's audio should be, as things stand */
+const settle = () => setAudioSession(mics ? 'play-and-record' : noteOn ? 'playback' : 'ambient')
+/** a voice note is about to play, or it's over: call both, always */
+export function noteStarts() {
+  noteOn = true
+  settle()
+  aroundNote.forEach((f) => f())
+}
+export function noteEnds() {
+  if (!noteOn) return
+  noteOn = false
+  settle()
+  aroundNote.forEach((f) => f())
+}
+/** On an iPhone the game's own sounds wait while a note talks: 'playback' would let them out on a silent phone too. */
+const hushed = () => noteOn && !!session()
 /** the mic is about to open: nothing touches the phone's audio until it's over */
 export function micStarts() {
   mics++
-  setAudioSession('play-and-record')
+  settle()
 }
 /** the mic is off (one call for every `micStarts`): back to plain sound effects, and whatever plays sound starts its audio afresh */
 export function micEnds() {
   mics = Math.max(0, mics - 1)
   if (mics) return
-  setAudioSession('ambient')
+  settle()
   afterMic.forEach((f) => f())
 }
 export const micIsOpen = () => mics > 0
@@ -388,7 +409,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
   /** starts or stops the room to match what's wanted: never while muted, or with the page out of sight */
   const syncRoom = useCallback(() => {
     const ctx = ctxRef.current
-    const want = roomWanted.current && !quiet.current && document.visibilityState === 'visible' && ctx?.state === 'running'
+    const want = roomWanted.current && !quiet.current && !hushed() && document.visibilityState === 'visible' && ctx?.state === 'running'
     const on = room.current
     if (on && (!want || on.ctx !== ctx)) {
       room.current = null
@@ -447,12 +468,21 @@ export function SoundProvider({ children }: { children: ReactNode }) {
       }),
     [drop, wake],
   )
+  // a voice note coming or going: the room hushes and comes back, and the next tap starts the audio afresh, in case the change left it stuck
+  useEffect(() => {
+    const f = () => {
+      if (!noteOn && session()) stale.current = true
+      syncNow.current()
+    }
+    aroundNote.add(f)
+    return () => void aroundNote.delete(f)
+  }, [])
   /** a tap's wake: also a silent blip, which is what actually unlocks the audio on an iPhone */
   const unlock = useCallback(() => {
     // (while a voice note's being recorded, a tap mustn't take the phone's audio off the mic)
     if (mics) return
-    setAudioSession('ambient')
-    if (stale.current) {
+    settle()
+    if (stale.current && !noteOn) {
       stale.current = false
       drop()
     }
@@ -499,7 +529,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
 
   const play = useCallback(
     (cue: Cue) => {
-      if (muted) return
+      if (muted || hushed()) return
       try {
         const ctx = wake()
         const k = KNOCKS[cue]

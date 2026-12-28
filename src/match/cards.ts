@@ -46,6 +46,8 @@ export interface CardState {
 interface Store {
   /** matches already counted here */
   seen: string[]
+  /** the latest wins, by match id, and who I wore: two of your devices may both have counted one */
+  wore?: Record<string, OpsStyle>
   /** games against Ops, by game: played and won */
   ops: Record<string, { p: number; w: number }>
   /** matches won wearing each character */
@@ -119,7 +121,7 @@ function statesOf(s: Store): CardState[] {
 const listeners = new Set<() => void>()
 let now: CardState[] | null = null
 
-const whole = (got: Partial<Store>): Store => ({ seen: got.seen ?? [], ops: got.ops ?? {}, crew: got.crew ?? {}, weeks: got.weeks ?? [], march: got.march ?? [], first: got.first ?? {}, opened: got.opened ?? {} })
+const whole = (got: Partial<Store>): Store => ({ wore: got.wore ?? {}, seen: got.seen ?? [], ops: got.ops ?? {}, crew: got.crew ?? {}, weeks: got.weeks ?? [], march: got.march ?? [], first: got.first ?? {}, opened: got.opened ?? {} })
 /** a rival's card goes with them when their id changes */
 const cardId = (id: string) => (id.startsWith('rival:') ? `rival:${nowId(id.slice(6))}` : id)
 
@@ -129,7 +131,12 @@ const earlier = (a: First | undefined, b: First) => (!a || !a.at || (b.at && b.a
 function read(): Store {
   const parts = [own(), ...otherParts<Store>('c').map(whole)]
   const all = whole({ seen: [...new Set(parts.flatMap((p) => p.seen))], weeks: [...new Set(parts.flatMap((p) => p.weeks))], march: [...new Set(parts.flatMap((p) => p.march))] })
+  const won = new Set<string>()
   for (const p of parts) {
+    for (const [id, l] of Object.entries(p.wore ?? {})) {
+      if (won.has(id)) all.crew[l] = (all.crew[l] ?? 0) - 1
+      won.add(id)
+    }
     for (const [g, t] of Object.entries(p.ops)) all.ops[g] = { p: (all.ops[g]?.p ?? 0) + t.p, w: (all.ops[g]?.w ?? 0) + t.w }
     for (const [l, n] of Object.entries(p.crew) as [OpsStyle, number][]) all.crew[l] = (all.crew[l] ?? 0) + n
     for (const [k, f] of Object.entries(p.first)) all.first[cardId(k)] = earlier(all.first[cardId(k)], f)
@@ -202,7 +209,10 @@ export function countMatch(m: Counted) {
       const g = s.ops[m.game] ?? { p: 0, w: 0 }
       s.ops[m.game] = { p: g.p + 1, w: g.w + (won ? 1 : 0) }
     }
-    if (won && m.look) s.crew[m.look] = (s.crew[m.look] ?? 0) + 1
+    if (won && m.look) {
+      s.crew[m.look] = (s.crew[m.look] ?? 0) + 1
+      s.wore = Object.fromEntries([...Object.entries(s.wore ?? {}), [m.matchId, m.look] as const].slice(-60))
+    }
     const d = new Date()
     if (d.getMonth() === 2 && d.getDate() === 6 && !s.march.includes(d.getFullYear())) s.march = [...s.march, d.getFullYear()]
   }

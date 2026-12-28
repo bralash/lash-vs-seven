@@ -38,6 +38,8 @@ const freeze = (at?: number) => {
 }
 ;(window as { moves?: unknown }).moves = {
   ult: (at?: number, from = 'p0') => (unleash(from, true), freeze(at)),
+  /** the second one, whatever's next */
+  ult2: (at?: number, from = 'p0') => (unleash(from, true, true), freeze(at)),
   taunt: (from = 'p0', to = 'p1', line = 0, at?: number) => (visit(from, to, line, true), freeze(at)),
   hurl: (from = 'p0', to = 'p1', at?: number) => (launch(from, to, ownThrow(LOOKS[from]) ?? 'tomato', true), freeze(at)),
 }

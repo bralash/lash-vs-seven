@@ -20,6 +20,7 @@ import type { Room } from '../lobby/rooms'
 import type { OpsSense } from './bot'
 import { ItemArt, throwsIn, type Item } from './Throws'
 import { BurstArt, CanisterArt, CubeArt, PuffArt, RocketFistArt } from './ultArt'
+import { cueSecond, isSecond, Second, SECOND_OF, SECONDS, type Ult2 } from './ultSeconds'
 
 /*
  * Ultimates: win a game in the match (a round of Spar, a game of a best-of-3; in a one-game match,
@@ -42,12 +43,16 @@ import { BurstArt, CanisterArt, CubeArt, PuffArt, RocketFistArt } from './ultArt
  * wrong way, the crowd goes up, and he lifts his World Cup. Die's High Roller: a giant die tumbles onto the
  * board, stops on a six, everything jumps, and it rolls away; Cyclops' Laser Stare burns a line back and forth
  * across the board from her eye; Bot's Rocket Fist flies off her card, loops round the board and punches it.
- * Ops' own face fizzes the screen into static. Looks only: the game underneath never changes and taps go straight through. One
- * use per win. Online it rides the reactions channel (k = 'ult'); anyone can mute incoming ones.
+ * Ops' own face fizzes the screen into static. Everyone has a second one too (ultSeconds.tsx), and the
+ * two take turns: your first win charges the first, your next win the second. Looks only: the game underneath never changes and taps go straight through. One
+ * use per win. Online it rides the reactions channel (k = 'ult', or 'ult2' for the second one); anyone can mute incoming ones.
  */
 
-export type Ult = 'rage' | 'snap' | 'thwip' | 'rollout' | 'smash' | 'smoke' | 'tales' | 'kwaa' | 'nightfall' | 'asante' | 'freeshs' | 'golazo' | 'highroller' | 'stare' | 'rocketfist' | 'static'
+type Ult1 = 'rage' | 'snap' | 'thwip' | 'rollout' | 'smash' | 'smoke' | 'tales' | 'kwaa' | 'nightfall' | 'asante' | 'freeshs' | 'golazo' | 'highroller' | 'stare' | 'rocketfist' | 'static'
+export type Ult = Ult1 | Ult2
+const of = <T,>(f: (u: Ult2) => T) => Object.fromEntries((Object.keys(SECONDS) as Ult2[]).map((u) => [u, f(u)])) as Record<Ult2, T>
 export const ULTS: Record<Ult, { name: string; said: string }> = {
+  ...SECONDS,
   rage: { name: 'Spartan Rage', said: 'BOY.' },
   snap: { name: 'The Snap', said: 'Perfectly balanced.' },
   thwip: { name: 'Thwip', said: 'Thwip! Gotcha.' },
@@ -65,17 +70,18 @@ export const ULTS: Record<Ult, { name: string; said: string }> = {
   rocketfist: { name: 'Rocket Fist', said: 'Special delivery.' },
   static: { name: 'Static', said: 'Bzzt.' },
 }
-export const ultOf = (look: string | null | undefined): Ult => (look === 'warrior' ? 'rage' : look === 'titan' ? 'snap' : look === 'spider' ? 'thwip' : look === 'prime' ? 'rollout' : look === 'brute' ? 'smash' : look === 'ghost' ? 'smoke' : look === 'anansi' ? 'tales' : look === 'trotro' ? 'kwaa' : look === 'bat' ? 'nightfall' : look === 'queen' ? 'asante' : look === 'addo' ? 'freeshs' : look === 'goat' ? 'golazo' : look === 'die' ? 'highroller' : look === 'cyclops' ? 'stare' : look === 'bot' ? 'rocketfist' : 'static')
+const firstOf = (look: string | null | undefined): Ult1 => (look === 'warrior' ? 'rage' : look === 'titan' ? 'snap' : look === 'spider' ? 'thwip' : look === 'prime' ? 'rollout' : look === 'brute' ? 'smash' : look === 'ghost' ? 'smoke' : look === 'anansi' ? 'tales' : look === 'trotro' ? 'kwaa' : look === 'bat' ? 'nightfall' : look === 'queen' ? 'asante' : look === 'addo' ? 'freeshs' : look === 'goat' ? 'golazo' : look === 'die' ? 'highroller' : look === 'cyclops' ? 'stare' : look === 'bot' ? 'rocketfist' : 'static')
+export const ultOf = (look: string | null | undefined, second = false): Ult => (second ? SECOND_OF[asLook(look) ?? 'screen'] : firstOf(look))
 
 /** how long each show runs, and when it lands (the hit on the faces, the shake, the dust) */
-const SHOW_MS: Record<Ult, number> = { rage: 2700, snap: 3300, thwip: 2600, rollout: 2800, smash: 2900, smoke: 3400, tales: 3100, kwaa: 3200, nightfall: 3300, asante: 3400, freeshs: 3200, golazo: 4800, highroller: 2900, stare: 2900, rocketfist: 2700, static: 1700 }
-const IMPACT_MS: Record<Ult, number> = { rage: 420, snap: 1400, thwip: 520, rollout: 750, smash: 800, smoke: 1800, tales: 1500, kwaa: 700, nightfall: 1300, asante: 1100, freeshs: 900, golazo: 1500, highroller: 950, stare: 600, rocketfist: 1250, static: 150 }
+const SHOW_MS: Record<Ult, number> = { ...of((u) => SECONDS[u].ms), rage: 2700, snap: 3300, thwip: 2600, rollout: 2800, smash: 2900, smoke: 3400, tales: 3100, kwaa: 3200, nightfall: 3300, asante: 3400, freeshs: 3200, golazo: 4800, highroller: 2900, stare: 2900, rocketfist: 2700, static: 1700 }
+const IMPACT_MS: Record<Ult, number> = { ...of((u) => SECONDS[u].hit), rage: 420, snap: 1400, thwip: 520, rollout: 750, smash: 800, smoke: 1800, tales: 1500, kwaa: 700, nightfall: 1300, asante: 1100, freeshs: 900, golazo: 1500, highroller: 950, stare: 600, rocketfist: 1250, static: 150 }
 /** Laser Stare: how long the beam burns */
 const STARE_MS = 1400
 /** what the faces it lands on wear, like a throw */
-const MARK: Record<Ult, Item | null> = { rage: 'axe', snap: 'stone', thwip: 'web', rollout: null, smash: 'rubble', smoke: 'flash', tales: 'web', kwaa: 'coins', nightfall: 'batarang', asante: 'stool', freeshs: 'book', golazo: 'ball', highroller: null, stare: null, rocketfist: null, static: null }
+const MARK: Record<Ult, Item | null> = { ...of((u) => SECONDS[u].mark), rage: 'axe', snap: 'stone', thwip: 'web', rollout: null, smash: 'rubble', smoke: 'flash', tales: 'web', kwaa: 'coins', nightfall: 'batarang', asante: 'stool', freeshs: 'book', golazo: 'ball', highroller: null, stare: null, rocketfist: null, static: null }
 /** the firing card's face while it plays */
-export const FIRE_MOOD: Record<Ult, OpsMood> = { rage: 'angry', snap: 'sorry', thwip: 'gotcha', rollout: 'gotcha', smash: 'angry', smoke: 'smug', tales: 'smug', kwaa: 'hello', nightfall: 'smug', asante: 'gotcha', freeshs: 'gotcha', golazo: 'win', highroller: 'win', stare: 'angry', rocketfist: 'gotcha', static: 'gotcha' }
+export const FIRE_MOOD: Record<Ult, OpsMood> = { ...of((u) => SECONDS[u].mood), rage: 'angry', snap: 'sorry', thwip: 'gotcha', rollout: 'gotcha', smash: 'angry', smoke: 'smug', tales: 'smug', kwaa: 'hello', nightfall: 'smug', asante: 'gotcha', freeshs: 'gotcha', golazo: 'win', highroller: 'win', stare: 'angry', rocketfist: 'gotcha', static: 'gotcha' }
 
 interface Show {
   n: number
@@ -94,10 +100,12 @@ let scope = ''
 let on = false
 let muted = load(KEYS.ults) === 'off'
 const charged = new Set<string>()
+/** whose next one is their second: kept from match to match, so a run of one-game matches takes turns too */
+const second = new Set<string>()
 const firing = new Map<string, Ult>()
 const struck = new Map<string, { n: number; item: Item }>()
 let show: Show | null = null
-let firer: { me: string | null; deliver: () => void } | null = null
+let firer: { me: string | null; deliver: (second: boolean) => void } | null = null
 let nextN = 0
 let version = 0
 const listeners = new Set<() => void>()
@@ -179,8 +187,10 @@ export function useUlt(id: string | undefined) {
   const f = firer
   return {
     charged: ready,
+    /** the next one is their second */
+    second: second.has(id),
     firing: firing.get(id) ?? null,
-    fire: ready && f && (f.me === id || f.me === null) && !show ? () => (unleash(id, true), f.deliver()) : null,
+    fire: ready && f && (f.me === id || f.me === null) && !show ? () => f.deliver(unleash(id, true)) : null,
   }
 }
 
@@ -199,11 +209,16 @@ function strike({ n, ult, from }: Show) {
   notify()
 }
 
-/** Play one: fired on this phone (`mine`), or heard from another (online) or Ops. */
-export function unleash(from: string, mine: boolean) {
+/**
+ * Play one: fired on this phone (`mine`), or heard from another (online) or Ops. `which`: whether it's their second,
+ * when the phone that fired it says; otherwise it's whichever is next. Tells you which it was.
+ */
+export function unleash(from: string, mine: boolean, which = second.has(from)): boolean {
   charged.delete(from)
+  if (which) second.delete(from)
+  else second.add(from)
   const el = faceEl(from)
-  const ult = ultOf(el?.dataset.opsLook)
+  const ult = ultOf(el?.dataset.opsLook, which)
   const n = ++nextN
   // pass & play shares one screen, so there's nobody to mute it for
   const quiet = !mine && muted && firer?.me !== null
@@ -217,18 +232,19 @@ export function unleash(from: string, mine: boolean) {
     for (const [t, s] of struck) if (s.n === n) struck.delete(t)
     notify()
   }, SHOW_MS[ult])
+  return which
 }
 
 /**
  * Turns ultimates on for the screen it's mounted in, next to the ThrowLayer. `me`: whose card can
  * fire from this phone (null in pass & play: any charged card); `deliver` tells the others.
  */
-export function UltLayer({ me, deliver }: { me: string | null; deliver?: () => void }) {
+export function UltLayer({ me, deliver }: { me: string | null; deliver?: (second: boolean) => void }) {
   useVersion()
   const send = useRef(deliver)
   send.current = deliver
   useEffect(() => {
-    const mine = { me, deliver: () => send.current?.() }
+    const mine = { me, deliver: (second: boolean) => send.current?.(second) }
     firer = mine
     notify()
     return () => {
@@ -263,6 +279,9 @@ function Chip({ s }: { s: Show }) {
 }
 
 /* ── the shows ── */
+
+/** games where the clock or the ball keeps running: nothing may turn the board over or hide all of it */
+const LIVE = new Set(['anagram', 'pong', 'ampe', 'shootout', 'throwback'])
 
 const visible = (els: HTMLCollection | Element[]) =>
   [...els].filter((k) => {
@@ -308,11 +327,11 @@ const shuffle = <T,>(xs: T[]) => {
   return a
 }
 
-interface Spot {
+export interface Spot {
   x: number
   y: number
 }
-interface Geo {
+export interface Geo {
   /** where it lands: the middle of the board, or of the screen */
   at: Spot
   /** the firing card's face, if it's on screen */
@@ -327,7 +346,7 @@ interface Geo {
   /** what the character firing it has on */
   wear: Wear
   /** Smoke Screen: everyone else's face, to step out behind */
-  rivals: (Spot & { size: number; side: 1 | -1 })[]
+  rivals: (Spot & { size: number; side: 1 | -1; face: Spot })[]
 }
 
 const centre = (r: DOMRect): Spot => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 })
@@ -369,6 +388,10 @@ function Play({ s }: { s: Show }) {
     const app = document.getElementById('root')
     let bits: Geo['bits'] = []
     let dusted: Element[] = []
+    let undo: (() => void) | undefined
+
+    // the other phones' seconds, and ours (ultSeconds.tsx)
+    if (isSecond(s.ult)) undo = cueSecond(s.ult, { play, later, app: calm ? null : app, at, pieces: calm ? [] : found?.pieces ?? [], live: LIVE.has(scope.split(':')[0]) })
 
     if (s.ult === 'rage') {
       play('whoosh')
@@ -554,13 +577,14 @@ function Play({ s }: { s: Show }) {
       const out = card && centre(card.getBoundingClientRect()).x < c.x ? 1 : -1
       const reach = c.x + out * (r.width * 0.75 + size / 2)
       const side = reach > 4 && reach < innerWidth - 4 ? out : -out
-      return { x: c.x + side * r.width * 0.75, y: Math.max(c.y - r.height * 0.15, size / 2 + 4), size, side } as Geo['rivals'][number]
+      return { x: c.x + side * r.width * 0.75, y: Math.max(c.y - r.height * 0.15, size / 2 + 4), size, side, face: c } as Geo['rivals'][number]
     })
     const other = [...document.querySelectorAll<HTMLElement>('[data-ops-face]')].find((e) => e.dataset.opsFace !== s.from)
     setGeo({ at, from, bits, span, goal: Math.min(Math.max(span * 0.95, 200), 320, innerWidth - 32, innerHeight * 0.75), keeper: asLook(other?.dataset.opsLook) ?? 'bot', wear: asWear(fe?.dataset.opsWear), rivals })
 
     return () => {
       land.current = null
+      undo?.()
       app?.classList.remove('ult-glitch')
       dusted.forEach((k) => k.classList.remove('ult-dust', 'ult-jump'))
     }
@@ -686,6 +710,7 @@ function Play({ s }: { s: Show }) {
 
   const cracks = useMemo(() => crackPaths(), [])
   if (!geo) return null
+  if (isSecond(s.ult)) return <Second ult={s.ult} geo={geo} live={LIVE.has(scope.split(':')[0])} by={`${s.mine ? 'You' : s.who} · ${ULTS[s.ult].name}`} />
   const vars = { '--x': `${geo.at.x}px`, '--y': `${geo.at.y}px`, '--ms': `${SHOW_MS[s.ult]}ms` } as CSSProperties
   const said = (
     <div className="ult__said">

@@ -32,6 +32,7 @@ import {
   type JoinFailure,
   type Room,
 } from './rooms'
+import { OneDevice } from './OneDevice'
 import { ConfirmLeave, type LeaveKind } from './ConfirmLeave'
 import { LocalGame, LocalSetup, loadLocal, saveLocal, type LocalMatch } from './LocalGame'
 import { towerMatch } from '../tower/start'
@@ -457,20 +458,22 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
     screen = <Wait>Opening a room for {challenge}…</Wait>
   } else if (inRoom) {
     screen = (
-      <WaitingRoom
-        game={game}
-        code={inRoom}
-        onExit={exitRoom}
-        onGuard={setGuard}
-        onLive={setLive}
-        onRequestLeave={() => setAsking(true)}
-        backRef={roomBack}
-        renderGame={renderGame}
-        sense={sense}
-        initialState={initialState}
-        option={option}
-        challengeFor={challengeFor}
-      />
+      <OneDevice key={inRoom} game={game.slug} code={inRoom} back={`Back to ${game.name}`} onBack={exitRoom}>
+        <WaitingRoom
+          game={game}
+          code={inRoom}
+          onExit={exitRoom}
+          onGuard={setGuard}
+          onLive={setLive}
+          onRequestLeave={() => setAsking(true)}
+          backRef={roomBack}
+          renderGame={renderGame}
+          sense={sense}
+          initialState={initialState}
+          option={option}
+          challengeFor={challengeFor}
+        />
+      </OneDevice>
     )
   } else if (watching) {
     screen = <WatchRoom game={game} code={watching.code} name={watching.name} onExit={exitRoom} onNames={setWatchNames} onLive={setLive} renderGame={renderGame} sense={sense} />

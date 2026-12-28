@@ -23,7 +23,7 @@
   width: 100%;
   gap: 6px;
   color: var(--cream);
-  animation: fade .5s ease both;
+  /* no fade-in on this: it holds the whole 3D place, and an iPhone can leave it stuck, see-through (2026-12-28) */
 }
 .chm--room > :not(.ch-stage) { position: relative; z-index: 1; }
 html:has(.chm--room) body { background: #0b0705; }

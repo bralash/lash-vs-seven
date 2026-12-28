@@ -420,8 +420,8 @@ export function Reactions({ game, code, pid, other, names, watching }: { game: s
             if (throwsIn(game)) visit(u, r.at, r.n) // someone's Ops off to taunt a card
             continue
           }
-          if (r.k === 'ult') {
-            if (throwsIn(game)) unleash(u, false) // someone fired their ultimate
+          if (r.k === 'ult' || r.k === 'ult2') {
+            if (throwsIn(game)) unleash(u, false, r.k === 'ult2') // someone fired their ultimate
             continue
           }
           if (isItem(r.k) && r.at) {
@@ -484,8 +484,8 @@ export function Reactions({ game, code, pid, other, names, watching }: { game: s
               mission({ k: 'taunt' })
             }}
           />
-          <UltLayer me={pid} deliver={() => {
-              set(ref(db, `${roomPath(game, code)}/react/${pid}`), { k: 'ult', n: Date.now() }).catch(() => {})
+          <UltLayer me={pid} deliver={(second) => {
+              set(ref(db, `${roomPath(game, code)}/react/${pid}`), { k: second ? 'ult2' : 'ult', n: Date.now() }).catch(() => {})
               mission({ k: 'ult' })
             }}
           />

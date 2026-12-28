@@ -13,6 +13,7 @@ import { useServerNow } from '../lib/serverTime'
 import { useSound } from '../lib/sound'
 import { load, save } from '../lib/storage'
 import { useAboveKeyboard } from '../lib/useAboveKeyboard'
+import { OneDevice } from '../lobby/OneDevice'
 import { Code, CodeField, NameField, useSavedName } from '../lobby/Lobby'
 import { Note, Somebody, useMyself, Wait } from '../lobby/parts'
 import { CODE_LENGTH, normalizeCode } from '../lobby/rooms'
@@ -417,7 +418,10 @@ function Playing({ cup, inIt, onExit }: { cup: Cup; inIt: boolean; onExit: () =>
 
   const back = useCallback(() => setAt(null), [])
   const onScreen = at && places.find((p) => p.id === at.id)
-  if (at && onScreen?.tie) return <CupMatchView key={at.room} cup={cup} place={onScreen} code={at.room} watching={at.watching} name={name} ready={!!mine && at.watching} onBack={back} />
+  if (at && onScreen?.tie) {
+    const match = <CupMatchView key={at.room} cup={cup} place={onScreen} code={at.room} watching={at.watching} name={name} ready={!!mine && at.watching} onBack={back} />
+    return at.watching ? match : <OneDevice key={at.room} game="football" code={at.room} cup={cup.code} back="Back to the cup" onBack={back} page>{match}</OneDevice>
+  }
 
   const watch = (p: Place) => {
     play('tap')

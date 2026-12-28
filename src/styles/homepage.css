@@ -91,6 +91,16 @@ html:has(.home), html:has(.home) body { background: #fffaec; }
 @keyframes home-twinkle { from { transform: scale(.7); } to { transform: scale(1.1); } }
 
 /* the tiles: play again first, then chips, missions, rivals and the Tower, all in one row */
+/* a match that's still on */
+.home-carry { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding: 10px 18px 10px 10px; border-radius: 22px; background: #1c1512; color: #fffaec; text-decoration: none; animation: home-carry .35s ease-out; }
+.home-carry > :first-child { flex: none; }
+.home-carry > span:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.home-carry b { font-size: 19px; line-height: 1.15; letter-spacing: -.03em; }
+.home-carry small { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; opacity: .85; }
+.home-carry > svg:last-child { flex: none; width: 24px; height: 24px; fill: none; stroke: #ffc531; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.home-carry:active { transform: scale(.98); }
+@keyframes home-carry { from { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .home-carry { animation: none; } }
 .home-tiles { display: flex; gap: 12px; margin-bottom: clamp(26px, 4vw, 48px); }
 .home-tiles .corner { flex: 1; min-width: 0; margin: 0; flex-wrap: nowrap; }
 .home-again { flex: 0 0 auto; min-width: 220px; display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 8px; border: 1px solid var(--hair); border-radius: 22px; background: #fff; }

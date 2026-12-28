@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { createStage } from '../../../match/board3d/stage'
-import { COLORS, HOME, HOME_COL, OFFSET, OPPOSITE, TRACK, YARD, allColors, cellOf, colorsOf, type Color, type LastMove, type Live } from '../engine'
+import { COLORS, HOME, HOME_COL, OFFSET, TRACK, YARD, allColors, cellOf, colorsOf, type Color, type LastMove, type Live } from '../engine'
 import { PAINT, type Way } from '../ways'
 import { buildBarber } from './barber'
 
@@ -352,7 +352,7 @@ export async function createLudoScene(host: HTMLElement, onFail: () => void, tur
       })
       // two of a colour: nothing gets past
       const [a] = list
-      if (a.pos > 0 && a.pos < 52 && COLORS.some((c) => list.filter((t) => t.c === c).length > 1) && fences[f]) {
+      if (a.pos !== 0 && a.pos < 52 && COLORS.some((c) => list.filter((t) => t.c === c).length > 1) && fences[f]) {
         const twin = COLORS.find((c) => list.filter((t) => t.c === c).length > 1)!
         fences[f].visible = true
         fences[f].position.copy(to(spotOf(a.c, a.i, a.pos), 0.01))
@@ -462,18 +462,15 @@ export async function createLudoScene(host: HTMLElement, onFail: () => void, tur
   function moveToken(m: LastMove) {
     const t = token(m.c, m.i)
     const out = t.pos === 0
-    // going back onto the one square this colour never visits (the colour opposite calls it 26): it lands there, then steps into its home column
-    const door = !!m.back && m.path.at(-1) === 52
-    const land = (p: number) => (door && p === 52 ? spotOf(OPPOSITE[m.c], m.i, 26) : spotOf(m.c, m.i, p))
     m.path.forEach((p) => {
       const home = p >= HOME
-      hop(t, to(land(p)), out ? TIME.out : home ? TIME.home : TIME.step, out || home ? 1.7 : 0.42, () => {
+      hop(t, to(spotOf(m.c, m.i, p)), out ? TIME.out : home ? TIME.home : TIME.step, out || home ? 1.7 : 0.42, () => {
         onNoise(home ? 'home' : out ? 'out' : 'step')
         if (home) party = { at: performance.now(), p: to(spotOf(m.c, m.i, p)), big: 1 }
       }, home ? 0.66 : 1)
     })
     const at = m.path.at(-1)!
-    const here = land(at).join()
+    const here = spotOf(m.c, m.i, at).join()
     const kicks = m.kicks ?? []
     const direct = kicks.filter((v) => spotOf(v.c, v.i, v.from).join() === here)
     const across = kicks.filter((v) => !direct.includes(v))
@@ -481,7 +478,7 @@ export async function createLudoScene(host: HTMLElement, onFail: () => void, tur
     if (across.length && m.jump !== undefined) {
       hop(t, to(spotOf(m.c, m.i, m.jump)), TIME.jump, 1.5)
       knockHome(across)
-    } else if (door) hop(t, to(spotOf(m.c, m.i, at)), TIME.step, 0.42, () => onNoise('step'))
+    }
   }
 
   /** the next position waiting: works out what happened, and lines up how to show it */

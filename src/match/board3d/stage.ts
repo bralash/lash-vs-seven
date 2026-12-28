@@ -61,6 +61,8 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
   canvas.className = 'ch3d__canvas'
   canvas.setAttribute('aria-hidden', 'true')
   host.append(canvas)
+  // it fades in (each game's css). An iPhone busy building the place can leave that stuck at the start, the place there but see-through: over by now, whatever the phone says
+  const shown = setTimeout(() => (canvas.style.animation = 'none'), 1500)
   const levels = look3d.crisp ? CRISP_LEVELS : LEVELS
   let level = 0
   renderer.setPixelRatio(Math.min(devicePixelRatio, levels[0].px))
@@ -148,6 +150,22 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
     for (const s of suns) s.castShadow = levels[level].shadow
     fit()
   }
+  /**
+   * The page behind takes the colour of the scene's own bottom edge (--floor, play.css): a phone's browser can show a
+   * strip of it below everything else, and tints its bar with it. Looked at whenever things come to rest, and now and then in between: some places change.
+   */
+  let looked = 0
+  const readFloor = (now: number, resting: boolean) => {
+    if (now - looked < (resting ? 300 : 4000) || !canvas.width) return
+    looked = now
+    const gl = renderer.getContext()
+    const row = new Uint8Array(canvas.width * 4)
+    gl.readPixels(0, 0, canvas.width, 1, gl.RGBA, gl.UNSIGNED_BYTE, row)
+    const sum = [0, 0, 0]
+    for (let i = 0; i < row.length; i += 4) for (let k = 0; k < 3; k++) sum[k] += row[i + k]
+    // (the edges of the screen are shaded a little)
+    document.documentElement.style.setProperty('--floor', `rgb(${sum.map((x) => Math.round((x / canvas.width) * 0.86)).join(' ')})`)
+  }
   const tick = (now: number) => {
     if (last) cope(now - last)
     if (finished) return
@@ -159,6 +177,7 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
     // the gap before a drowsy frame says nothing about how fast this phone is
     if (busy === 'idle') last = 0
     renderer.render(scene, camera)
+    if (drawn > 2 || !busy) readFloor(now, !busy)
     drawn++
     raf = busy === true ? requestAnimationFrame(tick) : 0
     if (busy === 'idle') nap = setTimeout(wake, IDLE_MS)
@@ -265,6 +284,8 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
     return { w: c.width, h: c.height, x: s.left - c.left, y: s.top - c.top, sw: s.width, sh: s.height }
   }
   function where() {
+    // an ultimate has the whole page upside down for a moment (match/ultSeconds.tsx): the board hasn't gone anywhere
+    if (placed && document.documentElement.classList.contains('ult-turned')) return placed
     return Object.values(boxes()).map(Math.round).join()
   }
   function fit(): void {
@@ -391,9 +412,11 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
     stats: () => ({ drawn, level, ms, px: renderer.getPixelRatio() }),
     dispose() {
       finished = true // nothing may start drawing again
+      document.documentElement.style.removeProperty('--floor')
       cancelAnimationFrame(raf)
       clearTimeout(nap)
       clearTimeout(still)
+      clearTimeout(shown)
       ro.disconnect()
       canvas.removeEventListener('webglcontextlost', lost)
       trash.forEach((x) => x.dispose())

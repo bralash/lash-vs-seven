@@ -73,8 +73,11 @@ export function trackCup(code: string) {
   const stop = onValue(ref(db, '.info/connected'), (s) => {
     if (s.val() === true) onDisconnect(here).set(false).then(() => mark(true)).catch(() => {})
   })
+  // the cup closed on another of my devices, or an old connection timed out: I'm still here
+  const stopSelf = onValue(here, (s) => void (s.val() === false && mark(true)))
   return () => {
     stop()
+    stopSelf()
     onDisconnect(here).cancel().catch(() => {})
     mark(false)
   }

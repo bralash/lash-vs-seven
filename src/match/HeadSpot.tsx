@@ -24,7 +24,7 @@ export function HeadSpot({ p, face, box, active, className }: { p: Seated; face:
       {...taunt?.hold}
     >
       {ult?.fire && !taunt?.pick ? (
-        <button type="button" onClick={ult.fire} aria-label={`Fire ${ULTS[ultOf(look)].name}`} />
+        <button type="button" onClick={ult.fire} aria-label={`Fire ${ULTS[ultOf(look, ult.second)].name}`} />
       ) : (
         onTap && <button type="button" onClick={onTap} aria-label={taunt?.pick ? `Send your character to ${p.name}` : `Throw something at ${p.name}`} />
       )}

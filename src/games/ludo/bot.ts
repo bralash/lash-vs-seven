@@ -20,7 +20,7 @@ const COLUMN = 52
 function worth(live: Live, seat: Seat): number {
   let n = 0
   for (const c of colorsOf(live, seat))
-    for (const p of live.tokens[c] ?? []) n += p + (p === HOME ? 12 : p >= COLUMN ? 6 : p > 0 ? 15 : 0)
+    for (const p of live.tokens[c] ?? []) n += Math.max(0, p) + (p === HOME ? 12 : p >= COLUMN ? 6 : p !== 0 ? 15 : 0)
   return n
 }
 /** the race from `seat`'s side: their lead over the other player */

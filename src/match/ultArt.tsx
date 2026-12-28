@@ -4,7 +4,7 @@ import { P } from '../components/crew/paper/folds'
 /* Folded-paper pieces for the ultimates of the free robots and Ghops (match/Ultimates.tsx). */
 
 /** where the pips sit on each face of a die, on a 3×3 grid */
-const PIPS: Record<number, [number, number][]> = {
+export const PIPS: Record<number, [number, number][]> = {
   1: [[1, 1]],
   2: [[0, 0], [2, 2]],
   3: [[0, 0], [1, 1], [2, 2]],

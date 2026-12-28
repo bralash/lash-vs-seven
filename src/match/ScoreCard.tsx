@@ -60,7 +60,7 @@ function Card({ p, you, active, turn, score, value, meta }: CardProps) {
           {!p.online ? <span className="mt-score__meta">away</span> : meta !== undefined && <span className="mt-score__meta">{meta}</span>}
         </span>
         {ult && (
-          <span className={`mt-score__ult${ult.charged ? ' mt-score__ult--full' : ''}`} title={ult.charged ? `${ULTS[ultOf(look)].name} ready` : 'Win a game to charge the ultimate'} aria-hidden="true">
+          <span className={`mt-score__ult${ult.charged ? ' mt-score__ult--full' : ''}`} title={ult.charged ? `${ULTS[ultOf(look, ult.second)].name} ready` : 'Win a game to charge the ultimate'} aria-hidden="true">
             <span />
           </span>
         )}

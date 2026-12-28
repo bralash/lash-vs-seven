@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Mic } from '../components/Icons'
 import { Portal } from '../components/Portal'
 import { db } from '../lib/firebase'
-import { micEnds, micIsOpen, micStarts, onMicEnd } from '../lib/sound'
+import { micEnds, micIsOpen, micStarts, noteEnds, noteStarts, onMicEnd } from '../lib/sound'
 import { KEYS, load, save } from '../lib/storage'
 import { roomPath, type Room } from '../lobby/rooms'
 import { mission } from './missions'
@@ -45,10 +45,11 @@ function recordType() {
 /*
  * ── Playback: through Web Audio like the game's sounds, unlocked by the first tap so later clips can
  * play by themselves. Not an <audio> element: a phone treats that as media and puts it on the lock screen.
+ * While one plays, the phone is told it's 'playback' (lib/sound.tsx), so it's heard on silent too.
  */
 
 let ctx: AudioContext | null = null
-let playing: AudioBufferSourceNode | null = null
+let playing: { src: AudioBufferSourceNode; over: () => void; late: ReturnType<typeof setTimeout> } | null = null
 function wake() {
   if (!ctx || ctx.state === 'closed') ctx = new AudioContext()
   if (ctx.state !== 'running') ctx.resume().catch(() => {})
@@ -69,17 +70,23 @@ function unlock() {
   blip.connect(c.destination)
   blip.start(0)
 }
-function stopClip() {
+/** `next`: another is about to start, so nobody's told this one's over */
+function stopClip(next = false) {
   const p = playing
   playing = null
-  if (p) {
-    p.onended = null
-    try {
-      p.stop()
-    } catch {
-      /* already over */
-    }
+  if (!p) return
+  clearTimeout(p.late)
+  p.src.onended = null
+  try {
+    p.src.stop()
+  } catch {
+    /* already over */
   }
+  if (next) return
+  noteEnds()
+  // the phone's audio has just changed kind under it: a fresh one on the next tap
+  stale = true
+  p.over()
 }
 /** Plays a clip; resolves once it has started (rejects if the phone won't let it), `onEnd` when it's over. */
 async function play(clip: Clip, onEnd: () => void) {
@@ -88,16 +95,15 @@ async function play(clip: Clip, onEnd: () => void) {
   const bytes = Uint8Array.from(atob(clip.a), (ch) => ch.charCodeAt(0))
   const buf = await c.decodeAudioData(bytes.buffer)
   if (c.state !== 'running') await c.resume()
-  if (c.state !== 'running') throw new Error('blocked')
-  stopClip()
+  if (c.state !== 'running' || document.visibilityState === 'hidden') throw new Error('blocked')
+  stopClip(true)
+  noteStarts()
   const src = c.createBufferSource()
   src.buffer = buf
   src.connect(c.destination)
-  src.onended = () => {
-    if (playing === src) playing = null
-    onEnd()
-  }
-  playing = src
+  src.onended = () => playing?.src === src && stopClip()
+  // (a call or another app can cut it off without a word: it's over all the same)
+  playing = { src, over: onEnd, late: setTimeout(() => playing?.src === src && stopClip(), buf.duration * 1000 + 1500) }
   src.start()
 }
 
@@ -131,7 +137,11 @@ export function VoiceNotes({ game, code, pid, names, listen }: { game: string; c
 
   // any tap unlocks playback, so a note can play without its own tap (an iPhone wants the end of the touch)
   useEffect(() => {
-    const away = () => void (document.visibilityState === 'hidden' && (stale = true))
+    const away = () => {
+      if (document.visibilityState !== 'hidden') return
+      stale = true
+      stopClip() // it mustn't carry on from the lock screen
+    }
     const taps = ['pointerdown', 'touchend', 'click'] as const
     for (const t of taps) window.addEventListener(t, unlock, true)
     document.addEventListener('visibilitychange', away)

@@ -17,6 +17,7 @@ import '../styles/home.css'
 import '../styles/homepage.css'
 import '../styles/status.css'
 import { CupStrip } from '../cup/art'
+import { CarryOn } from './home/CarryOn'
 import { GameIcon, Mark3D } from './home/icons'
 import { AmpeScene, ChessScene, SparScene } from './home/scenes'
 
@@ -92,6 +93,7 @@ export function Home() {
           </ul>
         </section>
 
+        <CarryOn />
         <CupStrip />
 
         <div className="home-tiles">

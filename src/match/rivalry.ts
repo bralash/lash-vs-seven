@@ -61,12 +61,25 @@ interface Store {
   groups: Record<string, Group>
   /** finished matches already counted, newest last */
   seen: string[]
+  /** how the latest ones were counted, by match id, so one that two of your devices both counted can be taken back once */
+  how?: Record<string, How>
+}
+/** k: the record it went to. A rival's: o which way it went, and each side's feats. A group's: v who won. */
+interface How {
+  k: string
+  g: string
+  o?: keyof Tally
+  me?: string[]
+  them?: string[]
+  v?: string | null
 }
 
 const KEY = 'lvs_rivals'
 const SEEN_MAX = 200
+const HOW_MAX = 60
+const noted = (s: Store, id: string, h: How) => Object.fromEntries([...Object.entries(s.how ?? {}), [id, h] as const].slice(-HOW_MAX))
 
-const whole = (s: Partial<Store>): Store => ({ rivals: s.rivals ?? {}, groups: s.groups ?? {}, seen: s.seen ?? [] })
+const whole = (s: Partial<Store>): Store => ({ rivals: s.rivals ?? {}, groups: s.groups ?? {}, seen: s.seen ?? [], how: s.how ?? {} })
 function own(): Store {
   try {
     return whole(JSON.parse(load(KEY) ?? '{}') as Partial<Store>)
@@ -114,7 +127,35 @@ function today(key: string, g: Group): [string, Group] | null {
   const next: Group = { ...g, members: as(g.members), ...(g.you ? { you: nowId(g.you) } : {}), wins: as(g.wins), byGame: Object.fromEntries(Object.entries(g.byGame).map(([k, t]) => [k, { ...t, wins: as(t.wins) }])), streak: g.streak && { ...g.streak, who: nowId(g.streak.who) }, ...(g.looks ? { looks: as(g.looks) } : {}) }
   return [groupKey(Object.keys(next.members), false), next]
 }
-function addUp(parts: Store[]): Store {
+/** The parts, with any match counted in more than one of them left in only the first. */
+function once(parts: Store[]): Store[] {
+  const counted = new Set<string>()
+  return parts.map((p) => {
+    const again = Object.entries(p.how ?? {}).filter(([id]) => counted.has(id))
+    for (const id of Object.keys(p.how ?? {})) counted.add(id)
+    if (!again.length) return p
+    const { rivals, groups } = structuredClone({ rivals: p.rivals, groups: p.groups })
+    for (const [, h] of again) {
+      const r = rivals[h.k]
+      const g = groups[h.k]
+      if (r && h.o) {
+        for (const t of [r.total, r.byGame[h.g]]) if (t) t[h.o] = Math.max(0, t[h.o] - 1)
+        for (const side of ['me', 'them'] as const) for (const id of h[side] ?? []) if (r.feats?.[id]) r.feats[id][side] = Math.max(0, r.feats[id][side] - 1)
+        if (!(r.total.w + r.total.l + r.total.d)) delete rivals[h.k]
+      } else if (g) {
+        for (const t of [g, g.byGame[h.g]]) {
+          if (!t) continue
+          t.played = Math.max(0, t.played - 1)
+          if (h.v && t.wins[h.v]) t.wins[h.v]--
+        }
+        if (!g.played) delete groups[h.k]
+      }
+    }
+    return { ...p, rivals, groups }
+  })
+}
+function addUp(each: Store[]): Store {
+  const parts = once(each)
   const all: Store = { rivals: {}, groups: {}, seen: [...new Set(parts.flatMap((p) => p.seen))] }
   // a match between two of your own devices, from when they were two players, is nobody's record
   const me = new Set(parts.flatMap((p) => Object.values(p.groups).flatMap((g) => (g.you ? [nowId(g.you)] : []))))
@@ -195,6 +236,7 @@ export function recordResult(r: {
     ...(r.look ? { look: r.look, wear: r.wear ?? [] } : {}),
   }
   s.rivals[r.key] = next
+  s.how = noted(s, r.matchId, { k: r.key, g: r.game, o: FIELD[r.outcome], ...(r.feats?.me.length ? { me: r.feats.me } : {}), ...(r.feats?.them.length ? { them: r.feats.them } : {}) })
   s.seen = [...s.seen, r.matchId].slice(-SEEN_MAX)
   write(s)
   return read().rivals[r.key] ?? next
@@ -278,6 +320,7 @@ export function recordGroup(r: { game: string; key: string; members: Record<stri
     ...(r.looks ? { looks: { ...base.looks, ...r.looks } } : {}),
   }
   s.groups[r.key] = next
+  s.how = noted(s, r.matchId, { k: r.key, g: r.game, v: r.winner })
   s.seen = [...s.seen, r.matchId].slice(-SEEN_MAX)
   write(s)
   return read().groups[r.key] ?? next

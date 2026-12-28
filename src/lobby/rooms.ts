@@ -12,6 +12,7 @@ import {
 import { db, playerId } from '../lib/firebase'
 import { load, save } from '../lib/storage'
 import type { Stake } from '../match/stakes'
+import { isHere } from './device'
 import { pickedCrewLook, type OpsStyle } from '../components/OpsFace'
 import { myWear, wearString } from '../components/faces/wardrobe'
 import { myFlairString } from '../match/flair'
@@ -43,6 +44,8 @@ export interface Player {
   wear?: string
   /** their flair from the shop, as ids ("fkente,tchair,goldname"): drawn on their score card */
   flair?: string
+  /** the page the seat is played from, when they're signed in on more than one device (device.ts) */
+  dev?: string
 }
 
 export interface Room {
@@ -248,6 +251,8 @@ export async function joinRoom(game: string, code: string, name: string): Promis
 
     // already seated (refresh, or coming back after a drop): just mark ourselves present again
     if (room.players?.[pid]) {
+      // being played on another device: that's for OneDevice to sort out
+      if (!isHere(room.players[pid])) return { ok: true }
       await withMyLook((look) => update(at(game, code, `players/${pid}`), { name, online: true, look: look.look ?? null, wear: look.wear ?? null, flair: look.flair ?? null }))
       return { ok: true }
     }
@@ -275,7 +280,7 @@ export function trackPresence(game: string, code: string) {
   let connected = false
   // only touch a seat that still exists — never recreate one in a room that closed while we were away
   const markOnline = () =>
-    runTransaction(at(game, code, `players/${playerId()}`), (p: Player | null) => (p ? { ...p, online: true } : null)).catch(() => {})
+    runTransaction(at(game, code, `players/${playerId()}`), (p: Player | null) => (p && isHere(p) ? { ...p, online: true } : p)).catch(() => {})
   const stop = onValue(ref(db, '.info/connected'), (snap) => {
     connected = snap.val() === true
     if (!connected) return
@@ -301,7 +306,8 @@ export function trackPresence(game: string, code: string) {
     // Transaction so we never recreate a seat (or a whole room) that was just removed.
     runTransaction(at(game, code, `players/${playerId()}`), (p: Player | null) =>
       // null on null: a no-op if the seat is gone, and lets the server retry if our cache was just empty
-      p ? { ...p, online: false } : null,
+      // and if it's moved to another device, that one speaks for it
+      p && isHere(p) ? { ...p, online: false } : p,
     ).catch(() => {})
   }
 }

@@ -89,5 +89,7 @@ function gamePages(): Plugin {
 }
 
 export default defineConfig({
+  // the adverts' footage: thousands of folders, enough to hang the dev server while it watches them
+  server: { watch: { ignored: ['**/brag-output*/**', '**/dist/**'] } },
   plugins: [react(), offline(), gamePages()],
 })

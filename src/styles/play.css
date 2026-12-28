@@ -18,10 +18,15 @@ html:has(.lobby.play) {
   --mono: "Bricolage Grotesque", system-ui, sans-serif;
 }
 html:has(.lobby.play), html:has(.lobby.play) body { background: var(--ground); }
-/* a 3D place reaches past what's showing, for when the browser's bar slides away or floats over it,
-   and the page behind (what a phone tints its own bars with) is the place's colour, not the game's */
-html:has(.lobby.play .ch3d__canvas), html:has(.lobby.play .ch3d__canvas) body { background: var(--beyond, var(--ground)); }
+/* a 3D place reaches past what's showing, for when the browser's bar slides away or floats over it. The page
+   behind (what a phone shows below that, and tints its bar with) is the colour of the place's own bottom edge
+   (stage.ts), and at the top its sky */
+html:has(.lobby.play .ch3d__canvas), html:has(.lobby.play .ch3d__canvas) body { background: var(--floor, var(--beyond, var(--ground))); }
+html:has(.lobby.play .ch3d__canvas) body::before { content: ''; position: fixed; inset: 0 0 auto; height: max(6px, env(safe-area-inset-top)); background-color: var(--place, var(--beyond, var(--ground))); pointer-events: none; }
 .lobby.play :is(.ch3d, .poolm-spot, .fbm-spot, .ring-fair, .ampe-yard__view, .dash-track__view, .pong-court__view, .so-court__view) { bottom: auto; height: 100lvh; }
+@media (any-pointer: coarse) { .lobby.play :is(.ch3d, .poolm-spot, .fbm-spot, .ring-fair, .ampe-yard__view, .dash-track__view, .pong-court__view, .so-court__view) { height: calc(100lvh + 90px); } }
+/* and so does the shade over one */
+.so > .so-howto, .react__scrim { box-shadow: 0 90px 0 rgb(18 16 22 / var(--shade, .35)); } .react__scrim { --shade: .18; }
 .play > main { font-family: var(--display); font-weight: 600; letter-spacing: -.01em; }
 .play > main :is(p, span, b, strong, div, li, button, th, td, figcaption, label, h1, h2, h3):not(.wh-word):not(.wh-word *) { text-transform: none; letter-spacing: inherit; }
 .play > main :is(h1, h2, h3, strong) { font-weight: 800; letter-spacing: -.035em; }
@@ -407,13 +412,13 @@ html:has(.lobby.home) .react__pop { background: #fffaf0; }
 html:has(.lobby.home) .react__pop--theirs { rotate: -2deg; }
 @media (width >= 900px) { .play.lobby { padding-bottom: 20px; } .play > main { padding-bottom: 0; } }
 /* chess stays in its dark room, 3D or not */
-html:has(.lobby.play .chm--room), html:has(.lobby.play .chm--room) body { background: #0b0705; }
+html:has(.lobby.play .chm--room), html:has(.lobby.play .chm--room) body { background: var(--floor, #0b0705); }
 .play:has(.chm--room) .topbar__title { color: #f0e6d2; }
 
 /* ── The other places a 3D board stands (oware's yard, the checkers bar): daylight, so everything over
       the scene is cream paper instead of dark glass. The layout is chess's (.chm--room). ── */
 .play .chm--day { --cream: #1c1512; --glass: #fffaf0e6; --line: #fff0; color: #1c1512; }
-html:has(.lobby.play .chm--day), html:has(.lobby.play .chm--day) body { background: var(--place, #b87448); }
+html:has(.lobby.play .chm--day), html:has(.lobby.play .chm--day) body { background: var(--floor, var(--place, #b87448)); }
 .play:has(.chm--day) .topbar__title { padding: 6px 14px 8px; border-radius: 99px; background: #fffaf0e6; color: #1c1512; text-shadow: none; }
 html:has(.chm--day) .play .topbar .icon-btn, html:has(.lobby.play .chm--day) .watch__chip { border: 0; border-radius: 99px; background: #fffaf0e6; color: #1c1512; }
 html:has(.chm--day) .play .topbar .icon-btn:hover { background: #fff; }

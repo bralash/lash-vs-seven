@@ -15,7 +15,7 @@ import '../styles/keep.css'
  */
 
 /** Open to everybody? Until it's been tried on real phones, only where the page title has been tapped five times. */
-const OPEN = false
+const OPEN = true
 const TRY = 'lvs_keep_try'
 const openHere = () => OPEN || load(TRY) === '1'
 let taps: number[] = []

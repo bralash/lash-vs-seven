@@ -148,6 +148,7 @@ html:has(.ring-stage) .lobby > .topbar { position: relative; z-index: 2; }
 html:has(.ring-fair) .play .topbar .icon-btn { border: 0; border-radius: 99px; background: #fffaf0eb; color: #1c1512; }
 html:has(.ring-fair) .play .topbar .icon-btn--leave { color: #c22b1e; }
 .play .ring .ring-pad { background: linear-gradient(rgb(28 12 48 / 0), rgb(28 12 48 / .5)); border-radius: 0; }
+@media (orientation: portrait) { .play .ring .ring-pad { box-shadow: 0 90px 0 rgb(28 12 48 / .5); } }
 .play .ring .ring-pad__word { color: #fffaf0; opacity: .85; }
 /* a phone on its side: the scores on the left, the wheel on the right */
 @media (orientation: landscape) and (max-height: 500px) {

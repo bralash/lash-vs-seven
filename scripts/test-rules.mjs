@@ -263,6 +263,9 @@ try {
   await expect('third player takes seat 2', true, call(third, 'PUT', `${MROOM}/seats/s2`, T))
   await expect('stranger takes a fourth seat in a room for three', false, call(stranger, 'PUT', `${MROOM}/seats/s3`, stranger.uid))
   await expect('guest joins as a player', true, call(guest, 'PUT', `${MROOM}/players/${G}`, { name: 'Seven', seat: 1, online: true, joinedAt: SERVER_TS }))
+  await expect('guest says which device they play on', true, call(guest, 'PUT', `${MROOM}/players/${G}/dev`, 'abc123def456'))
+  await expect('guest’s device is something odd', false, call(guest, 'PUT', `${MROOM}/players/${G}/dev`, 'not a device!'))
+  await expect('third moves the guest’s seat', false, call(third, 'PUT', `${MROOM}/players/${G}/dev`, 'abc123def456'))
   await expect('third joins claiming seat 1', false, call(third, 'PUT', `${MROOM}/players/${T}`, { name: 'Esi', seat: 1, online: true, joinedAt: SERVER_TS }))
   await expect('third joins as a player in seat 2', true, call(third, 'PUT', `${MROOM}/players/${T}`, { name: 'Esi', seat: 2, online: true, joinedAt: SERVER_TS }))
   await expect('someone marks a player out before the match', false, call(guest, 'PUT', `${MROOM}/out/${T}`, 'left'))
@@ -342,10 +345,13 @@ try {
   await expect('host takes a guest out mid-match', false, call(host, 'PATCH', OUT, gone(stranger, 2)))
   await call(host, 'PATCH', OUT, { status: 'abandoned', leftBy: H, endReason: 'left', endedAt: SERVER_TS })
   await call(host, 'DELETE', OUT)
-  const OUTCUP = 'cups/QZQV'
+  // (a code of its own each time: once it's drawn nobody can delete it, so the last run's is still there. Clear it by hand: firebase database:remove)
+  const OUTCODE = 'QZ' + [0, 0].map(() => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('')
+  const OUTCUP = 'cups/' + OUTCODE
+  console.log('leaves behind', OUTCUP)
   const inCup = (u, s) => ({ [`seats/${s}`]: u.uid, [`players/${u.uid}`]: { name: 'P', seat: s, online: true, at: SERVER_TS } })
   const outCup = (u, s) => ({ [`seats/${s}`]: null, [`players/${u.uid}`]: null })
-  await call(host, 'PUT', OUTCUP, { code: 'QZQV', hostId: H, createdAt: SERVER_TS, seats: { 0: H }, players: { [H]: { name: 'H', seat: 0, online: true, at: SERVER_TS } } })
+  await call(host, 'PUT', OUTCUP, { code: OUTCODE, hostId: H, createdAt: SERVER_TS, seats: { 0: H }, players: { [H]: { name: 'H', seat: 0, online: true, at: SERVER_TS } } })
   await call(guest, 'PATCH', OUTCUP, inCup(guest, 1))
   await call(stranger, 'PATCH', OUTCUP, inCup(stranger, 2))
   await expect('cup: guest takes another out', false, call(guest, 'PATCH', OUTCUP, outCup(stranger, 2)))
@@ -384,6 +390,12 @@ try {
   await expect('stranger keeps a device’s record', true, call(stranger, 'PUT', `kept/${O}/d/abc123def456`, { r: '{}', c: '{}', at: SERVER_TS }))
   await expect('guest reads what the stranger keeps', false, call(guest, 'GET', `kept/${O}`))
   await expect('stranger keeps something odd', false, call(stranger, 'PUT', `kept/${O}/junk`, 1))
+  const LIVE = { g: 'spar', at: SERVER_TS, s: '{}' }
+  await expect('stranger keeps a match to carry on with', true, call(stranger, 'PUT', `kept/${O}/live/ABCD`, LIVE))
+  await expect('stranger hands it to another device', true, call(stranger, 'PATCH', `kept/${O}/live/ABCD`, { to: 'abc123def456', end: '{}' }))
+  await expect('guest reads the stranger’s cards', false, call(guest, 'GET', `kept/${O}/live/ABCD`))
+  await expect('guest writes the stranger’s cards', false, call(guest, 'PUT', `kept/${O}/live/ABCD`, LIVE))
+  await expect('stranger keeps far too much', false, call(stranger, 'PUT', `kept/${O}/live/ABCD`, { ...LIVE, s: 'x'.repeat(200001) }))
   await call(stranger, 'DELETE', `kept/${O}`)
   await call(stranger, 'DELETE', `wallets/${O}`)
 } finally {
