@@ -59,7 +59,20 @@ function make(n: number): Raw {
       ;(matches[g] ??= {})[`R${i}`] = { status, createdAt: at, ...(status !== 'waiting' ? { startedAt: live ? now - 4e5 : at } : {}), players: { [a]: p(a, 0), ...(status === 'waiting' ? {} : { [b]: p(b, 1) }) } }
     }
   }
-  return { wallets, matches }
+  // three devices that joined the second player: one is still in rooms and in other people's matches under its old id
+  const joined: NonNullable<Raw['joined']> = {}
+  if (n > 9) {
+    const me = ids[1]
+    for (const old of [ids[2], ids[3]]) {
+      joined[old] = { to: me, at: now - 1e6, done: true }
+      wallets[me] = { ...wallets[me], chips: (wallets[me].chips ?? 0) + (wallets[old].chips ?? 0), paid: { ...wallets[old].paid, ...wallets[me].paid } }
+      delete wallets[old]
+    }
+    joined[ids[4]] = { to: me, at: now } // started, and stopped
+    wallets[ids[6]].google = true
+    for (const k of [7, 8]) wallets[ids[k]].name = wallets[me].name
+  }
+  return { wallets, matches, joined }
 }
 
 const q = new URLSearchParams(location.search)

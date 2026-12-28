@@ -362,11 +362,14 @@ try {
 
   // ── one player on two devices: the third's wallet joins the stranger's ──
   const O = stranger.uid
-  await call(third, 'PUT', `wallets/${T}`, { chips: 600 })
-  await call(third, 'PUT', `wallets/${T}`, { chips: 350, bought: 'slipper', owned: { slipper: true } })
-  await call(stranger, 'PUT', `wallets/${O}`, { chips: 500 })
-  await call(stranger, 'PUT', `wallets/${O}`, { chips: 300, bought: 'kufi', owned: { kufi: true } })
-  const both = { chips: 650, bought: 'kufi', owned: { kufi: true, slipper: true }, took: T }
+  await call(third, 'PUT', `wallets/${T}`, { chips: 600, first: 1000 })
+  await call(third, 'PUT', `wallets/${T}`, { chips: 350, first: 1000, bought: 'slipper', owned: { slipper: true } })
+  await call(stranger, 'PUT', `wallets/${O}`, { chips: 500, first: 2000 })
+  await expect('stranger was here earlier than they were', false, call(stranger, 'PUT', `wallets/${O}/first`, 1000))
+  await expect('stranger says they have Google', true, call(stranger, 'PUT', `wallets/${O}/google`, true))
+  await expect('stranger writes something else there', false, call(stranger, 'PUT', `wallets/${O}/google`, 'x'))
+  await call(stranger, 'PUT', `wallets/${O}`, { chips: 300, first: 2000, google: true, bought: 'kufi', owned: { kufi: true } })
+  const both = { chips: 650, first: 1000, google: true, bought: 'kufi', owned: { kufi: true, slipper: true }, took: T }
   const joinUp = (w = both, more = {}, who = stranger) => call(who, 'PATCH', '', { [`wallets/${who.uid}`]: w, [`wallets/${T}`]: null, [`joined/${T}/done`]: true, ...more })
   await expect('stranger reads the third’s wallet uninvited', false, call(stranger, 'GET', `wallets/${T}`))
   await expect('stranger takes the third’s wallet uninvited', false, joinUp())
@@ -378,6 +381,7 @@ try {
   await expect('guest takes it instead', false, joinUp({ chips: 350, took: T }, {}, guest))
   await expect('stranger takes a chip too many', false, joinUp({ ...both, chips: 651 }))
   await expect('stranger works from an old balance', false, joinUp({ ...both, chips: 649 }))
+  await expect('stranger makes up an even earlier day', false, joinUp({ ...both, first: 500 }))
   await expect('stranger slips in a crown', false, joinUp({ ...both, owned: { ...both.owned, crown: true } }))
   await expect('stranger takes the chips and leaves the wallet there', false, call(stranger, 'PATCH', '', { [`wallets/${O}`]: both, [`joined/${T}/done`]: true }))
   await expect('stranger joins the two', true, joinUp(both, { [`kept/${O}/was/${T}`]: '{}' }))

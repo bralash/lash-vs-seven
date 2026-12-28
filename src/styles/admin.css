@@ -228,3 +228,8 @@ button.ad-tile:active { transform: scale(.97); }
   .ad-list > header { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .ad-sheet, .ad-said span { animation: none; } }
+
+/* signed in with Google, and how many more devices have joined */
+.ad-row__text small:has(.ad-in) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.ad-in { padding: 1px 9px 2px; border-radius: 99px; background: #dff0d8; color: #235c2f; font-style: normal; font-weight: 600; white-space: nowrap; }
+.ad-alike { margin-top: 12px; }

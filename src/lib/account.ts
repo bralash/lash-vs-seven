@@ -3,6 +3,7 @@ import { connectAuthEmulator, GoogleAuthProvider, inMemoryPersistence, initializ
 import { connectDatabaseEmulator, get, getDatabase, goOffline, onValue, ref, serverTimestamp, set, update } from 'firebase/database'
 import { useSyncExternalStore } from 'react'
 import { auth, db, signIn } from './firebase'
+import { touchProfile } from './profile'
 import { joinWallets, type AnyWallet } from './joinWallets'
 import { forgetKept, keptChanged, learnSame, setParts, type Part } from './kept'
 import { KEYS, load, onSave, save } from './storage'
@@ -113,6 +114,7 @@ function keepFor(uid: string) {
   if (keepingFor === uid) return
   stopKeeping?.()
   keepingFor = uid
+  touchProfile() // the admin page shows who's signed in
   there = null
   stopKeeping = onValue(
     ref(db, `kept/${uid}`),

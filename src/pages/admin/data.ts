@@ -22,6 +22,8 @@ export interface Wallet {
   name?: string
   seen?: number
   first?: number
+  /** signed in with Google */
+  google?: true
   owned?: Record<string, true>
   paid?: Record<string, Paid>
   tower?: { s: number; at: number; hearts: number; best: number; champ?: boolean; got?: Record<string, true> }
@@ -41,6 +43,8 @@ export interface RoomLite {
 export interface Raw {
   wallets: Record<string, Wallet>
   matches: Record<string, Record<string, RoomLite>>
+  /** devices that became part of another player (lib/account.ts), by the id they had before */
+  joined?: Record<string, { to?: string; at?: number; done?: boolean }>
 }
 
 export const DAY = 864e5
@@ -85,6 +89,10 @@ export interface Player {
   climb: NonNullable<Wallet['tower']> | null
   matches: PlayedMatch[]
   owned: string[]
+  /** signed in with Google, so more devices can join */
+  google: boolean
+  /** the codes of the devices that joined this player, newest first */
+  was: { code: string; at: number }[]
 }
 export interface LiveRoom {
   game: string
@@ -98,8 +106,10 @@ export interface LiveRoom {
 export interface GameRow { slug: string; name: string; today: number; yesterday: number; live: number; rooms: number; early: number }
 
 /** the last three days of the ledger; somebody who stopped playing keeps older lines, which don't count */
-function matchesOf(w: Wallet, since: string): PlayedMatch[] {
-  return Object.entries(w.paid ?? {}).map(([key, p]) => ({ key, game: key.split(':')[0], day: p?.d ?? '', won: !!p?.w, ops: !p?.r, rival: p?.r, chips: p?.t ?? 0 })).filter((m) => m.day >= since)
+function matchesOf(w: Wallet, since: string, now: (id: string) => string): PlayedMatch[] {
+  // a room of three or four is written as everybody in it
+  const rival = (r?: string) => (r?.startsWith('group:') ? 'group:' + r.slice(6).split('|').map(now).join('|') : r && now(r))
+  return Object.entries(w.paid ?? {}).map(([key, p]) => ({ key, game: key.split(':')[0], day: p?.d ?? '', won: !!p?.w, ops: !p?.r, rival: rival(p?.r), chips: p?.t ?? 0 })).filter((m) => m.day >= since)
 }
 
 const isPlayed = (w: Wallet) => !!((w.chips ?? 0) > 0 || Object.keys(w.paid ?? {}).length || w.tower || Object.keys(w.owned ?? {}).length || w.missions)
@@ -110,12 +120,21 @@ export function work(raw: Raw, now: number) {
   const yesterday = dayOf(midnight(now, 1))
   const since = dayOf(midnight(now, 2))
 
+  /* a device that joined another player is that player, wherever its old id still turns up: rooms, and other people's matches */
+  const joined = raw.joined ?? {}
+  const idNow = (id: string) => {
+    for (let k = 0; k < 9 && joined[id]?.done && joined[id].to; k++) id = joined[id].to!
+    return id
+  }
+  const was: Record<string, Player['was']> = {}
+  for (const [old, j] of Object.entries(joined)) if (j?.done && j.to) (was[idNow(old)] ??= []).push({ code: codeOf(old), at: j.at ?? 0 })
+
   const rooms = Object.entries(raw.matches ?? {}).flatMap(([game, codes]) => Object.entries(codes ?? {}).flatMap(([code, room]) => (room ? [{ game, code, room }] : [])))
   // names and characters from rooms: wallets don't hold what a player wears
   const seenIn: Record<string, { name?: string; look?: OpsStyle; wear?: Wear }> = {}
   for (const { room } of [...rooms].sort((a, b) => (b.room.createdAt ?? 0) - (a.room.createdAt ?? 0)))
-    for (const [uid, p] of Object.entries(room.players ?? {})) {
-      const s = (seenIn[uid] ??= {})
+    for (const [id, p] of Object.entries(room.players ?? {})) {
+      const s = (seenIn[idNow(id)] ??= {})
       s.name ||= p?.name
       const look = asCrew(p?.look)
       if (!s.look && look) Object.assign(s, { look, wear: asWear(p?.wear) })
@@ -135,18 +154,21 @@ export function work(raw: Raw, now: number) {
       look: known?.look ?? stand(uid, []),
       wear: known?.wear,
       climb: w.tower && w.tower.s === season ? w.tower : null,
-      matches: matchesOf(w, since),
+      matches: matchesOf(w, since, idNow),
       owned: Object.keys(w.owned ?? {}),
+      google: !!w.google || !!was[uid],
+      was: (was[uid] ?? []).sort((a, b) => b.at - a.at),
     }
   })
   const byId = new Map(players.map((p) => [p.uid, p]))
-  const nameOf = (uid: string) => byId.get(uid)?.label ?? seenIn[uid]?.name ?? `Player ${codeOf(uid)}`
+  const nameOf = (id: string) => byId.get(idNow(id))?.label ?? seenIn[idNow(id)]?.name ?? `Player ${codeOf(id)}`
 
   /* who's playing, and who's waiting for somebody */
   const live: LiveRoom[] = rooms
     .map(({ game, code, room }) => {
       const who = Object.entries(room.players ?? {})
         .sort((a, b) => (a[1]?.seat ?? 0) - (b[1]?.seat ?? 0))
+        .map(([id, p]) => [idNow(id), p] as const)
         .map(([uid, p]) => ({ uid, name: p?.name || nameOf(uid), online: !!p?.online, look: asCrew(p?.look) ?? stand(uid, []), wear: asWear(p?.wear) }))
       return { game, code, room, who, since: room.startedAt ?? room.createdAt ?? now, watch: room.status === 'playing' && !room.noWatch && !!gameBySlug(game)?.watch && Object.keys(room.watchers ?? {}).length < 10 }
     })
@@ -181,6 +203,7 @@ export function work(raw: Raw, now: number) {
   const pairs = new Map<string, { a: string; b: string; n: number; games: Set<string> }>()
   for (const m of all) {
     if (!m.rival || m.rival.includes(':') || (m.day !== today && m.day !== yesterday)) continue
+    if (m.rival === m.uid) continue // their own two devices, before they were joined
     const [a, b] = [m.uid, m.rival].sort()
     const pair = pairs.get(`${a} ${b}`) ?? { a, b, n: 0, games: new Set<string>() }
     pair.n++
@@ -244,6 +267,7 @@ export const FILTERS = {
   gone: { label: 'Away 30 days', keep: (p, now) => idle(p, now) >= 30 * DAY },
   savers: { label: 'Never bought', keep: (p) => p.chips >= 200 && !p.owned.length },
   hills: { label: 'On Paper Hills', keep: (p) => !!p.climb },
+  google: { label: 'Signed in', keep: (p) => p.google },
   visitors: { label: 'Never played', keep: (p) => !p.played },
 } satisfies Record<string, { label: string; keep: Keep }>
 export type FilterId = keyof typeof FILTERS
@@ -262,7 +286,13 @@ export type SortId = keyof typeof SORTS
 
 export const search = (players: Player[], q: string) => {
   const s = q.trim().toLowerCase()
-  return s ? players.filter((p) => p.label.toLowerCase().includes(s) || p.code.toLowerCase().startsWith(s)) : players
+  return s ? players.filter((p) => p.label.toLowerCase().includes(s) || p.code.toLowerCase().startsWith(s) || p.was.some((w) => w.code.toLowerCase().startsWith(s))) : players
+}
+
+/** Others going by the same name. Maybe the same person somewhere they haven't signed in, maybe not: only they know. */
+export const namesakes = (f: Facts, p: Player) => {
+  const plain = (s: string) => s.trim().toLowerCase()
+  return p.named ? f.players.filter((q) => q.uid !== p.uid && q.named && plain(q.label) === plain(p.label)).sort((a, b) => (b.w.seen ?? 0) - (a.w.seen ?? 0)) : []
 }
 
 /** The list as a spreadsheet file. A name starting with = or + would run as a formula, so it's quoted off. */
@@ -273,8 +303,8 @@ export function csv(players: Player[]) {
   }
   const day = (t?: number) => (t ? dayOf(t) : '')
   return [
-    ['Name', 'Code', 'Chips', 'First here', 'Last here', 'Matches (last 3 days)', 'Hill', 'Owns'],
-    ...players.map((p) => [p.named ? p.label : '', p.code, p.chips, day(p.w.first), day(p.w.seen), p.matches.length, p.climb ? (p.climb.champ ? 'Champion' : p.climb.at) : '', p.owned.map((id) => thingOf(id)?.name ?? id).join(', ')]),
+    ['Name', 'Code', 'Chips', 'First here', 'Last here', 'Matches (last 3 days)', 'Hill', 'Owns', 'Signed in', 'Devices joined'],
+    ...players.map((p) => [p.named ? p.label : '', p.code, p.chips, day(p.w.first), day(p.w.seen), p.matches.length, p.climb ? (p.climb.champ ? 'Champion' : p.climb.at) : '', p.owned.map((id) => thingOf(id)?.name ?? id).join(', '), p.google ? 'Yes' : '', p.was.map((w) => w.code).join(', ')]),
   ].map((r) => r.map(cell).join(',')).join('\r\n')
 }
 

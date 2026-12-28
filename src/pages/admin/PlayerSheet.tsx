@@ -6,13 +6,13 @@ import { ThingArt, thingOf } from '../../match/things'
 import { floorsFor, TOP } from '../../tower/floors'
 import { Hearts } from '../../tower/TowerSheet'
 import { GameIcon } from '../home/icons'
-import { ago, dayOf, gameName, many, midnight, num, worthOf, type Facts, type Player } from './data'
-import { backdrop, Sheet } from './parts'
+import { ago, dayOf, gameName, many, midnight, namesakes, num, worthOf, type Facts, type Player } from './data'
+import { backdrop, Face, Sheet } from './parts'
 
 const date = (t?: number) => (t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not known')
 
 /** Everything about one player. */
-export function PlayerSheet({ p, f, onClose, onGift }: { p: Player; f: Facts; onClose: () => void; onGift: () => void }) {
+export function PlayerSheet({ p, f, onOpen, onClose, onGift }: { p: Player; f: Facts; onOpen: (p: Player) => void; onClose: () => void; onGift: () => void }) {
   const [copied, setCopied] = useState(false)
   const today = dayOf(f.now)
   const yesterday = dayOf(midnight(f.now, 1))
@@ -31,6 +31,7 @@ export function PlayerSheet({ p, f, onClose, onGift }: { p: Player; f: Facts; on
   const gifts = f.gifts.filter((g) => g.player.uid === p.uid)
   const floor = p.climb && floorsFor(f.season)[p.climb.at - 1]
   const room = f.live.find((r) => r.who.some((x) => x.uid === p.uid && x.online))
+  const alike = namesakes(f, p)
   const count = (day: string) => p.matches.filter((m) => m.day === day).length
 
   return (
@@ -50,6 +51,18 @@ export function PlayerSheet({ p, f, onClose, onGift }: { p: Player; f: Facts; on
         <div><dt>Yesterday</dt><dd>{count(yesterday)}</dd></div>
         <div><dt>First here</dt><dd className="ad-facts__small">{date(p.w.first)}</dd></div>
       </dl>
+      <section><h3>Devices</h3>
+        {p.google
+          ? <p>Signed in with Google. {p.was.length ? <>{p.was.length === 1 ? 'One more device has' : `${p.was.length} more devices have`} joined, and used to be {p.was.map((w, i) => <span key={w.code}>{i > 0 && (i === p.was.length - 1 ? ' and ' : ', ')}<b>{w.code}</b></span>)}.</> : 'No other device has joined yet.'}</p>
+          : <p>Not signed in, so this is one browser on one device.</p>}
+      </section>
+      {alike.length > 0 && (
+        <section><h3>Also called {p.label}</h3>
+          <p>Could be the same person in a browser where they haven’t signed in, or somebody else. Signing in there with the same Google account makes them one.</p>
+          <ul className="ad-rows ad-alike">{alike.slice(0, 6).map((q) => <li key={q.uid}><button type="button" className="ad-row" onClick={() => onOpen(q)}><Face look={q.look} wear={q.wear} /><span className="ad-row__text"><b>{q.code}</b><small>Here {ago(q.w.seen, f.now)}{q.google && ', signed in'}</small></span><span className="ad-row__end">{num(q.chips)}</span></button></li>)}</ul>
+          {alike.length > 6 && <p>And {alike.length - 6} more: search the name in Players.</p>}
+        </section>
+      )}
       {byGame.length > 0 && (
         <section><h3>Played in the last three days</h3>
           <ul className="ad-mini">{byGame.map((g) => <li key={g.game}><GameIcon slug={g.game} /><span><b>{gameName(g.game)}</b><small>Won {g.won} of {g.n}{g.ops > 0 && `, ${g.ops} against Ops`}</small></span></li>)}</ul>

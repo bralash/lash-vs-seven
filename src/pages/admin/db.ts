@@ -35,26 +35,29 @@ function clearOldRooms(matches: Raw['matches']) {
 export function listen(got: (raw: Raw) => void, line: (on: boolean) => void, failed: (e: string) => void) {
   let wallets: Raw['wallets'] | null = null
   let matches: Raw['matches'] | null = null
+  let joined: Raw['joined'] | null = null
   let timer = 0
   let rest = 0
   const later = () => {
-    if (!wallets || !matches || timer) return
+    if (!wallets || !matches || !joined || timer) return
     timer = window.setTimeout(() => {
       timer = 0
-      got({ wallets: wallets!, matches: matches! })
+      got({ wallets: wallets!, matches: matches!, joined: joined! })
     }, 1000)
   }
   let first = true
   let cleared = false
   const tell = () => {
-    if (first && wallets && matches) {
+    if (first && wallets && matches && joined) {
       first = false
-      got({ wallets, matches })
+      got({ wallets, matches, joined })
     } else later()
   }
   const no = (e: Error) => failed(say(e))
   const stops = [
     onValue(ref(adminDb, 'wallets'), (s) => { wallets = s.val() ?? {}; tell() }, no),
+    // which devices have become one player. Everything else still works without it
+    onValue(ref(adminDb, 'joined'), (s) => { joined = s.val() ?? {}; tell() }, () => { joined = {}; tell() }),
     onValue(ref(adminDb, 'matches'), (s) => {
       matches = s.val() ?? {}
       tell()

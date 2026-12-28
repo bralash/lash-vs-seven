@@ -15,6 +15,8 @@ export interface AnyWallet {
   gifts?: Record<string, unknown>
   name?: string
   took?: string
+  /** when each was first seen: the player has been here since the earlier */
+  first?: number
   [k: string]: unknown
 }
 
@@ -50,6 +52,7 @@ export function joinWallets(theirs: AnyWallet | null, mine: AnyWallet | null, fr
     missions: joinMissions(m.missions, t.missions),
     tower: joinClimb(m.tower, t.tower),
     name: t.name ?? m.name,
+    first: t.first && m.first ? Math.min(t.first, m.first) : (t.first ?? m.first),
     took: from,
   })
 }

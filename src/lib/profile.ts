@@ -1,11 +1,11 @@
 import { ref, runTransaction } from 'firebase/database'
-import { db, signIn } from './firebase'
+import { auth, db, signIn } from './firebase'
 import { KEYS, load } from './storage'
 
 /*
  * Who a wallet belongs to, for the admin page: wallets/{uid}/name (the name you play under),
  * seen (when you last opened the app) and first (when we first saw you). Written when the app
- * opens and when you change your name; nothing in the game reads them.
+ * opens and when you change your name; `google` once you've signed in (just that you have: never which account). Nothing in the game reads them.
  */
 
 /**
@@ -21,8 +21,10 @@ export function touchProfile() {
   if (isTest(location.hostname, !!navigator.webdriver)) return
   const name = load(KEYS.name)?.trim().slice(0, 24) || ''
   // once per page load, plus again whenever the name changes
-  if (last === name) return
-  last = name
+  const google = !!auth.currentUser && !auth.currentUser.isAnonymous
+  const what = `${google}${auth.currentUser?.uid ?? ''}${name}`
+  if (last === what) return
+  last = what
   signIn()
     .then((uid) =>
       runTransaction(
@@ -32,7 +34,7 @@ export function touchProfile() {
           // real wallet if one exists, so nothing in it is lost
           const w = cur ?? { chips: 0 }
           const now = Date.now()
-          return { ...w, chips: w.chips ?? 0, ...(name ? { name } : {}), seen: now, first: (w.first as number | undefined) ?? now }
+          return { ...w, chips: w.chips ?? 0, ...(name ? { name } : {}), ...(auth.currentUser && !auth.currentUser.isAnonymous ? { google: true } : {}), seen: now, first: (w.first as number | undefined) ?? now }
         },
         { applyLocally: false },
       ),

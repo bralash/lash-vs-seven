@@ -385,7 +385,10 @@
           ".validate": "newData.isString() && newData.val().length <= 20"
         },
         "first": {
-          ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() || newData.val() === data.val())"
+          ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() || newData.val() === data.val() || (newData.parent().child('took').val() !== data.parent().child('took').val() && newData.val() < data.val() && newData.val() === root.child('wallets/' + newData.parent().child('took').val() + '/first').val()))"
+        },
+        "google": {
+          ".validate": "newData.val() === true"
         },
         "owned": {
           "$look": {
@@ -529,6 +532,7 @@
       }
     },
     "joined": {
+      ".read": "auth != null && auth.token.email === 'emmanuelasaber@gmail.com' && auth.token.email_verified === true",
       "$id": {
         ".read": "auth != null",
         ".write": "auth != null && auth.uid === $id && data.child('done').val() !== true",

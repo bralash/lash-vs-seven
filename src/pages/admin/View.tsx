@@ -71,7 +71,7 @@ export function AdminView({ raw, give }: { raw: Raw; give: (uid: string, p: Pres
         {tab === 'shop' && <ShopTab {...all} />}
         {tab === 'gifts' && <Gifts {...all} />}
       </div>
-      {open && !to && <PlayerSheet p={open} f={f} onClose={() => setWho(null)} onGift={() => setTo([open])} />}
+      {open && !to && <PlayerSheet key={open.uid} p={open} f={f} onOpen={(p) => setWho(p.uid)} onClose={() => setWho(null)} onGift={() => setTo([open])} />}
       {to && <GiftBox to={to} give={give} onClose={() => setTo(null)} onSent={setSaid} />}
       <p className="ad-said" role="status">{said && <span>{said}</span>}</p>
     </>
@@ -83,7 +83,7 @@ function PlayerRow({ p, note, value, onClick }: { p: Player; note: ReactNode; va
     <li>
       <button type="button" className="ad-row" onClick={onClick}>
         <Face look={p.look} wear={p.wear} />
-        <span className="ad-row__text"><b>{p.label}</b><small>{note}</small></span>
+        <span className="ad-row__text"><b>{p.label}</b><small>{note}{p.google && <i className="ad-in">Signed in{p.was.length > 0 && `, ${p.was.length} joined`}</i>}</small></span>
         {value !== undefined && <span className="ad-row__end">{value}</span>}
       </button>
     </li>
@@ -100,7 +100,7 @@ function Room({ r, f, open }: { r: LiveRoom; f: Facts; open: (p: Player) => void
     <li className="ad-room">
       <GameIcon slug={r.game} />
       <span className="ad-row__text">
-        <b>{r.who.map((p, i) => <span key={p.uid}>{i > 0 && (on ? ' v ' : ', ')}{f.byId.has(p.uid) ? <button type="button" onClick={() => open(f.byId.get(p.uid)!)}>{p.name}</button> : p.name}</span>)}</b>
+        <b>{r.who.map((p, i) => <span key={p.uid + i}>{i > 0 && (on ? ' v ' : ', ')}{f.byId.has(p.uid) ? <button type="button" onClick={() => open(f.byId.get(p.uid)!)}>{p.name}</button> : p.name}</span>)}</b>
         <small>{gameName(r.game)}, {on ? `started ${ago(r.since, f.now)}` : `waiting, opened ${ago(r.since, f.now)}`}{watching > 0 && `, ${watching} watching`}</small>
       </span>
       {r.watch && <a className="lb-soft" href={`/${r.game}?room=${r.code}`} target="_blank" rel="noreferrer" aria-label={`Watch room ${r.code}`}>Watch</a>}
