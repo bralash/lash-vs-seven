@@ -18,6 +18,10 @@ html:has(.lobby.play) {
   --mono: "Bricolage Grotesque", system-ui, sans-serif;
 }
 html:has(.lobby.play), html:has(.lobby.play) body { background: var(--ground); }
+/* a 3D place reaches past what's showing, for when the browser's bar slides away or floats over it,
+   and the page behind (what a phone tints its own bars with) is the place's colour, not the game's */
+html:has(.lobby.play .ch3d__canvas), html:has(.lobby.play .ch3d__canvas) body { background: var(--beyond, var(--ground)); }
+.lobby.play :is(.ch3d, .poolm-spot, .fbm-spot, .ring-fair, .ampe-yard__view, .dash-track__view, .pong-court__view, .so-court__view) { bottom: auto; height: 100lvh; }
 .play > main { font-family: var(--display); font-weight: 600; letter-spacing: -.01em; }
 .play > main :is(p, span, b, strong, div, li, button, th, td, figcaption, label, h1, h2, h3):not(.wh-word):not(.wh-word *) { text-transform: none; letter-spacing: inherit; }
 .play > main :is(h1, h2, h3, strong) { font-weight: 800; letter-spacing: -.035em; }

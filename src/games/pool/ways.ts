@@ -20,6 +20,8 @@ export interface View {
   /** on the 8: every pocket can be called */
   calling: boolean
   call: number | null
+  /** the balls you're after, ringed while it's your shot */
+  yours: number[]
 }
 /** a ball on its way down a pocket: from where it dropped to the hole's middle, `u` of the way */
 export interface Sink {
@@ -41,5 +43,5 @@ export const STICK_LEN = 0.85
 export const standOff = (power: number) => 0.042 + power * 0.22
 
 /** solids are the colour all over, stripes a band of it on white; the 8 black */
-const COLOURS = ['#f4f1ea', '#f6c21a', '#1d4fc4', '#d42a2a', '#5b2d91', '#f07418', '#13874a', '#7a1c22', '#141318']
+const COLOURS = ['#f4f1ea', '#ffd21f', '#16298f', '#e01f26', '#8b35c9', '#ff8412', '#12924a', '#5e1512', '#141318']
 export const colourOf = (n: number) => COLOURS[n > 8 ? n - 8 : n]

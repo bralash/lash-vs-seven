@@ -18,7 +18,7 @@ import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
 import { useRivalry } from '../../match/useRivalry'
 import { poolMoments } from '../../match/moments'
-import { FRAME_DT, OFF, POCKETS, R, guide, simulate, type Ev } from './physics'
+import { BALLS, FRAME_DT, OFF, POCKETS, R, groupOf, guide, simulate, type Ev } from './physics'
 import { PoolBoard, type BoardHandle } from './Board'
 import { useLying } from '../../match/useLying'
 import { Rack } from './Rack'
@@ -211,9 +211,12 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   }, [eightUp, aimGuide, pos])
   const call = eightUp ? (called ?? autoCall) : null
   const lying = useLying()
+  // once you have your kind, which ones are yours
+  const kind = myTurn ? live.groups?.[live.turn] : undefined
+  const yours = useMemo(() => (!kind ? [] : eightUp ? [8] : Array.from({ length: BALLS }, (_, n) => n).filter((n) => n && n !== 8 && groupOf(n) === kind)), [kind, eightUp])
   const view = useMemo<View>(
-    () => ({ aim: myTurn ? { cue: { x: pos[0], y: pos[1] }, angle, power, guide: aimGuide } : null, inHand, calling: eightUp, call }),
-    [myTurn, pos, angle, power, aimGuide, inHand, eightUp, call],
+    () => ({ aim: myTurn ? { cue: { x: pos[0], y: pos[1] }, angle, power, guide: aimGuide } : null, inHand, calling: eightUp, call, yours }),
+    [yours, myTurn, pos, angle, power, aimGuide, inHand, eightUp, call],
   )
   const rollingNow = useRef(rolling)
   rollingNow.current = rolling

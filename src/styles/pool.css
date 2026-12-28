@@ -198,7 +198,7 @@ html:has(.poolm-spot) .play .topbar .icon-btn { background: #fffaf0eb; }
 }
 /* the table lying across the screen */
 @media (orientation: landscape) {
-  .poolm { --around: 206px; }
+  .poolm { --around: 230px; }
   .poolm-stage { grid-template-columns: minmax(0, calc((100dvh - var(--around)) * 1.9)) 52px; gap: 12px; }
 }
 /* a phone on its side: the players down the left */

@@ -28,6 +28,8 @@ export interface StageLook {
   corners: THREE.Vector3[]
   /** the board stands up (connect four) instead of lying flat */
   upright?: boolean
+  /** small things to tell apart (pool's balls): as sharp as the screen can show whenever nothing's moving */
+  crisp?: boolean
   /** the game moves the camera itself, before every frame (`aspect`: the shape of its place on the page); `from` and `corners` don't matter then */
   own?: (camera: THREE.PerspectiveCamera, now: number, aspect: number) => void
 }
@@ -36,6 +38,10 @@ export type Stage = Awaited<ReturnType<typeof createStage>>
 /** px left free round the board, inside its place on the page */
 const MARGIN = 4
 const LEVELS = [{ px: 2, shadow: true }, { px: 1.5, shadow: true }, { px: 1.5, shadow: false }, { px: 1, shadow: false }]
+const CRISP_LEVELS = [{ px: 2, shadow: true }, { px: 1.5, shadow: false }, { px: 1.25, shadow: false }]
+/** the most dots a sharp still picture is drawn with */
+const CRISP_DOTS = 6e6
+const CRISP_AFTER_MS = 140
 const SAMPLE = 30
 const SLOW_MS = 24
 const HOPELESS_MS = 50
@@ -55,8 +61,9 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
   canvas.className = 'ch3d__canvas'
   canvas.setAttribute('aria-hidden', 'true')
   host.append(canvas)
+  const levels = look3d.crisp ? CRISP_LEVELS : LEVELS
   let level = 0
-  renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[0].px))
+  renderer.setPixelRatio(Math.min(devicePixelRatio, levels[0].px))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   const lost = (e: Event) => {
@@ -135,10 +142,10 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
     spent = counted = 0
     // a phone saving its battery draws 30 a second whatever's on screen: less detail wouldn't change that
     if (ms < SLOW_MS || (ms > 31 && ms < 36)) return
-    if (level === LEVELS.length - 1) return ms > HOPELESS_MS ? onFail() : undefined
+    if (level === levels.length - 1) return ms > HOPELESS_MS ? onFail() : undefined
     level++
-    renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[level].px))
-    for (const s of suns) s.castShadow = LEVELS[level].shadow
+    renderer.setPixelRatio(Math.min(devicePixelRatio, levels[level].px))
+    for (const s of suns) s.castShadow = levels[level].shadow
     fit()
   }
   const tick = (now: number) => {
@@ -155,12 +162,30 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
     drawn++
     raf = busy === true ? requestAnimationFrame(tick) : 0
     if (busy === 'idle') nap = setTimeout(wake, IDLE_MS)
+    else if (!busy && look3d.crisp) still = setTimeout(sharpen, CRISP_AFTER_MS)
+  }
+  let still: ReturnType<typeof setTimeout> | undefined
+  let sharp = false
+  /** one frame with every dot this screen has (two for each on a plain one), up until something moves again */
+  function sharpen() {
+    if (raf || finished) return
+    const { width, height } = canvas.getBoundingClientRect()
+    const px = Math.min(devicePixelRatio < 2 ? devicePixelRatio * 2 : Math.min(devicePixelRatio, 3), Math.sqrt(CRISP_DOTS / (width * height || 1)))
+    if (px <= renderer.getPixelRatio()) return
+    sharp = true
+    renderer.setPixelRatio(px)
+    renderer.render(scene, camera)
   }
   function wake(): void {
     if (raf || finished) return
     // the page may have moved the board's place without resizing it
     if (where() !== placed) return fit()
     clearTimeout(nap)
+    clearTimeout(still)
+    if (sharp) {
+      sharp = false
+      renderer.setPixelRatio(Math.min(devicePixelRatio, levels[level].px))
+    }
     last = 0
     raf = requestAnimationFrame(tick)
   }
@@ -363,11 +388,12 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
       const r = canvas.getBoundingClientRect()
       return { x: r.left + ((s.x + 1) / 2) * r.width, y: r.top + ((1 - s.y) / 2) * r.height }
     },
-    stats: () => ({ drawn, level, ms }),
+    stats: () => ({ drawn, level, ms, px: renderer.getPixelRatio() }),
     dispose() {
       finished = true // nothing may start drawing again
       cancelAnimationFrame(raf)
       clearTimeout(nap)
+      clearTimeout(still)
       ro.disconnect()
       canvas.removeEventListener('webglcontextlost', lost)
       trash.forEach((x) => x.dispose())

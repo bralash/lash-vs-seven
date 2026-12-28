@@ -28,7 +28,7 @@ export interface PoolScene {
   at(x: number, y: number): Spot | null
   /** and back: where a spot on the table is on the page */
   where(at: Spot): { x: number; y: number }
-  stats(): { drawn: number; level: number; ms: number }
+  stats(): { drawn: number; level: number; ms: number; px: number }
   dispose(): void
 }
 
@@ -36,6 +36,7 @@ const K = 8
 const CUSHION = 0.03
 const NOSE = 0.036
 const RAIL_TOP = 0.046
+const TURN_MS = 320
 /** how far the wood reaches past the cushions' noses */
 const EDGE = 0.098
 /** the holes as drawn: r the hole itself, cup the ring in the rail round it */
@@ -46,7 +47,7 @@ export async function createPoolScene(host: HTMLElement, onFail: () => void, lyi
     const [x, z] = across ? [LENGTH / 2 + EDGE, WIDTH / 2 + EDGE] : [WIDTH / 2 + EDGE, LENGTH / 2 + EDGE]
     return [-1, 1].flatMap((a) => [-1, 1].map((b) => new THREE.Vector3(a * x * K, RAIL_TOP * K, b * z * K)))
   }
-  const stage = await createStage(host, onFail, { background: NIGHT, fog: [70, 88], exposure: 1, environment: 0.5, from: [0, 7, 1], corners: box(lying) }, step)
+  const stage = await createStage(host, onFail, { background: NIGHT, fog: [70, 88], exposure: 1, environment: 0.5, from: [0, 7, 1], corners: box(lying), crisp: true }, step)
   const { calm, scene, keep, sheet, wake } = stage
   const spot = buildSpot(stage, K)
   const table = new THREE.Group()
@@ -323,7 +324,7 @@ export async function createPoolScene(host: HTMLElement, onFail: () => void, lyi
     if (n > 8) {
       // the band, where it crosses each face of the cube
       s.g.fillStyle = colour
-      const HALF = 0.62
+      const HALF = 0.56
       for (let x = 0; x < N; x++) {
         const a = (x / N) * 2 - 1
         const h = (HALF / Math.sqrt(1 - HALF * HALF)) * Math.sqrt(1 + a * a) // how far up the face the edge is
@@ -339,15 +340,15 @@ export async function createPoolScene(host: HTMLElement, onFail: () => void, lyi
     if (n) {
       for (const x of [N / 2, N * 1.5]) {
         s.g.beginPath()
-        s.g.arc(x, N / 2, N * 0.205, 0, 7)
+        s.g.arc(x, N / 2, N * (n > 8 ? 0.2 : 0.25), 0, 7)
         s.g.fillStyle = '#fffcf4'
         s.g.fill()
         s.g.fillStyle = '#17120f'
         s.g.textAlign = 'center'
         s.g.textBaseline = 'middle'
-        s.g.font = `800 ${n > 9 ? 84 : 104}px "Bricolage Grotesque", sans-serif`
+        s.g.font = `800 ${n > 9 ? 86 : n > 8 ? 100 : 128}px "Bricolage Grotesque", sans-serif`
         s.g.fillText(String(n), x, N * 0.515)
-        if (n === 6 || n === 9) s.g.fillRect(x - 20, N * 0.65, 40, 7)
+        if (n === 6 || n === 9) s.g.fillRect(x - 24, N * 0.685, 48, 8)
       }
     } else {
       // red dots, so you can see it spin
@@ -372,14 +373,20 @@ export async function createPoolScene(host: HTMLElement, onFail: () => void, lyi
   }
   const dim = keep(new THREE.MeshBasicMaterial({ map: soft.t, transparent: true, depthWrite: false, toneMapped: false }))
   const under = keep(new THREE.PlaneGeometry(R * 3.1, R * 3.1).rotateX(-Math.PI / 2))
+  const halo = keep(new THREE.RingGeometry(R * 1.14, R * 1.38, 40).rotateX(-Math.PI / 2))
+  const haloM = keep(new THREE.MeshBasicMaterial({ color: '#fff3a0', transparent: true, depthWrite: false, toneMapped: false }))
   const balls = Array.from({ length: BALLS }, (_, n) => {
     const m = keep(new THREE.MeshStandardMaterial({ map: skin(n), roughness: 0.16, envMapIntensity: 0.85, toneMapped: false }))
     const ball = new THREE.Mesh(round, m)
     const shade = new THREE.Mesh(under, dim)
     shade.position.y = 0.0025
     shade.renderOrder = 1
-    table.add(ball, shade)
-    return { ball, shade, m, x: OFF, y: OFF }
+    const ringed = new THREE.Mesh(halo, haloM)
+    ringed.position.y = 0.004
+    ringed.renderOrder = 2
+    ringed.visible = false
+    table.add(ball, shade, ringed)
+    return { ball, shade, ringed, m, x: OFF, y: OFF, from: new THREE.Quaternion(), to: new THREE.Quaternion() }
   })
 
   /* ── what you aim with, all at the height of the balls' middles ── */
@@ -472,17 +479,22 @@ export async function createPoolScene(host: HTMLElement, onFail: () => void, lyi
   }
 
   /* ── keeping up with the page ── */
-  let view: View = { aim: null, inHand: null, calling: false, call: null }
+  let view: View = { aim: null, inHand: null, calling: false, call: null, yours: [] }
   let going = false
+  /** when the balls stopped, while they turn their numbers up */
+  let turning = 0
   let across = lying
   const upright = new THREE.Quaternion()
   const turn = new THREE.Quaternion()
+  const quarter = new THREE.Quaternion()
   const axis = new THREE.Vector3()
   const UP = new THREE.Vector3(0, 1, 0)
   const white = new THREE.Color('#ffffff')
   const black = new THREE.Color('#000000')
 
   function lieDown(on: boolean) {
+    if (turning) for (const b of balls) b.ball.quaternion.copy(b.to)
+    turning = 0
     across = on
     table.rotation.y = on ? -Math.PI / 2 : 0
     spot.lay(on)
@@ -496,14 +508,33 @@ export async function createPoolScene(host: HTMLElement, onFail: () => void, lyi
 
   const scenePoint = (s: Spot, h = R) => table.localToWorld(new THREE.Vector3(s.x - WIDTH / 2, h, s.y - LENGTH / 2))
 
+  /** the balls have stopped: each turns the nearest of the numbers round its middle up, so it reads (and a stripe shows as one) */
+  function numbersUp() {
+    for (const b of balls) {
+      b.from.copy(b.ball.quaternion)
+      let near = 9
+      for (let k = 0; k < 4; k++) {
+        turn.copy(upright).multiply(quarter.setFromAxisAngle(UP, (k * Math.PI) / 2))
+        const far = turn.angleTo(b.from)
+        if (far < near) (near = far), b.to.copy(turn)
+      }
+      if (calm) b.ball.quaternion.copy(b.to)
+    }
+    turning = calm ? 0 : performance.now()
+  }
   function step(now: number) {
+    if (turning) {
+      const k = Math.min(1, Math.max(0, (now - turning) / TURN_MS))
+      for (const b of balls) b.ball.quaternion.slerpQuaternions(b.from, b.to, 1 - (1 - k) ** 3)
+      if (k === 1) turning = 0
+    }
     const live = view.inHand || view.call !== null
     if (view.inHand) hoop.rotation.y = calm ? 0 : -now / 1600
     if (view.call !== null && !calm) {
       const k = 1 + Math.sin(now / 190) * 0.07
       calls[view.call].on.scale.set(k, 1, k)
     }
-    return going || (live && !calm ? ('idle' as const) : false)
+    return going || !!turning || (live && !calm ? ('idle' as const) : false)
   }
 
   if (!calm) {
@@ -522,6 +553,7 @@ export async function createPoolScene(host: HTMLElement, onFail: () => void, lyi
         const on = x !== OFF
         b.ball.visible = on || !!sink
         b.shade.visible = on
+        b.ringed.visible = on && !going && view.yours.includes(i)
         b.m.color.copy(white)
         if (sink) {
           // over the lip, then down
@@ -536,6 +568,7 @@ export async function createPoolScene(host: HTMLElement, onFail: () => void, lyi
           if (b.x === OFF || Math.hypot(x - b.x, y - b.y) > 0.35) b.ball.quaternion.copy(upright)
           else roll(b, x, y)
           b.ball.position.set(x - WIDTH / 2, R, y - LENGTH / 2)
+          b.ringed.position.set(x - WIDTH / 2, 0.004, y - LENGTH / 2)
           // the lamp hangs over the middle: shadows lean away from it
           b.shade.position.set(x - WIDTH / 2 + (x - 0.5) * 0.02, 0.0025, y - LENGTH / 2 + (y - 0.95) * 0.016)
         }
@@ -546,12 +579,15 @@ export async function createPoolScene(host: HTMLElement, onFail: () => void, lyi
       wake()
     },
     rolling(on) {
+      if (on) turning = 0
+      else if (going) numbersUp()
       going = on
       if (!on) hold(null)
       wake()
     },
     set(v) {
       view = v
+      balls.forEach((b, i) => (b.ringed.visible = b.x !== OFF && !going && v.yours.includes(i)))
       const a = v.aim
       const g = a?.guide
       for (const o of [way, onward, after, ghost, ghostIn]) o.visible = false

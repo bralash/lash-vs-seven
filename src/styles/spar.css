@@ -316,7 +316,7 @@ html:has(.sp-night) .react__pops { top: calc(max(12px, env(safe-area-inset-top))
 @media (prefers-reduced-motion: reduce) { .sp-night .sp-hand__card { animation: none; } }
 
 /* ── Results ───────────────────────────────────────────── */
-.sp-rounds { display: grid; gap: 6px; max-height: 40vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.sp-rounds { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .sp-rounds__row {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr) auto minmax(0, 1fr);
