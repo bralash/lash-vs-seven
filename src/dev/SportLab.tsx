@@ -17,13 +17,14 @@ import { db } from '../lib/firebase'
 import type { MatchExit, Me } from '../lobby/Lobby'
 import type { Room } from '../lobby/rooms'
 import { LooksProvider } from '../match/looks'
+import { VoiceNotes } from '../match/Voice'
 import { LocalSessionProvider, type Session } from '../match/session'
 
 // Dev-only: a whole Football, Shootout, Ampe or Flag Dash match that lives in this page and touches no database
 // (route: /dev/sport?game=football|shootout|ampe|dash).
 // ?mode=ops (default), local (football), or online (?seat=1 the other phone; its rival plays by itself), ?level=hard,
 // ?to= points, goals or races to win, ?scene=0–9 Flag Dash's first scene, ?me= and ?them= who plays,
-// ?auto plays your side too, ?flat what a phone without 3D gets.
+// ?voice adds the mic for voice notes (nothing's sent), ?auto plays your side too, ?flat what a phone without 3D gets.
 
 // nothing here may reach the live database, and startedAt, years from now, keeps matches too short to pay chips
 goOffline(db)
@@ -216,6 +217,7 @@ export default function SportLab() {
   return (
     <div className="page lobby home play">
       <TopBar left={<span className="topbar__title">{gameBySlug(game)?.name}</span>} />
+      {params.has('voice') && <VoiceNotes game={game} code="LAB" pid={'p' + mine} />}
       <LooksProvider value={looks}>
         <LocalSessionProvider value={session}>
           <Game room={room} me={{ id: 'p' + mine, seat: mine, seatN: mine, isHost: true } as Me} exit={{ request: () => {}, now: () => {} }} />

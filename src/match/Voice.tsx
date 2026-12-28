@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Mic } from '../components/Icons'
 import { Portal } from '../components/Portal'
 import { db } from '../lib/firebase'
-import { setAudioSession } from '../lib/sound'
+import { micEnds, micIsOpen, micStarts, onMicEnd } from '../lib/sound'
 import { KEYS, load, save } from '../lib/storage'
 import { roomPath, type Room } from '../lobby/rooms'
 import { mission } from './missions'
@@ -54,7 +54,15 @@ function wake() {
   if (ctx.state !== 'running') ctx.resume().catch(() => {})
   return ctx
 }
+/** the audio was taken away (the mic, another app) and may be stuck, silent: the next tap starts it afresh */
+let stale = false
 function unlock() {
+  if (micIsOpen()) return
+  if (stale && !playing) {
+    stale = false
+    ctx?.close().catch(() => {})
+    ctx = null
+  } else if (ctx?.state === 'running') return
   const c = wake()
   const blip = c.createBufferSource()
   blip.buffer = c.createBuffer(1, 1, 22050)
@@ -115,15 +123,32 @@ export function VoiceNotes({ game, code, pid, names, listen }: { game: string; c
   namesRef.current = names
   const live = useRef<{ rec: MediaRecorder; stream: MediaStream; start: number; stop: ReturnType<typeof setTimeout> } | null>(null)
   const want = useRef(false)
+  const asking = useRef(false)
   const sentAt = useRef(0)
   const wipe = useRef<ReturnType<typeof setTimeout>>(undefined)
   const seen = useRef<Record<string, number> | null>(null)
   const nextId = useRef(0)
 
-  // the first tap anywhere unlocks playback, so a note can play without its own tap
+  // any tap unlocks playback, so a note can play without its own tap (an iPhone wants the end of the touch)
   useEffect(() => {
-    window.addEventListener('pointerdown', unlock, { once: true })
-    return () => window.removeEventListener('pointerdown', unlock)
+    const away = () => void (document.visibilityState === 'hidden' && (stale = true))
+    const taps = ['pointerdown', 'touchend', 'click'] as const
+    for (const t of taps) window.addEventListener(t, unlock, true)
+    document.addEventListener('visibilitychange', away)
+    const off = onMicEnd(() => {
+      stopClip()
+      // a new one now, for a note that comes before the next tap, and again on that tap
+      stale = true
+      if (!ctx) return
+      ctx.close().catch(() => {})
+      ctx = null
+      wake()
+    })
+    return () => {
+      for (const t of taps) window.removeEventListener(t, unlock, true)
+      document.removeEventListener('visibilitychange', away)
+      off()
+    }
   }, [])
 
   // a note says something for a few seconds
@@ -180,8 +205,7 @@ export function VoiceNotes({ game, code, pid, names, listen }: { game: string; c
         clearTimeout(l.stop)
         l.rec.onstop = null
         if (l.rec.state !== 'inactive') l.rec.stop()
-        l.stream.getTracks().forEach((t) => t.stop())
-        setAudioSession('ambient')
+        stopMic(l.stream)
       }
       clearTimeout(wipe.current)
       remove(ref(db, `${base}/${pid}`)).catch(() => {})
@@ -211,24 +235,29 @@ export function VoiceNotes({ game, code, pid, names, listen }: { game: string; c
   /** the mic off, and the game's sounds back to plain sound effects */
   const stopMic = (stream: MediaStream) => {
     stream.getTracks().forEach((t) => t.stop())
-    setAudioSession('ambient')
+    micEnds()
   }
 
   const begin = async () => {
     if (live.current) return
+    // still waiting for the mic from the last press: this one takes it, rather than opening a second mic nobody closes
+    if (asking.current) return void (want.current = true)
     const type = recordType()
     if (type === null) return say('This browser can’t record')
     if (Date.now() - sentAt.current < COOLDOWN_MS) return say('Hang on a sec')
     want.current = true
     let stream: MediaStream
-    setAudioSession('play-and-record')
+    asking.current = true
+    micStarts()
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
     } catch {
       want.current = false
-      setAudioSession('ambient')
+      asking.current = false
+      micEnds()
       return say('Allow the mic to send voice notes')
     }
+    asking.current = false
     // let go while the phone was asking for the mic: nothing to record yet
     if (!want.current) {
       stopMic(stream)
@@ -277,6 +306,8 @@ export function VoiceNotes({ game, code, pid, names, listen }: { game: string; c
   const down = (e: PointerEvent) => {
     if (e.button !== 0) return
     e.preventDefault()
+    // letting go counts wherever the pointer has slid to
+    e.currentTarget.setPointerCapture?.(e.pointerId)
     begin()
   }
 

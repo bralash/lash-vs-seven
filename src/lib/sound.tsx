@@ -322,7 +322,7 @@ const SoundContext = createContext<SoundApi | null>(null)
  * as something playing ('playback' did all three the other way, like a video). The mic needs
  * 'play-and-record' while a voice note is being recorded.
  */
-export function setAudioSession(type: 'ambient' | 'play-and-record') {
+function setAudioSession(type: 'ambient' | 'play-and-record') {
   const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
   if (!s || s.type === type) return
   try {
@@ -332,12 +332,34 @@ export function setAudioSession(type: 'ambient' | 'play-and-record') {
   }
 }
 
+/** recordings open: a quick second press can start one before the last has quite closed */
+let mics = 0
+const afterMic = new Set<() => void>()
+/** the mic is about to open: nothing touches the phone's audio until it's over */
+export function micStarts() {
+  mics++
+  setAudioSession('play-and-record')
+}
+/** the mic is off (one call for every `micStarts`): back to plain sound effects, and whatever plays sound starts its audio afresh */
+export function micEnds() {
+  mics = Math.max(0, mics - 1)
+  if (mics) return
+  setAudioSession('ambient')
+  afterMic.forEach((f) => f())
+}
+export const micIsOpen = () => mics > 0
+/** runs `f` each time the mic goes off; returns how to stop that */
+export function onMicEnd(f: () => void) {
+  afterMic.add(f)
+  return () => void afterMic.delete(f)
+}
+
 export function SoundProvider({ children }: { children: ReactNode }) {
   const [muted, setMuted] = useState(() => load(KEYS.sound) === 'off')
   const ctxRef = useRef<AudioContext | null>(null)
   const syncNow = useRef(() => {})
   /**
-   * The audio was taken away (another app, the lock screen, a call). An iPhone often leaves it stuck
+   * The audio was taken away (another app, the lock screen, a call, the mic for a voice note). An iPhone often leaves it stuck
    * after that, silent even when it says it's running, so the next tap starts it afresh.
    */
   const stale = useRef(false)
@@ -402,15 +424,37 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', syncRoom)
   }, [muted, syncRoom])
   const unlocked = useRef<AudioContext | null>(null)
+  /** done with this audio: the next sound or tap makes a new one */
+  const drop = useCallback(() => {
+    const old = ctxRef.current
+    ctxRef.current = null
+    unlocked.current = null
+    old?.close().catch(() => {})
+  }, [])
+  // After a voice note the old audio can be stuck, silent. A new one is tried at once, for sounds that come before
+  // the next tap; that tap starts it afresh again, in case the phone wouldn't let it start without one.
+  useEffect(
+    () =>
+      onMicEnd(() => {
+        stale.current = true
+        if (!ctxRef.current) return
+        drop()
+        try {
+          if (!quiet.current) wake()
+        } catch {
+          /* audio unavailable */
+        }
+      }),
+    [drop, wake],
+  )
   /** a tap's wake: also a silent blip, which is what actually unlocks the audio on an iPhone */
   const unlock = useCallback(() => {
+    // (while a voice note's being recorded, a tap mustn't take the phone's audio off the mic)
+    if (mics) return
     setAudioSession('ambient')
-    const old = ctxRef.current
-    if (stale.current && old) {
+    if (stale.current) {
       stale.current = false
-      ctxRef.current = null
-      unlocked.current = null
-      old.close().catch(() => {})
+      drop()
     }
     const ctx = wake()
     if (ctx.state === 'running' && unlocked.current === ctx) return
@@ -419,7 +463,7 @@ export function SoundProvider({ children }: { children: ReactNode }) {
     blip.connect(ctx.destination)
     blip.start(0)
     if (ctx.state === 'running') unlocked.current = ctx
-  }, [wake])
+  }, [drop, wake])
   // every tap or key wakes it (browsers only let a tap do that)
   useEffect(() => {
     if (muted) return
