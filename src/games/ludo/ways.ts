@@ -1,4 +1,4 @@
-import { absOf, colorsOf, handOf, move, plays, type Color, type Live, type Play, type Seat } from './engine'
+import { absOf, colorsOf, handOf, landOf, move, plays, type Color, type Live, type Play, type Seat } from './engine'
 
 /* What the table shows of a position, for the 3D board and the flat one. No three.js in here: it's loaded on its own. */
 
@@ -23,7 +23,7 @@ export function waysOf(live: Live): Way[] {
   return plays(live).flatMap((p) => {
     const m = move(live, live.turn, p)?.last
     if (!m) return []
-    const land = absOf(p.c, m.path.at(-1)!)
+    const land = landOf(p.c, m.path.at(-1)!, p.back)
     const kicks = m.kicks ?? []
     const aims = kicks.filter((k) => (absOf(k.c, k.from) === land) === (p.kick !== 'line'))
     return [{ ...p, path: m.path, end: m.jump ?? m.path.at(-1)!, kicks, aims }]

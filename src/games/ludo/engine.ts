@@ -22,7 +22,9 @@ export type Seat = number
  *  - Back kick: when going *backwards* by the roll would capture (directly or by line kick), you may
  *    choose that instead of moving forward. But never onto a square the same token has already counted
  *    over this turn (`went`): with a 6 and a 1, you can't go six, past a token five ahead, then one
- *    back to kick it. Another of your tokens still may. (House rule, 2026-12-26.)
+ *    back to kick it. Another of your tokens still may. (House rule, 2026-12-26.) The one square a colour
+ *    never visits, just behind its exit, can be kicked too: the token goes on into its home column, as
+ *    it does when a line kick ends there. (Before 2026-12-28 a rival there was safe from it.)
  *  - Counting on to an opponent's token always kicks it. A line kick or a back kick is a choice: the
  *    token can stay where it lands, facing theirs across the arm. (House rule, 2026-12-26.)
  *  - A 6 by itself only kicks (any of the three ways) if you have another token out on the board to use the
@@ -211,6 +213,8 @@ const enemyColors = (live: Live, seat: Seat) => orderOf(live).flatMap((s) => (s 
 export function absOf(color: Color, pos: number) {
   return pos >= 1 && pos < COLUMN ? (pos - 1 + OFFSET[color]) % 52 : -1
 }
+/** the track square a move ends on. Going back, 52 is the one square this colour skips, not its home column */
+export const landOf = (color: Color, to: number, back?: boolean) => (back ? (to - 1 + OFFSET[color]) % 52 : absOf(color, to))
 /** a colour's position number for an absolute track square (52 = the one square it never visits) */
 const relOf = (color: Color, abs: number) => ((abs - OFFSET[color] + 52) % 52) + 1
 
@@ -284,7 +288,7 @@ const mark = (color: Color, i: number, abs: number) => `${color}${i}:${abs}`
 /**
  * Back kick: going backwards by `roll` lands where it could capture — on an opponent or across the
  * arm from one. Returns the landing position, or null. (Like the classic game, a token near its exit
- * can go back past it onto the far end of its lap, it just can't land on the one square it skips; and
+ * can go back past it onto the far end of its lap; 52 is the one square it skips, see `landOf`; and
  * a blockade within the same distance ahead rules it out. So whoever can back kick can also go
  * forward with one of their dice.) Not onto a square this token went over earlier in the turn.
  */
@@ -293,7 +297,7 @@ export function backKick(live: Live, color: Color, i: number, roll: number): num
   if (!roll || roll >= 52 || live.done?.includes(color + i) || pos === undefined || pos < 1 || pos >= COLUMN || !clearAhead(live, color, pos, roll)) return null
   const start = absOf(color, pos)
   const land = (start - roll + 52) % 52
-  if (relOf(color, land) === 52 || live.went?.includes(mark(color, i, land))) return null
+  if (live.went?.includes(mark(color, i, land))) return null
   for (let s = 1; s <= roll; s++) if (blockadeAt(live, (start - s + 52) % 52)) return null
   const { hit, line } = targets(live, color, i, land, roll)
   return hit.length || line.length ? relOf(color, land) : null
@@ -355,7 +359,7 @@ export function plays(live: Live): Play[] {
     for (const c of colorsOf(live, live.turn))
       toks(live, c).forEach((pos, i) => {
         const land = (to: number, back: boolean) => {
-          const { hit, line } = targets(live, c, i, absOf(c, to), n)
+          const { hit, line } = targets(live, c, i, landOf(c, to, back), n)
           if (!back && !hit.length) out.push({ c, i, n })
           if (hit.length) out.push({ c, i, n, back, kick: 'hit' })
           if (line.length) out.push({ c, i, n, back, kick: 'line' })
@@ -406,7 +410,8 @@ export function move(live: Live, seat: Seat, { c: color, i, n: r, back, kick }: 
     const start = absOf(color, from)
     for (let s = 1; s <= r; s++) {
       const rel = relOf(color, (start - s + 52) % 52)
-      if (rel <= 51) path.push(rel)
+      // it steps over the square it skips, unless that's where it's going
+      if (rel <= 51 || s === r) path.push(rel)
     }
   } else if (!canMove(live, color, i, r)) {
     return undefined
@@ -417,7 +422,8 @@ export function move(live: Live, seat: Seat, { c: color, i, n: r, back, kick }: 
     to = from + r
     path = Array.from({ length: r }, (_, k) => from + k + 1)
   }
-  const { hit, line } = targets(live, color, i, absOf(color, to), r)
+  const land = landOf(color, to, back)
+  const { hit, line } = targets(live, color, i, land, r)
   if (kick && !(kick === 'hit' ? hit : line).length) return undefined
 
   const tokens = { ...live.tokens }
@@ -435,7 +441,7 @@ export function move(live: Live, seat: Seat, { c: color, i, n: r, back, kick }: 
   if (kick === 'line') {
     // the mover jumps across to the victim's square (52 — straight into its home column — if that's
     // the one square this colour never visits)
-    jump = relOf(color, partnerOf(absOf(color, to)))
+    jump = relOf(color, partnerOf(land))
     tokens[color]![i] = jump
   }
 

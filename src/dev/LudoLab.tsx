@@ -48,6 +48,10 @@ const SPOTS: Record<string, Partial<Live>> = {
   six: { tokens: { yellow: [10, 0, 0, 0], blue: [40, 0, 0, 0] }, rolled: true, hand: [6], again: true, die: { v: 6, s: 0, n: 1 } },
   /** 6 and 4 in hand: ten back from 20 is blue's token */
   back: { tokens: { yellow: [20, 0, 0, 0], blue: [36, 0, 0, 0] }, rolled: true, hand: [6, 4], again: false, die: { v: 4, s: 0, n: 2 } },
+  /** just out, blue one behind on the square yellow never visits, and a 1 */
+  exit: { tokens: { yellow: [1, 0, 0, 0], blue: [26, 0, 0, 0] }, rolled: true, hand: [1], again: false, die: { v: 1, s: 0, n: 2 } },
+  /** the turn after: one square on, and a 2 */
+  exit2: { tokens: { yellow: [2, 0, 0, 0], blue: [26, 0, 0, 0] }, rolled: true, hand: [2], again: false, die: { v: 2, s: 0, n: 2 } },
   /** 6 and 1 in hand, blue five ahead: six past it and one back is not allowed */
   past: { tokens: { yellow: [10, 20, 0, 0], blue: [41, 0, 0, 0] }, rolled: true, hand: [6, 1], again: false, die: { v: 1, s: 0, n: 2 } },
   /** 6 and 2 in hand: the 2 kicks, and the 6 still brings one out (before or after) */
