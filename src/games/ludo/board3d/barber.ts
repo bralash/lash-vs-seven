@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Stage } from '../../../match/board3d/stage'
+import { PEKA_RED, pekaSign } from '../../../match/board3d/peka'
 
 /*
  * Where Ludo is played: a barbershop, while you wait for your cut. The board lies on a low table between the
@@ -131,6 +132,9 @@ export function buildBarber(stage: Stage) {
   put(new THREE.BoxGeometry(90, 7, 1.1), paint('#1d7f86', 0.8), 0, FLOOR + 3.5, BACK + 0.03, false)
   put(new THREE.BoxGeometry(12.6, 6.6, 0.3), paint('#7c4526'), -7.4, 3.4, BACK + 0.7)
   put(new THREE.PlaneGeometry(12, 6), paint('#ffffff', 0.8, { map: stylesSign(stage) }), -7.4, 3.4, BACK + 0.9, false)
+  // the bakery's poster, under the sign
+  put(new THREE.BoxGeometry(7.6, 5.4, 0.2), paint(PEKA_RED), -6.6, FLOOR + 3.6, BACK + 0.7)
+  put(new THREE.PlaneGeometry(7.2, 5), paint('#ffffff', 0.8, { map: pekaSign(stage, 720, 500) }), -6.6, FLOOR + 3.6, BACK + 0.82, false)
   put(new THREE.BoxGeometry(9, 9, 0.4), paint('#7c4526'), 8, 2.6, BACK + 0.7)
   put(new THREE.PlaneGeometry(8.2, 8.2), paint('#cfe6ea', 0.05, { metalness: 0.9, envMapIntensity: 2.4 }), 8, 2.6, BACK + 0.95, false)
   put(new THREE.BoxGeometry(13, 0.5, 2.6), paint('#a8683a'), 8, -2.6, BACK + 1.8)
@@ -200,6 +204,12 @@ export function buildBarber(stage: Stage) {
     [new THREE.CylinderGeometry(0.2, 0.6, 0.4, 24), paint('#7fd0dc', 0.2), 0, 1.68, 0],
     [new RoundedBoxGeometry(1, 0.34, 0.4, 3, 0.1), paint('#fff6e4', 0.4), -0.2, 2.05, 0],
   ], 7, -9.7, -0.4)
+
+  /* and somebody's box from the bakery */
+  lay([
+    [new RoundedBoxGeometry(2.7, 0.9, 2, 3, 0.06), paint('#fff6e6', 0.7), 0, 0.45, 0],
+    [new THREE.PlaneGeometry(2.5, 1.8).rotateX(-Math.PI / 2), paint('#ffffff', 0.7, { map: pekaSign(stage, 500, 360) }), 0, 0.91, 0],
+  ], -7.6, -9.9, 0.12)
 
   /* what's been cut off, swept nowhere yet */
   const rnd = dice(41)

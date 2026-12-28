@@ -3,6 +3,7 @@ import { buildCrowd, type Fan } from '../../../match/board3d/crowd'
 import { lumps } from '../../../match/board3d/lumps'
 import type { Stage } from '../../../match/board3d/stage'
 import { DEPTH, LENGTH, MOUTH } from '../physics'
+import { paintPeka } from '../../../match/board3d/peka'
 
 /*
  * A little ground on match day: mown grass, a net at each end, boards round the touchline and stands full of
@@ -151,8 +152,17 @@ export function buildStadium(stage: Stage, world: THREE.Group) {
   const boards: { t: THREE.Texture; turn: number }[] = []
   const board = (long: number, first: number, x: number, z: number, turn: number) => {
     const n = Math.round(long / 2.3)
-    const { g, t } = sheet(n * 256, 64)
+    const s = sheet(n * 512, 128)
+    const { g, t } = s
+    g.scale(2, 2)
     for (let k = 0; k < n; k++) {
+      // the bakery has every other board
+      if ((k + first) % 2 === 0) {
+        g.fillStyle = '#fff6e6'
+        g.fillRect(k * 256, 0, 256, 64)
+        paintPeka(stage, s, k * 256, 0, 256, 64)
+        continue
+      }
       g.fillStyle = ['#1c1512', '#ffc531', '#fffaf0'][(k + first) % 3]
       g.fillRect(k * 256, 0, 256, 64)
       g.fillStyle = ['#ffc531', '#1c1512', '#e8332a'][(k + first) % 3]

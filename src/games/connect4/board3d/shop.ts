@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Stage } from '../../../match/board3d/stage'
+import { pekaSign } from '../../../match/board3d/peka'
 
 /*
  * Where Connect Four is played: the counter of a provisions shop, seen from the customer's side. Shelves of tins,
@@ -139,6 +140,9 @@ export function buildShop(stage: Stage) {
   const shade = put(new THREE.PlaneGeometry(90, 50), keep(new THREE.MeshBasicMaterial({ color: '#2a140a', transparent: true, opacity: 0.4, depthWrite: false, fog: false })), 0, 6, BACK + 1.6, false)
   shade.receiveShadow = false
   shade.renderOrder = 1
+
+  /* the bakery's card on the counter */
+  put(new THREE.PlaneGeometry(3, 2).rotateX(-Math.PI / 2), paint('#ffffff', 0.8, { map: pekaSign(stage, 600, 400) }), 0, 0.012, 4.2, false).rotation.y = -0.1
 
   /* an enamel bowl for each player */
   const b = [[0.001, 0.06], [0.75, 0.06], [1.15, 0.3], [1.42, 0.85], [1.5, 0.86], [1.5, 0.8], [1.24, 0.22], [0.8, 0], [0.001, 0]].map(([x, y]) => new THREE.Vector2(x, y))

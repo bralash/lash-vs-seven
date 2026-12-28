@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Stage } from '../../../match/board3d/stage'
+import { paintPeka } from '../../../match/board3d/peka'
 
 /*
  * Where Ring Dash is run: a funfair, from a bright afternoon round to the next morning. The longer a run lasts the
@@ -104,8 +105,11 @@ export function buildFair(stage: Stage) {
     for (const s of [-1, 1]) put(new THREE.BoxGeometry(0.12, 2.8, 0.12), paint('#fff3dc'), x + s * 1.55, GROUND + 1.4, z + 0.6, false)
     const roof = put(new THREE.PlaneGeometry(3.7, 1.7), cloth[c], x, GROUND + 3, z + 0.35, false)
     roof.rotation.x = -0.95
-    const { g, t } = sheet(256, 64)
-    g.fillStyle = '#2a1746'
+    const s = sheet(512, 128)
+    const { g, t } = s
+    g.scale(2, 2)
+    const peka = word === 'Peka'
+    g.fillStyle = peka ? '#fff6e6' : '#2a1746'
     g.beginPath()
     g.roundRect(0, 0, 256, 64, 16)
     g.fill()
@@ -113,13 +117,14 @@ export function buildFair(stage: Stage) {
     g.font = '800 38px "Bricolage Grotesque", sans-serif'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    g.fillText(word, 128, 35, 230)
+    if (peka) paintPeka(stage, s, 6, 0, 244, 64)
+    else g.fillText(word, 128, 35, 230)
     const m = paint('#ffffff', { map: t, transparent: true, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0 })
     glows.push({ m, to: 0.8 })
     put(new THREE.PlaneGeometry(2.9, 0.72), m, x, GROUND + 3.75, z + 0.3, false)
   }
   stall(-5.3, -3.4, 'Kelewele', '#18a08a', 2)
-  stall(5.3, -3.4, 'Toffee', '#e8609a', 0)
+  stall(5.3, -3.4, 'Peka', '#e8609a', 0)
   stall(-11.4, -4.6, 'Sobolo', '#8b4fd0', 1)
   stall(11.4, -4.6, 'Popcorn', '#2f8fd8', 2)
   stall(17.4, -4, 'Balloons', '#18a08a', 0)

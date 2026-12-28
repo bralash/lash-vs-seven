@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Stage } from '../../../match/board3d/stage'
+import { pekaSign } from '../../../match/board3d/peka'
 
 /*
  * Where checkers is played: a painted table outside a kiosk in the afternoon, cold drinks to the side, a bench
@@ -99,6 +100,9 @@ export function buildStreet(stage: Stage) {
   put(new THREE.BoxGeometry(13, 6, 0.4), paint('#3a2417', 0.9), 3, 4.6, -22.4, false)
   put(new THREE.BoxGeometry(14, 0.3, 5), paint('#c8452f', 0.7), 3, 8.4, -20.2).rotation.x = 0.35
   put(new THREE.BoxGeometry(14, 0.35, 1.8), plank, 3, 1.5, -21.8)
+
+  /* the bakery's card, left on the table */
+  put(new THREE.PlaneGeometry(1.8, 1.2).rotateX(-Math.PI / 2), paint('#ffffff', 0.8, { map: pekaSign(stage, 720, 480) }), -3.4, TABLE + 0.012, 5.2, false).rotation.y = 0.12
 
   /* cold drinks: bottles off to the sides, their caps left lying about */
   const p = new THREE.Path()

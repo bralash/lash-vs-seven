@@ -4,6 +4,7 @@ import { lumps } from '../../../match/board3d/lumps'
 import type { Stage } from '../../../match/board3d/stage'
 import { house, palm, sky, tree } from '../../../match/board3d/village'
 import { SCENES, type Plat } from '../engine'
+import { pekaSign } from '../../../match/board3d/peka'
 
 /*
  * The places a race can be run in, cut from paper: hills, rooftops at night, the savanna at sunset, a village on the
@@ -315,6 +316,7 @@ export function buildPlace(stage: Stage, i: number) {
       g.fillText(word, 256, 38, 500)
       return stage.keep(new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }))
     })
+    const peka = stage.keep(new THREE.MeshBasicMaterial({ map: pekaSign(stage, 768, 192), toneMapped: false }))
     const wheel = (x: number, r = 0.62) => {
       for (const z of [FRONT - 0.1, BACK + 0.1]) {
         l.add(new THREE.CylinderGeometry(r, r, 0.4, 12).rotateX(Math.PI / 2), '#26221f', x, ROAD + r, z)
@@ -345,8 +347,10 @@ export function buildPlace(stage: Stage, i: number) {
         box(p.w - 0.06, 0.3, D + 0.05, '#fffaf0', p.x, low + h * 0.42, MID)
         for (let x = p.x1 + 0.9; x < p.x2 - 1; x += 1.7) box(1.35, h * 0.32, D + 0.04, '#33475a', x + 0.4, low + h * 0.72, MID)
         box(0.1, h * 0.36, D - 0.5, '#33475a', p.x2 + 0.01, low + h * 0.7, MID)
-        const sign = new THREE.Mesh(stage.keep(new THREE.PlaneGeometry(4.6, 0.65)), signs[k % signs.length])
-        sign.position.set(Math.min(p.x, p.x1 + 6), low + h * 0.2, FRONT + 0.02)
+        // every other one carries the bakery's advert
+        const ad = k % 2 === 0
+        const sign = new THREE.Mesh(stage.keep(new THREE.PlaneGeometry(...(ad ? ([4.4, 1.1] as const) : ([4.6, 0.65] as const)))), ad ? peka : signs[k % signs.length])
+        sign.position.set(Math.min(p.x, p.x1 + 6), low + h * 0.2, FRONT + 0.06)
         group.add(sign)
       }
       box(0.16, 0.3, 0.4, '#fff2b0', p.x2, low + 0.4, FRONT - 0.5)

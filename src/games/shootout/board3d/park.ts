@@ -3,6 +3,7 @@ import { buildCrowd, type Fan } from '../../../match/board3d/crowd'
 import { lumps } from '../../../match/board3d/lumps'
 import type { Stage } from '../../../match/board3d/stage'
 import { house, kiosk, palm, sky, tank, tree } from '../../../match/board3d/village'
+import { pekaSign } from '../../../match/board3d/peka'
 
 /*
  * The neighbourhood park, late in the afternoon: red earth, chalk lines, one goal with a net somebody mended, and
@@ -174,6 +175,13 @@ export function buildPark(stage: Stage) {
   const r2 = lumps()
   rope(r2, -11, 11, -3.9)
   behind.add(r2.mesh(stage))
+  // the bakery's banners, tied along both ropes
+  const cloth = mat('#ffffff', 0.8, { map: pekaSign(stage, 768, 192) })
+  for (const x of [-6.4, -2.3, 2.3, 6.4]) {
+    const m = put(new THREE.PlaneGeometry(3.4, 0.85), cloth, x, 0.5, -3.8, false)
+    behind.add(m)
+    put(new THREE.PlaneGeometry(3.4, 0.85), cloth, x, 0.5, 18.6, false).rotation.y = Math.PI
+  }
   const fans: Fan[] = []
   for (let row = 0; row < 3; row++) for (let k = -13; k <= 13; k++) if ((k * 5 + row * 3 + 60) % 12) fans.push({ x: k * 0.86 + (row % 2) * 0.43, y: 0, z: 19.4 + row * 0.8, s: 0.86 + ((k * 37 + row * 11 + 700) % 7) * 0.035, turn: Math.PI, beat: k * 1.7 + row * 2.3 })
   for (const s of [-1, 1]) for (let k = 0; k < 15; k++) fans.push({ x: s * (12.4 + (k % 2) * 0.7), y: 0, z: 0.5 + k * 1.18, s: 0.9 + (k % 3) * 0.05, turn: (-s * Math.PI) / 2, beat: k * 2.1 + s })
