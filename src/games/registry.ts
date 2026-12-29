@@ -296,6 +296,7 @@ export const GAMES: GameMeta[] = [
   {
     watch: true,
     slug: 'othello',
+    threeD: true,
     tiles: 'FLIP',
     name: 'Othello',
     blurb: 'Trap your opponent’s discs between yours to flip them. Most discs when the board fills up wins.',
@@ -306,8 +307,8 @@ export const GAMES: GameMeta[] = [
     ops: true,
     tagline: 'Outflank and flip · most discs wins',
     rules: [
-      { title: 'Place to capture', body: 'On your turn, place a disc so it traps a straight line of your opponent’s discs between it and one of yours — across, down or diagonal.' },
-      { title: 'Flip', body: 'Every trapped disc flips to your colour, in all directions at once. A move must flip at least one disc. Dots show where you can play.' },
+      { title: 'Place to capture', body: 'On your turn, tap a square so your new disc traps a straight line of your opponent’s discs between it and one of yours — across, down or diagonal.' },
+      { title: 'Flip', body: 'Every trapped disc flips to your colour, in all directions at once. A move must flip at least one disc. Rings show where you can play. Hold a square to see what it would flip, slide to compare, and let go to play.' },
       { title: 'No move? Skipped', body: 'If you can’t flip anything, your turn is skipped automatically. When neither player can move, the game ends.' },
       { title: 'Most discs wins', body: 'Count the discs at the end — the bigger colour wins. Tip: corners can never be flipped, so they’re gold.' },
     ],

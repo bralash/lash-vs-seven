@@ -1,8 +1,8 @@
 import type { Seat } from '../../lobby/rooms'
 
 export const N = 8
-/** Pause on the finished board before the results take over. */
-export const RESULT_MS = 2400
+/** How long the counted board is looked at before the results take over. */
+export const RESULT_MS = 1400
 
 /** Board as a 64-char string, row by row from the top: '.' empty, '0' / '1' that seat's disc. */
 export const START = (() => {

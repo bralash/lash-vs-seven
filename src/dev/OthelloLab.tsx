@@ -25,14 +25,14 @@ export default function OthelloLab() {
 
   return (
     <main className="page">
-      <div className="otm" style={{ paddingTop: 24 }}>
+      <div className="chm chm--room chm--day chm--lab ot-hall" style={{ paddingTop: 24 }}>
         <p className="label">
           Board lab · turn {live.turn}
           {live.passed !== undefined ? ` · ${live.passed} passed` : ''}
           {live.result ? ` · winner ${live.result.winner}` : ''}
         </p>
-        <div className="ot-stage">
-          <OthelloBoard live={live} mySeat={live.turn} myTurn={!live.result} hints={hints} onPlay={(i) => setLive((l) => play(l, l.turn, i) ?? l)} />
+        <div className="ch-stage">
+          <OthelloBoard live={live} mySeat={live.turn} myTurn={!live.result} hints={hints} onPlay={(i) => setLive((l) => play(l, l.turn, i) ?? l)} onCount={() => {}} />
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
           <button type="button" className="btn" data-act="new" style={btn} onClick={() => setLive(freshLive(0))}>New</button>

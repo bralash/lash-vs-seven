@@ -111,19 +111,19 @@ html:has(.lobby.play .ch3d__canvas) body::before { content: ''; position: fixed;
 }
 
 /* ── between them: the round, the clock, what's left ── */
-.play :is(.ttt-turn, .c4-turn, .ot-turn, .db-turn, .cw-turn, .bw-mid, .mem-mid, .hm-round, .bs-game, .sp-round, .ampe-to, .so-round, .ring-to, .hoops-to, .poolm-frame, .fbm-to, .golf-hole, .tb-to, .pong-game, .ppm-game, .mt-clock) {
+.play :is(.ttt-turn, .c4-turn, .db-turn, .cw-turn, .bw-mid, .mem-mid, .hm-round, .bs-game, .sp-round, .ampe-to, .so-round, .ring-to, .hoops-to, .poolm-frame, .fbm-to, .golf-hole, .tb-to, .pong-game, .ppm-game, .mt-clock) {
   align-self: end; min-width: 62px; max-width: 104px; min-height: 46px; padding: 5px 8px 6px; border: 0; border-radius: 14px; background: #fffaf099; box-shadow: none; color: var(--ink); text-align: center; line-height: 1.1;
 }
-.play :is(.ttt-turn, .c4-turn, .ot-turn, .db-turn, .cw-turn, .bw-mid, .mem-mid, .hm-round, .bs-game, .sp-round, .ampe-to, .so-round, .ring-to, .hoops-to, .poolm-frame, .fbm-to, .golf-hole, .tb-to, .pong-game, .ppm-game, .mt-clock) .label { font: 600 12.5px/1.15 var(--display); color: inherit; }
+.play :is(.ttt-turn, .c4-turn, .db-turn, .cw-turn, .bw-mid, .mem-mid, .hm-round, .bs-game, .sp-round, .ampe-to, .so-round, .ring-to, .hoops-to, .poolm-frame, .fbm-to, .golf-hole, .tb-to, .pong-game, .ppm-game, .mt-clock) .label { font: 600 12.5px/1.15 var(--display); color: inherit; }
 .play :is(.bw-mid, .mem-mid, .hm-round, .bs-game, .sp-round) strong { font: 800 22px/1 var(--display); letter-spacing: -.04em; color: inherit; }
 .play :is(.sp-round__to, .ampe-to__n, .so-round__n, .poolm-to, .tb-to__arena, .pong-to, .ppm-to, .golf-hole > span:last-child, .fbm-to) { font-family: var(--display); font-weight: 700; color: inherit; }
 .play .sp-round__to { font-size: 12.5px; font-weight: 500; }
 .play .mt-clock__n { font: 800 34px/.95 var(--display); letter-spacing: -.05em; }
 .play .mt-clock--hot { background: #ffd9d3; color: #b3251a; }
-.play :is(.ttt-turn, .c4-turn, .ot-turn, .db-turn, .cw-turn) :is(svg, .c4-mini, .ot-mini, .db-mini, .cw-mini) { animation: none; }
+.play :is(.ttt-turn, .c4-turn, .db-turn, .cw-turn) :is(svg, .c4-mini, .db-mini, .cw-mini) { animation: none; }
 .play .ttt-turn--you .ttt-mark--0 .ttt-stroke { stroke: var(--lash); }
 .play .ttt-turn--you .ttt-mark--1 .ttt-stroke { stroke: var(--seven); }
-.play :is(.ttt-mark--small, .c4-mini.c4-disc, .ot-mini.ot-disc, .db-mini, .cw-mini) { width: 22px; height: 22px; border: 0; }
+.play :is(.ttt-mark--small, .c4-mini.c4-disc, .db-mini, .cw-mini) { width: 22px; height: 22px; border: 0; }
 .play :is(.db-mini, .cw-mini) { border-radius: 6px; }
 .play .mt-timebar { height: 7px; border: 0; border-radius: 9px; background: #fffaf080; overflow: hidden; }
 .play .mt-timebar span { border-radius: 9px; background: var(--ink); }
@@ -131,10 +131,10 @@ html:has(.lobby.play .ch3d__canvas) body::before { content: ''; position: fixed;
 .play .mt-ended__vs { display: block; width: 4px; visibility: hidden; }
 
 /* ── what's happening, in one line. Your go is the dark one ── */
-.play :is(.ttt-status, .c4-status, .ot-status, .db-status, .cw-status, .bw-status, .hm-status, .bs-status, .sp-status, .mem-status, .ampe-status, .so-status, .ring-status, .hoops-status, .tb-status, .pong-status, .ppm-status, .poolm-status) {
+.play :is(.ttt-status, .c4-status, .db-status, .cw-status, .bw-status, .hm-status, .bs-status, .sp-status, .mem-status, .ampe-status, .so-status, .ring-status, .hoops-status, .tb-status, .pong-status, .ppm-status, .poolm-status) {
   justify-self: center; width: fit-content; max-width: 100%; min-height: 36px; padding: 6px 18px 7px; border: 0; border-radius: 99px; background: #fffaf099; color: var(--ink); box-shadow: none; font: 700 17px/1.2 var(--display); letter-spacing: -.02em; text-transform: none; text-wrap: balance;
 }
-.play :is(.ttt-status--you, .c4-status--you, .ot-status--you, .db-status--you, .cw-status--you, .bw-status--you, .hm-status--you, .bs-status--you, .sp-status--you, .mem-status--you, .so-status--you, .pong-status--you, .ppm-status--you, .poolm-status--you, .ampe-status--lead) { background: var(--ink); color: #fffaf0; }
+.play :is(.ttt-status--you, .c4-status--you, .db-status--you, .cw-status--you, .bw-status--you, .hm-status--you, .bs-status--you, .sp-status--you, .mem-status--you, .so-status--you, .pong-status--you, .ppm-status--you, .poolm-status--you, .ampe-status--lead) { background: var(--ink); color: #fffaf0; }
 .play :is(.ring-status--out, .tb-status--empty) { background: var(--ink); color: #ffe39a; }
 .play :is(.so-status--quiet, .pong-status--quiet, .ppm-status--quiet):not(:is(.so-status--you, .pong-status--you, .ppm-status--you)) { background: none; }
 .play :is(.bs-status--hit, .poolm-status--foul) { background: #ff6f4a; color: var(--ink); }
@@ -153,7 +153,7 @@ html:has(.lobby.play .ch3d__canvas) body::before { content: ''; position: fixed;
 /* the score cards are shorter than they were, and the status is one line: the boards get the room */
 .play .ttt-board { width: min(100%, max(240px, calc(100dvh - 278px)), 480px); }
 .play .c4 { width: min(100%, max(240px, calc((100dvh - 276px) * 0.98)), 540px); }
-.play :is(.ck-board, .ot-board) { width: min(100%, max(240px, calc(100dvh - 270px)), 540px); }
+.play .ck-board { width: min(100%, max(240px, calc(100dvh - 270px)), 540px); }
 .play .db-board { width: min(100%, max(240px, calc(100dvh - 270px)), 520px); }
 
 /* buttons */
@@ -464,7 +464,7 @@ html:has(.mem-tailor) { --place: #c08a55; }
 @media (width >= 900px) {
   .mem-tailor.duo:not(.chm--lab) { --ch-room: 140px; --ch-max: calc(100vw - 32px) !important; display: grid; grid-template: "say" auto "stage" auto / minmax(0, 1fr); gap: 6px; }
 }
-.play .chm--day .ck-board { width: 100%; }
+.play .chm--day :is(.ck-board, .ot-board) { width: 100%; }
 /* battleship's sea: one sea at a time on a phone, both side by side when there's room */
 .bs-seaside { --place: #1d6d92; --ch-tall: 1; --ch-room: 254px; }
 html:has(.bs-seaside) { --place: #1d6d92; }

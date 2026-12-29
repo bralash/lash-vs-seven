@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSound } from '../../lib/sound'
 import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
@@ -16,12 +16,14 @@ import { useSession } from '../../match/session'
 import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
-import { Disc, OthelloBoard } from './Board'
+import { OthelloBoard } from './Board'
 import { RESULT_MS, count, flips, freshLive, play, type Live } from './engine'
 import { othelloFeats } from './feats'
 import '../../styles/othello.css'
 
 const GAME = 'othello'
+/** the longest the last turns and the count can take */
+const LATEST_MS = 6000
 const COLOUR = ['Orange', 'Blue'] as const
 
 export interface OthelloState {
@@ -51,44 +53,50 @@ export function OthelloMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
   const mine = (s: Seat) => !session.local && !watching && s === me.seat
   const seats = playersBySeat(room)
   const opp = seats[me.seat === 0 ? 1 : 0]
-  const score = (s: Seat) => count(live.board, s)
-  const empty = live.board.split('').filter((v) => v === '.').length
 
   const over = !!live.result
-  // the final board (and its last flips) stays up for a beat before the results take over
-  const showResults = useHold(over, RESULT_MS)
+  // the discs slide together and are counted, then who won is said, then the results take over
+  const [tally, setTally] = useState<{ n: [number, number]; all: boolean } | null>(over ? { n: [0, 0], all: true } : null)
+  const counted = useCallback((n: [number, number], all: boolean) => setTally({ n: [...n], all }), [])
+  useEffect(() => {
+    if (!over) return setTally(null)
+    // (whatever happens to the board, the results come)
+    const t = setTimeout(() => setTally((x) => (x?.all ? x : { n: [0, 0], all: true })), LATEST_MS)
+    return () => clearTimeout(t)
+  }, [over])
+  const settled = over && !!tally?.all
+  const showResults = useHold(settled, RESULT_MS)
+  const score = (s: Seat) => (tally && !tally.all ? tally.n[s] : count(live.board, s))
   const abandoned = room.status === 'abandoned'
   const inMatch = !abandoned && !over
 
   useBeforeUnload(inMatch)
-  useScrollLock(inMatch)
+  // (held through the count, or the table would jump up the page)
+  useScrollLock(!abandoned && !showResults)
   const awaySecs = useOpponentAway(GAME, room.code, opp, inMatch)
 
   const myTurn = inMatch && !watching && live.turn === me.seat
 
   const place = (cell: number) => {
     if (!myTurn || !flips(live.board, me.seat, cell).length) return
-    sound('tap')
     session.move<Live>((cur) => play(cur, me.seat, cell)).catch(() => {})
   }
 
-  // sounds: opponent's move, being skipped, and how the game ends
-  const seenRef = useRef({ last: live.last, result: over })
+  // sounds (the discs make their own as they land): a big capture, and who won once it's been counted
+  const seenRef = useRef({ last: live.last, settled })
   useEffect(() => {
     const seen = seenRef.current
     if (live.last !== seen.last && live.last >= 0) {
-      // a watcher hears every move as the other side's
-      const byMe = !watching && (session.local || live.board[live.last] === String(me.seat))
-      if (!byMe) sound('tick')
-      // a big capture (5+) gets a little fanfare for whoever made it
-      else if ((live.flipped?.length ?? 0) >= 5) sound('find')
+      const byMe = watching || session.local || live.board[live.last] === String(me.seat)
+      // 5 or more gets a little fanfare for whoever made it
+      if (byMe && (live.flipped?.length ?? 0) >= 5) sound('find')
     }
-    if (live.result && !seen.result) {
+    if (live.result && settled && !seen.settled) {
       const w = live.result.winner
       sound((session.local || watching ? w !== -1 : w === me.seat) ? 'findBig' : w === -1 ? 'join' : 'end')
     }
-    seenRef.current = { last: live.last, result: !!live.result }
-  }, [live.last, live.board, live.flipped, live.result, me.seat, sound, session.local, watching])
+    seenRef.current = { last: live.last, settled }
+  }, [live.last, live.board, live.flipped, live.result, settled, me.seat, sound, session.local, watching])
 
   const scoreboard = (
     <>
@@ -108,7 +116,9 @@ export function OthelloMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
   const mover = seats[live.turn]
   const skipped = live.passed !== undefined ? seats[live.passed] : null
   const status = live.result
-    ? live.result.winner === -1
+    ? !settled
+      ? 'Count them up…'
+      : live.result.winner === -1
       ? 'It’s a draw'
       : mine(live.result.winner)
         ? 'You win the match'
@@ -123,23 +133,28 @@ export function OthelloMatch({ room, me, exit }: { room: Room; me: Me; exit: Mat
         ? 'Your turn'
         : `${mover?.name ?? 'Opponent'}’s turn`
 
+  const strip = (s: Seat) => {
+    const turn = inMatch && live.turn === s
+    return (
+      <div className={`ch-strip${turn ? ' ch-strip--turn' : ''}`}>
+        <ScoreCard p={seats[s]} you={mine(s)} active={session.local && turn} turn={turn} value={score(s)} meta={COLOUR[s]} />
+      </div>
+    )
+  }
+
   return (
-    <main className="otm screen-in">
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={mine(0)} active={session.local && !live.result && live.turn === 0} turn={!live.result && live.turn === 0} value={score(0)} meta={`${COLOUR[0]} · discs`} />
-        <div className={`ot-turn${myTurn ? ' ot-turn--you' : ''}`} aria-live="polite">
-          <span className="label">{over ? 'Done' : `${empty} left`}</span>
-          <Disc seat={live.result ? (live.result.winner === -1 ? null : live.result.winner) : live.turn} />
-        </div>
-        <ScoreCard p={seats[1]} you={mine(1)} active={session.local && !live.result && live.turn === 1} turn={!live.result && live.turn === 1} value={score(1)} meta={`${COLOUR[1]} · discs`} />
+    <main className="chm chm--room chm--day duo ot-hall">
+      <div className="duo-cards">
+        {strip(0)}
+        {strip(1)}
       </div>
 
-      <p className={`ot-status${myTurn ? ' ot-status--you' : ''}${live.result ? ' ot-status--result' : ''}`} role="status">
-        {status}
+      <p className={`ch-status duo-say${myTurn ? ' ch-status--you' : ''}`} role="status">
+        <span key={status}>{status}</span>
       </p>
 
-      <div className="ot-stage">
-        <OthelloBoard live={live} mySeat={me.seat} myTurn={myTurn} hints={st.hints} onPlay={place} />
+      <div className="ch-stage">
+        <OthelloBoard live={live} mySeat={me.seat} myTurn={myTurn} hints={st.hints} onPlay={place} onCount={counted} />
       </div>
 
       {awaySecs !== null && opp && (

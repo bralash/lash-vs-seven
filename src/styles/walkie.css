@@ -60,7 +60,8 @@
 /* ── How high it sits, game by game ── */
 /* a board or tiles right across: in the gap above them */
 .walkie:is([data-game="tictactoe"], [data-game="dots"]) { --y: 33%; }
-.walkie:is([data-game="othello"], [data-game="memory"]) { --y: 31%; }
+.walkie[data-game="memory"] { --y: 31%; }
+.walkie[data-game="othello"] { --y: 28%; }
 .walkie[data-game="anagram"] { --y: 40%; }
 .walkie[data-game="crossword"] { --y: 43%; }
 .walkie[data-game="battleword"] { --y: 45%; }
