@@ -6,7 +6,7 @@ import { TopBar } from '../components/TopBar'
 import { AmpeMatch, initialAmpeState } from '../games/ampe/AmpeMatch'
 import { commitOf, lockIn as ampeLock, key as ampeKey, revealIn as ampeReveal, beatOf, newSalt, type AmpeLive } from '../games/ampe/engine'
 import { HoopsMatch, initialHoopsState } from '../games/hoops/HoopsMatch'
-import { LEN, bestHold, opsShots, pack, simulate, type HoopsLive } from '../games/hoops/engine'
+import { LEN, bestHold, goldTimes, opsShots, pack, simulate, type HoopsLive, type Shot } from '../games/hoops/engine'
 import { FootballMatch, initialFootballState } from '../games/football/FootballMatch'
 import { opsFlick } from '../games/football/bot'
 import { playFlick, type Live as FootballLive } from '../games/football/rules'
@@ -197,15 +197,26 @@ export default function SportLab() {
           done = `${l.g}`
           await wait(Math.max(0, l.start + 200 - Date.now()))
           // plays by ear: it knows the spots, not how each shot went, so it goes by the page's own reckoning of its shots
-          const shots: { d: number; u: number }[] = []
+          const shots: Shot[] = []
+          const tap = async (side: Shot['side'], ms: number) => {
+            const key = side === 'near' ? 'ArrowLeft' : 'ArrowRight'
+            const d = Date.now() - l.start
+            press(key)
+            await wait(ms)
+            window.dispatchEvent(new KeyboardEvent('keyup', { key }))
+            shots.push({ d, u: Date.now() - l.start, side })
+          }
           while (alive && (cur.current.live as HoopsLive).g === l.g && Date.now() < l.start + LEN - 1100) {
             const r = simulate(l.seed, shots, Infinity)
             await wait(Math.max(0, l.start + r.free + 60 - Date.now()))
-            const d = Date.now() - l.start
-            press(' ')
-            await wait(bestHold(r.spot, r.row) + (Math.random() - 0.5) * (Number(params.get('auto')) || 110))
-            window.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }))
-            shots.push({ d, u: Date.now() - l.start })
+            if (r.guard && Math.random() < 0.8) {
+              await wait(Math.max(0, l.start + r.guard.at + 350 - Date.now()))
+              await tap('far', 90)
+              await wait(120)
+            }
+            const t = Date.now() - l.start
+            const side = r.pot >= 12 || (r.pot && t > LEN - 5000) || goldTimes(l.seed).some((g) => t > g && t < g + 2500) ? 'near' : 'far'
+            await tap(side, bestHold(r.turn[side], r.ride) + (Math.random() - 0.5) * (Number(params.get('auto')) || 110))
           }
         }
       }

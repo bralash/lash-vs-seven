@@ -1,4 +1,4 @@
-import { FLIGHT, FREE_IN, bestHold, went, type Run, type Seat, type Took } from './engine'
+import { FIRE, FLIGHT, OPEN, bestHold, golden, went, type Gold, type Guard, type Run, type Seat, type Took } from './engine'
 
 /*
  * Where everybody and every ball is, worked out from the runs: the 3D court (board3d) and the flat one both draw this.
@@ -22,6 +22,8 @@ export interface View {
   runs: [Run, Run]
   /** who took the last game, while there's a break; null otherwise */
   cheer: Seat | -1 | null
+  /** the golden balls so far */
+  golds: Gold[]
 }
 export type V3 = [number, number, number]
 
@@ -41,6 +43,8 @@ export interface Act {
   /** a ball on its way */
   ball: V3 | null
   hot: boolean
+  /** the one in their hands, and the one on its way, are golden */
+  gold: [boolean, boolean]
 }
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -77,6 +81,13 @@ function flight(k: Took, from: V3, s: number): V3 {
   const arc = 0.85 + 0.12 * k.spot.far
   const throwTo = (to: V3, u: number, high = arc): V3 => [lerp(from[0], to[0], u), lerp(from[1], to[1], u) + 4 * high * u * (1 - u), lerp(from[2], to[2], u)]
   const u = s / FLIGHT
+  if (k.out === 'block') {
+    // slapped down, out to their own side
+    const hit: V3 = [from[0] - 0.05, from[1] + 0.3, from[2] - 0.5]
+    if (s < 90) return throwTo(hit, s / 90, 0)
+    const w = (s - 90) / 1000
+    return [hit[0] + w * 2.6, drop(hit[1], w, 2.5), hit[2] + w * 1.1]
+  }
   const after = (s - FLIGHT) / 1000
   if (went(k.out)) {
     if (after >= 0) return [0, drop(RIM.y, after, 2.2), after < 0.25 ? 0 : (after - 0.25) * 0.8]
@@ -108,7 +119,7 @@ export function act(v: View, seat: Seat): Act {
   const m = sideOf(seat)
   const last = run.took.at(-1) ?? null
   const since = last ? t - last.u : Infinity
-  const a: Act = { at: [m * run.spot.x, run.spot.z], up: 0, dip: 0, kind: 'ready', k: 0, last, since, held: null, ball: null, hot: run.row >= 3 }
+  const a: Act = { at: [m * run.turn.home.x, run.turn.home.z], up: 0, dip: 0, kind: 'ready', k: 0, last, since, held: null, ball: null, hot: run.ride >= FIRE, gold: [golden(v.golds, t), !!last && golden(v.golds, last.u)] }
   if (v.cheer !== null) {
     a.kind = v.cheer === seat ? 'cheer' : v.cheer === -1 ? 'ready' : 'sulk'
     return a
@@ -118,7 +129,7 @@ export function act(v: View, seat: Seat): Act {
     const r = rise(last.u - last.d, last.best)
     const b = flight(last, [last.spot.x - 0.1, HANDS + r.up, last.spot.z - 0.25], since)
     a.ball = [b[0] * m, b[1], b[2]]
-    if (since < FLIGHT + (went(last.out) ? 60 : 300)) {
+    if (since < FLIGHT + 60) {
       a.kind = 'after'
       a.at = [m * last.spot.x, last.spot.z]
       a.up = Math.max(0, r.up * (1 - (since / 260) ** 2))
@@ -126,20 +137,20 @@ export function act(v: View, seat: Seat): Act {
       return a
     }
     if (t < last.free) {
-      // over to the next spot
-      if (went(last.out)) {
-        const u = (since - FLIGHT - 60) / (FREE_IN - FLIGHT - 60)
-        const e = soft(u)
-        a.kind = 'run'
-        a.k = u
-        a.at = [m * lerp(last.spot.x, last.next.x, e), lerp(last.spot.z, last.next.z, e)]
-      }
+      // over to where the next one's from
+      const u = (since - FLIGHT - 60) / (last.free - last.u - FLIGHT - 60)
+      const e = soft(u)
+      a.kind = 'run'
+      a.k = u
+      a.at = [m * lerp(last.spot.x, last.next.x, e), lerp(last.spot.z, last.next.z, e)]
       if (since > last.free - last.u - 260) a.held = { y: 1.15, f: 0.42 }
       return a
     }
   }
-  if (run.hold !== null) {
-    const best = bestHold(run.spot, run.row)
+  if (run.hold !== null && run.spot) {
+    const best = bestHold(run.spot, run.ride)
+    // a step in, or a step back, as they crouch
+    a.at[1] = lerp(run.turn.home.z, run.spot.z, soft(run.hold / (best * 0.4)))
     const r = rise(run.hold, best)
     a.kind = 'hold'
     a.k = run.hold / best
@@ -152,8 +163,64 @@ export function act(v: View, seat: Seat): Act {
   }
   // bouncing it while they wait
   const wait = Math.max(0, t < 0 ? -t : t - (last?.free ?? 0))
+  if (run.faked >= 0 && t - run.faked < 240) {
+    // selling it: the ball goes up, and they don't
+    a.held = { y: 1.62, f: 0.36 }
+    return a
+  }
   a.held = { y: 0.28 + 0.72 * Math.abs(Math.cos((wait / 330) * Math.PI * 0.5)) ** 0.7, f: 0.42 }
   return a
+}
+
+/** The defender on a player's side, if there is one. */
+export interface Block {
+  at: [number, number]
+  up: number
+  kind: 'run' | 'guard' | 'leap' | 'off'
+  k: number
+  /** where they're running (x, z), for the way they face */
+  way: [number, number]
+}
+/** waiting under the hoop, off to the side */
+const BENCH: [number, number] = [3.7, -0.9]
+export function block(v: View, seat: Seat, a: Act): Block | null {
+  if (v.cheer !== null) return null
+  const run = v.runs[seat]
+  const t = v.t[seat]
+  const m = sideOf(seat)
+  const { last } = a
+  /** right in front of them, a little to the outside so you see both */
+  const front = (x: number, z: number): [number, number] => {
+    const d = Math.hypot(x, z)
+    return [x - (x / d) * 0.8 + m * 0.88, z - (z / d) * 0.8]
+  }
+  const bench: [number, number] = [m * BENCH[0], BENCH[1]]
+  const between = (p: [number, number], q: [number, number], u: number): [number, number] => [lerp(p[0], q[0], u), lerp(p[1], q[1], u)]
+  /** fooled: up in the air and past them */
+  const fooled = (g: Guard, at: [number, number]): Block => {
+    const s = t - g.fell
+    const past: [number, number] = [at[0] + m * 0.95, at[1] + 0.25]
+    const back = soft((t - (g.open - 330)) / 330)
+    return { at: between(between(at, past, soft(s / 380)), at, back), up: s < 620 ? 0.95 * Math.sin((s / 620) * Math.PI) : 0, kind: s < 620 ? 'leap' : back > 0 ? 'run' : 'off', k: s / OPEN, way: [-m, 0] }
+  }
+  // the one who's just had their go: a hand on it or not, then off
+  const g0 = last?.guard
+  if (last && g0 && last.u > g0.at - 200 && a.since < 1500) {
+    const at = front(m * last.spot.x, last.spot.z)
+    const leave = (a.since - 620) / 800
+    if (leave < 0) return last.out === 'block' ? { at, up: 0.62 * Math.sin(clamp((a.since + 110) / 620) * Math.PI), kind: 'leap', k: 1, way: [0, 1] } : g0.fell >= 0 ? fooled({ ...g0, open: Infinity }, at) : { at, up: 0, kind: 'guard', k: 0, way: [0, 1] }
+    return leave < 1 ? { at: between(at, bench, soft(leave)), up: 0, kind: 'run', k: leave * 1.6, way: [bench[0] - at[0], bench[1] - at[1]] } : null
+  }
+  const g = run.guard
+  if (!g || t < 0) return null
+  const at = front(...a.at)
+  if (g.fell >= 0 && t < g.open) return fooled(g, at)
+  // coming over, in plain sight, from the moment the last ball's gone through
+  const from = last ? last.u + FLIGHT + 60 : 0
+  const u = (t - from) / Math.max(1, g.at - from)
+  if (u < 0) return null
+  if (u < 1) return { at: between(bench, at, u), up: 0, kind: 'run', k: u * 1.6, way: [at[0] - bench[0], at[1] - bench[1]] }
+  return { at, up: 0, kind: 'guard', k: 0, way: [0, 1] }
 }
 
 /* ── the flat court's camera (the 3D one stands in the same place) ── */

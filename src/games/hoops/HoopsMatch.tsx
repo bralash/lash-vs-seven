@@ -19,7 +19,7 @@ import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
 import { useRivalry } from '../../match/useRivalry'
 import { Court, type Pop } from './Court'
-import { FIRE, FIRST_MS, FLIGHT, LEN, MIN_HOLD, OVER, bestHold, freshLive, opsShots, pack, settle, shotsOf, simulate, went, type HoopsLive, type Run, type Seat, type Shot, type Took } from './engine'
+import { FIRE, FIRST_MS, FLIGHT, GOLD, LEN, MIN_HOLD, OVER, bestHold, covered, freshLive, golden, golds, opsShots, pack, settle, shotsOf, simulate, tally, went, worth, type Gold, type HoopsLive, type Run, type Seat, type Shot, type Side, type Took } from './engine'
 import { hoopsFeats } from './feats'
 import type { View } from './ways'
 import '../../styles/hoops.css'
@@ -43,7 +43,14 @@ export function initialHoopsState(need = 2, match = 1): HoopsState {
   return { need, match, live: freshLive() }
 }
 
-const word = (k: Took) => (k.out === 'clean' ? `Swish +${k.pts}` : k.out === 'in' ? `+${k.pts}` : k.out === 'rim' ? 'So close' : k.off < 0 ? 'Too early' : 'Too late')
+const word = (k: Took) => {
+  if (k.banked) return k.out === 'clean' ? `Swish · banked ${k.banked}` : `Banked ${k.banked}`
+  if (went(k.out)) return k.out === 'clean' ? `Swish +${k.pts}` : `+${k.pts}`
+  const why = k.out === 'block' ? 'Blocked' : k.out === 'rim' ? 'So close' : k.off < 0 ? 'Too early' : 'Too late'
+  return k.lost ? `${why} · lost ${k.lost}` : why
+}
+/** this long before the buzzer, a pot you haven't banked is worth a warning (ms) */
+const HURRY = 9000
 
 /* ── the match ── */
 
@@ -78,8 +85,8 @@ export function HoopsMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
   /** your shots this game, kept here as you make them (and picked up again if the page was opened afresh) */
   const myShots = useRef<{ g: number; shots: Shot[] } | null>(null)
   if (myShots.current?.g !== live.g) myShots.current = { g: live.g, shots: online ? shotsOf(live, live.g, mine) : [] }
-  /** when you pressed, on the game's clock, while you're still holding */
-  const down = useRef<number | null>(null)
+  /** when you pressed, on the game's clock, and which side, while you're still holding */
+  const down = useRef<{ t: number; side: Side } | null>(null)
   /** Ops' shots for this game, worked out when it starts */
   const ops = useMemo(() => (vsOps ? opsShots(live.seed, level) : []), [vsOps, live.seed, level])
   const [, setTick] = useState(0)
@@ -99,8 +106,8 @@ export function HoopsMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
     const { shots } = myShots.current!
     const run = simulate(seed, shots, t)
     if (down.current === null) return run
-    const d = Math.max(down.current, run.free, 0)
-    return d > t || d >= LEN ? run : simulate(seed, [...shots, { d, u: Infinity }], t)
+    const d = Math.max(down.current.t, run.free, 0)
+    return d > t || d >= LEN ? run : simulate(seed, [...shots, { d, u: Infinity, side: down.current.side }], t)
   }, [])
   const theirRun = useCallback(
     (t: number): Run => {
@@ -111,6 +118,15 @@ export function HoopsMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
   )
 
   const lag = online ? SHOWN_LAG : 0
+  /** the golden balls, by everything this phone knows (theirs without the wait: a race can't be a second behind) */
+  const goldNow = useCallback(
+    (t: number): Gold[] => {
+      const a = myRun(t)
+      const b = theirRun(t)
+      return golds(liveRef.current.seed, mine ? [b, a] : [a, b], t)
+    },
+    [myRun, theirRun, mine],
+  )
   const read = useCallback((): View => {
     const l = liveRef.current
     const t = clock()
@@ -122,8 +138,9 @@ export function HoopsMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
       t: mine ? [mt[1], mt[0]] : [mt[0], mt[1]],
       runs: mine ? [both[1], both[0]] : [both[0], both[1]],
       cheer: l.last && (l.result || t < -1300) ? l.last.winner : null,
+      golds: goldNow(t),
     }
-  }, [clock, myRun, theirRun, lag, mine])
+  }, [clock, myRun, theirRun, goldNow, lag, mine])
 
   /* ── hold, and let go ── */
   const letGo = useCallback(() => {
@@ -131,30 +148,34 @@ export function HoopsMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
     const l = liveRef.current
     const t = clock()
     const list = myShots.current!.shots
-    const free = simulate(l.seed, list, t).free
-    const d = Math.max(down.current, free, 0)
+    const run = simulate(l.seed, list, t)
+    const { side } = down.current
+    const d = Math.max(down.current.t, run.free, 0)
     down.current = null
-    // let go before the ball was ready, or only a tap: nothing's lost
-    if (l.result || !l.start || d >= LEN || t > LEN || t - d < MIN_HOLD) return
-    const shot = { d, u: t }
+    if (l.result || !l.start || d >= LEN || t > LEN || t <= d) return
+    // only a tap: a fake, if there's somebody to fool, and otherwise nothing's lost
+    const fake = t - d < MIN_HOLD
+    if (fake && !covered(run.guard, t)) return
+    const shot = { d, u: t, side }
     list.push(shot)
-    sound('whoosh')
+    sound(fake ? 'snap' : 'whoosh')
     if (online) set(dbRef(db, `${roomPath(GAME, room.code)}/state/live/runs/g${l.g}/s${mine}/k${list.length - 1}`), pack(shot)).catch(() => {})
   }, [clock, online, room.code, mine, sound])
-  const press = useCallback(() => {
+  const press = useCallback((side: Side) => {
     const l = liveRef.current
     if (l.result || !l.start || down.current !== null) return
     const t = clock()
-    if (t < LEN) down.current = t
+    if (t < LEN) down.current = { t, side }
   }, [clock])
 
-  // a finger lifted anywhere lets go; on a computer, space (or the up arrow) does the same as the finger
+  // a finger lifted anywhere lets go; on a computer, the left and right arrows are the two halves of the screen
   useEffect(() => {
-    const isKey = (e: KeyboardEvent) => e.key === ' ' || e.key === 'ArrowUp' || e.key === 'Enter'
+    const KEYS: Record<string, Side> = { ArrowLeft: 'near', a: 'near', ArrowRight: 'far', d: 'far' }
+    const isKey = (e: KeyboardEvent) => e.key in KEYS
     const onDown = (e: KeyboardEvent) => {
       if (!isKey(e)) return
       e.preventDefault()
-      if (!e.repeat) press()
+      if (!e.repeat) press(KEYS[e.key])
     }
     const onUp = (e: KeyboardEvent) => isKey(e) && letGo()
     const forget = () => void (down.current = null)
@@ -174,7 +195,7 @@ export function HoopsMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
 
   // the frame loop: sounds, what each shot came to, and settling the game once the last ball's down
   const sent = useRef(0)
-  const heard = useRef({ g: 0, landed: 0, secs: 0, theirs: 0 })
+  const heard = useRef({ g: 0, landed: 0, secs: 0, theirs: 0, gold: 0, won: 0, guard: 0 })
   useEffect(() => {
     if (showResults) return
     let raf = 0
@@ -191,30 +212,42 @@ export function HoopsMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
       if (heard.current.g !== l.g) {
         // (a page opened in the middle of a game says nothing about what's already happened)
         const done = (r: Run, at: number) => r.took.filter((k) => k.u + FLIGHT <= at).length
-        heard.current = { g: l.g, landed: done(myRun(t), t), secs: Math.ceil((LEN - t) / 1000), theirs: done(theirRun(t - lag), t - lag) }
+        heard.current = { g: l.g, landed: done(myRun(t), t), secs: Math.ceil((LEN - t) / 1000), theirs: done(theirRun(t - lag), t - lag), gold: goldNow(t).length, won: goldNow(t).filter((x) => x.who.length).length, guard: 0 }
       }
       if (t < 0) return
       const mineNow = myRun(t)
       // held far too long: it goes anyway
       if (mineNow.hold === null && down.current !== null) {
         const free = simulate(l.seed, myShots.current!.shots, t)
-        const d = Math.max(down.current, free.free, 0)
-        if (d <= t && t - d >= bestHold(free.spot, free.row) + OVER) letGo()
+        const d = Math.max(down.current.t, free.free, 0)
+        if (d <= t && t - d >= bestHold(free.turn[down.current.side], free.ride) + OVER) letGo()
       }
       const h = heard.current
       const landed = mineNow.took.filter((k) => k.u + FLIGHT <= t)
       for (const k of landed.slice(h.landed)) {
         const ok = went(k.out)
-        sound(ok ? 'net' : k.out === 'short' ? 'tick' : 'post')
+        sound(ok ? 'net' : k.out === 'block' ? 'slap' : k.out === 'short' ? 'tick' : 'post')
         if (k.out === 'clean') sound('ping')
-        if (ok && k.row === FIRE) sound('findBig')
+        if (k.banked >= 8 || (ok && !k.banked && k.ride + 1 === FIRE)) sound('findBig')
+        else if (k.banked) sound('find')
+        else if (k.lost) sound('error')
         if (ok) navigator.vibrate?.(k.out === 'clean' ? 25 : 12)
-        add({ seat: mine, text: word(k), kind: ok ? (k.out as 'clean' | 'in') : 'miss' })
+        add({ seat: mine, text: word(k), kind: k.banked ? 'bank' : ok ? (k.out as 'clean' | 'in') : 'miss' })
       }
       h.landed = landed.length
       const theirLanded = theirRun(t - lag).took.filter((k) => k.u + FLIGHT <= t - lag)
-      for (const k of theirLanded.slice(h.theirs)) if (went(k.out)) add({ seat: theirs, text: `+${k.pts}`, kind: 'in' })
+      for (const k of theirLanded.slice(h.theirs)) if (went(k.out) || k.lost) add({ seat: theirs, text: k.banked ? `Banked ${k.banked}` : k.lost ? `Lost ${k.lost}` : `+${k.pts}`, kind: k.banked ? 'bank' : k.lost ? 'miss' : 'in' })
       h.theirs = theirLanded.length
+      // a golden ball comes, and goes
+      const gold = goldNow(t)
+      if (gold.length > h.gold) sound('trumpet')
+      h.gold = gold.length
+      const won = gold.filter((x) => x.who.length)
+      for (const x of won.slice(h.won)) {
+        sound(x.who.includes(mine) ? 'findBig' : 'ooh')
+        for (const s of x.who) add({ seat: s, text: `Golden +${GOLD}`, kind: 'gold' })
+      }
+      h.won = won.length
       // the last five seconds, and the buzzer
       const secs = Math.ceil((LEN - t) / 1000)
       if (secs !== h.secs) {
@@ -269,7 +302,9 @@ export function HoopsMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
   const theirsNow = theirRun(t - lag)
   // in the break, what the game just gone came to
   const rest = live.last && (over || t < 0)
-  const scoreOf = (s: Seat) => (rest ? live.last!.scores[s] : s === mine ? mineNow.score : theirsNow.score)
+  const gold = goldNow(t)
+  const board = tally(live.seed, mine ? [theirsNow, mineNow] : [mineNow, theirsNow], t)
+  const scoreOf = (s: Seat) => (rest ? live.last!.scores[s] : board[s])
   const card = (s: Seat) => <ScoreCard p={seats[s]} you={s === mine} value={scoreOf(s)} meta={st.need > 1 ? `${live.wins[s]} of ${st.need} games` : 'Points'} />
   if (abandoned && !over) {
     return (
@@ -291,15 +326,28 @@ export function HoopsMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
   if (showResults) return <Results room={room} me={me} st={st} seats={seats} exit={exit} />
 
   const secs = over ? 0 : Math.max(0, Math.min(LEN / 1000, Math.ceil((LEN - t) / 1000)))
-  const hot = mineNow.row >= FIRE && t < LEN
+  const hot = mineNow.ride >= FIRE && t < LEN
+  const playing = t >= 0 && t < LEN && !over
+  const pot = playing ? mineNow.pot : 0
+  const goldOn = playing && golden(gold, t)
+  const guarded = playing && covered(mineNow.guard, t)
+  const hurry = pot > 0 && LEN - t < HURRY
+  const took = gold.find((x) => x.who.length && t - x.end < 1500)
   // (one short line, always: a status that wrapped onto two would nudge the court)
   let status: string
   if (over) status = ''
   else if (t < 0) status = t > -3000 && live.start ? `Ready… ${Math.ceil(-t / 1000)}` : live.g === 1 ? 'Get ready' : `Game ${live.g} next`
   else if (t >= LEN) status = 'That’s the buzzer'
-  else if (hot) status = `On fire · ${mineNow.row} in a row`
-  else if (mineNow.row > 0) status = `${mineNow.row} in a row`
+  else if (guarded) status = 'Tap to fake, then shoot'
+  else if (goldOn) status = 'Golden ball! First to score'
+  else if (took && !took.who.includes(mine)) status = `${oppName} got the golden ball`
+  else if (hurry) status = `Bank your ${pot} now`
+  else if (hot) status = `On fire · ${pot} in the pot`
+  else if (pot) status = `${pot} in the pot`
   else status = 'Let go in the green'
+  const tone = guarded ? ' hoops-status--guard' : goldOn ? ' hoops-status--gold' : hurry ? ' hoops-status--hurry' : hot ? ' hoops-status--hot' : ''
+  const { near, far } = mineNow.turn
+  const farPts = worth(far, 'far', mineNow.ride)
 
   return (
     <main className="hoops">
@@ -311,7 +359,7 @@ export function HoopsMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
         </div>
         {card(1)}
       </div>
-      <p className={`hoops-status${hot ? ' hoops-status--hot' : ''}`} role="status">{status}</p>
+      <p className={`hoops-status${tone}`} role="status">{status}</p>
 
       <Court read={read} players={seats} pops={pops} />
       {/* the whole page is the button (the court is behind it, the scores in front) */}
@@ -319,13 +367,20 @@ export function HoopsMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
         className="hoops-stage"
         onPointerDown={(e) => {
           e.preventDefault()
-          press()
+          press(e.clientX < window.innerWidth / 2 ? 'near' : 'far')
         }}
         onContextMenu={(e) => e.preventDefault()}
       >
         <div className="hoops-pad" aria-hidden="true">
-          <span className="hoops-pad__word">Hold</span>
-          {live.g === 1 && t < 9000 && !over && <p className="hoops-hint">Hold to jump, let go in the green</p>}
+          {live.g === 1 && t < 9000 && !over && <p className="hoops-hint">Hold a side to jump, let go in the green</p>}
+          <span className={`hoops-pad__side hoops-pad__side--near${mineNow.spot === near ? ' is-down' : ''}${hurry ? ' is-now' : ''}`}>
+            <b>{pot ? `Bank ${pot} + ${near.pts}` : `Bank ${near.pts}`}</b>
+            <small>Close · easy</small>
+          </span>
+          <span className={`hoops-pad__side hoops-pad__side--far${mineNow.spot === far ? ' is-down' : ''}`}>
+            <b>Pot + {farPts}</b>
+            <small>{pot ? `Miss and lose ${pot}` : 'Far · harder'}</small>
+          </span>
         </div>
       </div>
       {banner && (

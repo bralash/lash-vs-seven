@@ -176,7 +176,15 @@ export function buildCourt(stage: Stage) {
   const array = net.geometry.attributes.position as THREE.BufferAttribute
   let through = -9999
   let struck = { at: -9999, by: 0 }
+  let gilded = false
   return {
+    /** the rim, while there's a golden ball about */
+    gild(on: boolean) {
+      if (on === gilded) return
+      gilded = on
+      iron.color.set(on ? '#ffd23f' : '#ff4d17')
+      iron.emissive.set(on ? '#c98a00' : '#000000')
+    },
     mood: crowd.mood,
     /** a ball's gone through */
     swish: (now: number) => void (through = now),

@@ -14,6 +14,11 @@ html:has(.hoops-stage) .lobby > .topbar { position: relative; z-index: 2; }
 .hoops-status { height: 40px; display: grid; place-items: center; margin: 0; padding: 0 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1; text-align: center; }
 .play .hoops .hoops-status--hot { background: #1c1512; color: #ffc94d; }
 
+.play .hoops .hoops-status--guard { background: #e23b2e; color: #fffaf0; }
+.play .hoops .hoops-status--gold { background: #ffd23f; color: #1c1512; }
+.play .hoops .hoops-status--hurry { background: #1c7a44; color: #fffaf0; }
+
+.play .hoops .hoops-status { white-space: nowrap; }
 .play .hoops .hoops-status:empty { visibility: hidden; }
 
 /* the whole page is the button */
@@ -34,23 +39,38 @@ html:has(.hoops-stage) .lobby > .topbar { position: relative; z-index: 2; }
 .hoops-meter__clean { bottom: calc(72% - var(--clean)); height: calc(var(--clean) * 2); background: #ffe14d; }
 .hoops-meter b { position: absolute; inset-inline: 0; bottom: 0; height: var(--at); border-top: 4px solid #fffaf0; background: #fffaf04d; }
 .hoops-meter[data-is='ready'] b { visibility: hidden; }
-.hoops-meter:is([data-is='rim'], [data-is='short'], [data-is='long']) { box-shadow: 0 0 0 3px #ff5140; }
+/* a defender's hand is up: nothing goes in */
+.hoops-meter--shut { box-shadow: 0 0 0 3px #e23b2e; }
+.hoops-meter--shut i { background: #e23b2e; }
+.hoops-meter:is([data-is='rim'], [data-is='block'], [data-is='short'], [data-is='long']) { box-shadow: 0 0 0 3px #ff5140; }
 .hoops-meter[data-is='in'] { box-shadow: 0 0 0 3px #3fc46b; }
 .hoops-meter[data-is='clean'] { box-shadow: 0 0 0 3px #ffe14d; }
 
 /* what a shot came to, beside the hoop on its own side */
 .hoops-pop { position: absolute; z-index: 2; translate: -50% -50%; padding: 5px 12px 7px; border-radius: 99px; background: #fffaf0; color: #1c1512; font: 800 20px/1 var(--display); letter-spacing: -.03em; white-space: nowrap; animation: hoops-pop 1s cubic-bezier(.2, .9, .3, 1) both; }
 .hoops-pop--clean { background: #ffe14d; }
+.hoops-pop--bank { font-size: 18px; background: #1c7a44; color: #fffaf0; }
+.hoops-pop--gold { background: #ffd23f; font-size: 24px; margin-top: -40px; }
 .hoops-pop--miss { background: #1c1512; color: #fffaf0; font-size: 16px; }
 @keyframes hoops-pop { 0% { opacity: 0; transform: translateY(12px) scale(.7); } 14%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
+
+/* what's riding, over each one's head */
+.hoops-pot { position: absolute; left: 0; top: 0; z-index: 1; min-width: 34px; padding: 4px 10px 6px; border-radius: 99px; background: var(--soft0); color: #1c1512; font: 800 19px/1 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; text-align: center; box-shadow: 0 0 0 2px #1c1512; }
+.hoops-pot--s1 { background: var(--soft1); }
+.hoops-pot--hot { background: #1c1512; color: #ffc94d; box-shadow: 0 0 0 2px #ffc94d; }
+.hoops-pot[hidden] { display: none; }
 
 .hoops-banner { position: fixed; top: 46svh; left: 50%; translate: -50% -50%; z-index: 2; width: max-content; max-width: calc(100% - 24px); padding: 10px 18px 12px; font-size: clamp(18px, 5vw, 26px); line-height: 1.15; text-align: center; pointer-events: none; animation: stamp-in .3s var(--ease-snap) both; }
 .hoops > .hoops-banner { position: fixed; width: max-content; z-index: 2; }
 
-.hoops-pad { position: absolute; inset: auto 0 0; height: max(84px, 13svh); display: grid; place-content: center; justify-items: center; gap: 6px; padding-bottom: env(safe-area-inset-bottom); background: linear-gradient(rgb(40 24 66 / 0), rgb(40 24 66 / .55)); pointer-events: none; }
+.hoops-pad { position: absolute; inset: auto 0 0; height: calc(max(96px, 13svh) + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(2, minmax(0, 270px)); justify-content: center; align-content: center; gap: 10px; padding: 0 12px env(safe-area-inset-bottom); background: linear-gradient(rgb(40 24 66 / 0), rgb(40 24 66 / .55)); pointer-events: none; }
 @media (orientation: portrait) { .hoops-pad { box-shadow: 0 90px 0 rgb(40 24 66 / .55); } }
-.hoops-pad__word { font: 800 clamp(26px, 8vw, 38px)/1 var(--display); letter-spacing: -.05em; color: #fffaf0; opacity: .9; }
-.hoops-hint { margin: 0; padding: 6px 14px; text-align: center; }
+.hoops-pad__side { width: 100%; display: grid; align-content: center; justify-items: center; gap: 3px; padding: 10px 6px 12px; border-radius: 18px; background: #fffaf0eb; color: #1c1512; white-space: nowrap; }
+.hoops-pad__side b { font: 800 clamp(20px, 6vw, 28px)/1 var(--display); letter-spacing: -.04em; }
+.hoops-pad__side small { font: 600 13px/1 var(--display); opacity: .75; }
+.hoops-pad__side--near.is-now, .hoops-pad__side--near.is-down { background: #1c7a44; color: #fffaf0; }
+.hoops-pad__side--far.is-down { background: #1c1512; color: #ffc94d; }
+.hoops-hint { position: absolute; bottom: 100%; left: 50%; translate: -50% 0; width: max-content; margin: 0; padding: 6px 14px; text-align: center; }
 
 .hoops-flat { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .hoops-flat path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -63,10 +83,12 @@ html:has(.hoops-stage) .lobby > .topbar { position: relative; z-index: 2; }
 .hoops-flat__man circle { fill: #fffaf0; }
 .hoops-flat__man--s1 { stroke: var(--seven); }
 .hoops-flat__ball { fill: #ff8b2e; stroke: #1c1512; stroke-width: 2.5; }
+.hoops-flat__man--guard { stroke: #1c1512; }
+.hoops-flat__ball--gold { fill: #ffd23f; }
 .hoops-flat__ball--hot { fill: #ff3c1f; stroke: #ffc531; }
 
 /* over the court: solid cream, so it reads against the evening */
-.play .hoops .hoops-to:not(.hoops-to--last), .play .hoops .hoops-status:not(.hoops-status--hot) { background: #fffaf0eb; }
+.play .hoops .hoops-to:not(.hoops-to--last), .play .hoops .hoops-status:not([class*='status--']) { background: #fffaf0eb; }
 .play:has(.hoops-court) .topbar__title { padding: 6px 14px 8px; border-radius: 99px; background: #fffaf0eb; color: #1c1512; text-shadow: none; }
 html:has(.hoops-court) .play .topbar .icon-btn { border: 0; border-radius: 99px; background: #fffaf0eb; color: #1c1512; }
 html:has(.hoops-court) .play .topbar .icon-btn--leave { color: #c22b1e; }
@@ -80,6 +102,7 @@ html:has(.hoops-court) .play .topbar .icon-btn--leave { color: #c22b1e; }
   .hoops > .hoops-status { position: fixed; right: 12px; bottom: 12px; width: 190px; }
   .hoops .hoops-court { height: calc(100svh - 74px); min-height: 0; }
   .hoops-hint { display: none; }
-  .hoops-pad { height: 60px; place-content: center start; padding-left: 20px; }
+  .hoops-pad { height: 62px; justify-content: space-between; grid-template-columns: repeat(2, 190px); padding-inline: 12px; background: none; }
+  .hoops > .hoops-status { bottom: 74px; }
 }
 @media (prefers-reduced-motion: reduce) { .hoops-court__view > canvas, .hoops-pop { animation: none; } }
