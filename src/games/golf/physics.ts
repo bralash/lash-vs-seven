@@ -1,13 +1,11 @@
 /*
  * Mini golf from above. A course is 1 wide and LENGTH long (y grows down the screen); its green is
- * a polygon walled all round, with more walls, round bumpers, sand (slows the ball), water (back to
- * where you shot from, +1) and at most one moving blocker, a bar that slides to and fro.
- *
- * The 3D trial's holes can have more: several movers, spinners, pushes (wind, slopes), ice and pipes.
- * A hole without them plays exactly as it did before they were added.
+ * a polygon walled all round, with more walls, round bumpers, sand (slows the ball) and water (back to
+ * where you shot from, +1). Then what makes a hole its own: movers, spinners, pushes (wind, slopes), ice and pipes.
  *
  * Fixed 1/240 s steps, so the same shot from the same spot (and the same blocker phase) plays out the
- * same on every phone; the shooter's end position is kept anyway, so any drift doesn't last.
+ * same on every phone. Phones' own Math.sin, cos, pow and hypot may differ in the last digit, and one turn of a
+ * windmill makes that a different shot: everything in here uses only + - * / and Math.sqrt, which can't.
  */
 
 export const WIDTH = 1
@@ -43,6 +41,22 @@ export const FRAME_DT = 1 / 60
 const STEPS_PER_FRAME = 4
 const MAX_TIME = 14
 
+const QUARTER = Math.PI / 2
+/** Math.sin, but the same to the last digit on every phone */
+export function sin(x: number) {
+  const k = Math.round(x / QUARTER)
+  const r = x - k * QUARTER
+  const q = r * r
+  const turn = ((k % 4) + 4) % 4
+  const v =
+    turn % 2
+      ? 1 - (q / 2) * (1 - (q / 12) * (1 - (q / 30) * (1 - (q / 56) * (1 - (q / 90) * (1 - q / 132)))))
+      : r * (1 - (q / 6) * (1 - (q / 20) * (1 - (q / 42) * (1 - (q / 72) * (1 - (q / 110) * (1 - q / 156))))))
+  return turn > 1 ? -v : v
+}
+export const cos = (x: number) => sin(x + QUARTER)
+const dist = (x: number, y: number) => Math.sqrt(x * x + y * y)
+
 export type Pt = [number, number]
 /** [x, y, w, h] is a rectangle, [x, y, r] a circle */
 export type Area = [number, number, number, number] | [number, number, number]
@@ -62,7 +76,7 @@ export interface Mover {
   half?: number
   /** drives from a to b at a steady speed, then starts again from a (both ends out of sight) */
   oneWay?: boolean
-  /** what it looks like in 3D */
+  /** what it looks like */
   skin?: 'bar' | 'crab' | 'devil' | 'trotro' | 'wall' | 'keeper' | 'snowball'
 }
 
@@ -99,6 +113,8 @@ export interface Pipe {
 
 export interface Hole {
   id: string
+  /** where it is (places.ts) */
+  place: string
   name: string
   par: number
   /** 1 easy, 2 middling, 3 hard */
@@ -112,8 +128,6 @@ export interface Hole {
   bumpers?: [number, number, number][]
   sand?: Area[]
   water?: Area[]
-  mover?: Mover
-  /* only the 3D trial's holes have these */
   movers?: Mover[]
   spinners?: Spinner[]
   pushes?: Push[]
@@ -148,22 +162,25 @@ export interface Outcome {
   wet: boolean
 }
 
-export const speedOf = (power: number) => MAX_SPEED * Math.pow(Math.max(0, Math.min(1, power)), 1.25)
+export const speedOf = (power: number) => {
+  const p = Math.max(0, Math.min(1, power))
+  return MAX_SPEED * p * Math.sqrt(Math.sqrt(p)) // p to the 1.25
+}
 
 /** The blocker's two ends at time t. */
 export function barAt(m: Mover, t: number): [Pt, Pt, Pt] {
-  const k = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / m.period)
+  const k = 0.5 - 0.5 * cos((2 * Math.PI * t) / m.period)
   const cx = m.a[0] + (m.b[0] - m.a[0]) * k
   const cy = m.a[1] + (m.b[1] - m.a[1]) * k
   const a = m.angle ?? 0
-  const hx = (Math.cos(a) * m.len) / 2
-  const hy = (Math.sin(a) * m.len) / 2
+  const hx = (cos(a) * m.len) / 2
+  const hy = (sin(a) * m.len) / 2
   return [[cx - hx, cy - hy], [cx + hx, cy + hy], [cx, cy]]
 }
 /** how fast the blocker moves at time t */
 function barVel(m: Mover, t: number): Pt {
   const w = (2 * Math.PI) / m.period
-  const dk = 0.5 * w * Math.sin(w * t)
+  const dk = 0.5 * w * sin(w * t)
   return [(m.b[0] - m.a[0]) * dk, (m.b[1] - m.a[1]) * dk]
 }
 
@@ -174,17 +191,17 @@ export function moverAt(m: Mover, t: number): [Pt, Pt, Pt] {
   const k = (((at / m.period) % 1) + 1) % 1
   const cx = m.a[0] + (m.b[0] - m.a[0]) * k
   const cy = m.a[1] + (m.b[1] - m.a[1]) * k
-  const hx = (Math.cos(m.angle ?? 0) * m.len) / 2
-  const hy = (Math.sin(m.angle ?? 0) * m.len) / 2
+  const hx = (cos(m.angle ?? 0) * m.len) / 2
+  const hy = (sin(m.angle ?? 0) * m.len) / 2
   return [[cx - hx, cy - hy], [cx + hx, cy + hy], [cx, cy]]
 }
 const moverVel = (m: Mover, t: number): Pt => (m.oneWay ? [(m.b[0] - m.a[0]) / m.period, (m.b[1] - m.a[1]) / m.period] : barVel(m, t + (m.offset ?? 0)))
 export const spinAt = (s: Spinner, t: number) => (2 * Math.PI * t) / s.period
 /** how hard a push blows at time t, 0–1 */
-export const gustAt = (p: Push, t: number) => (p.gust ? Math.max(0, Math.sin((2 * Math.PI * t) / p.gust)) : 1)
+export const gustAt = (p: Push, t: number) => (p.gust ? Math.max(0, sin((2 * Math.PI * t) / p.gust)) : 1)
 
 export const inArea = (a: Area, x: number, y: number, grow = 0) =>
-  a.length === 4 ? x > a[0] - grow && x < a[0] + a[2] + grow && y > a[1] - grow && y < a[1] + a[3] + grow : Math.hypot(x - a[0], y - a[1]) < a[2] + grow
+  a.length === 4 ? x > a[0] - grow && x < a[0] + a[2] + grow && y > a[1] - grow && y < a[1] + a[3] + grow : dist(x - a[0], y - a[1]) < a[2] + grow
 
 export function inPoly(poly: Pt[], x: number, y: number) {
   let inside = false
@@ -218,25 +235,34 @@ export function nearest(s: readonly number[], x: number, y: number): Pt {
 
 const round = (v: number) => Math.round(v * 1e5) / 1e5
 
-const segCache = new WeakMap<Hole, [number, number, number, number][]>()
+/** a wall, and the box a ball has to be in to touch it */
+type Seg = [x1: number, y1: number, x2: number, y2: number, l: number, t: number, r: number, b: number]
+const segCache = new WeakMap<Hole, Seg[]>()
 const segsOf = (h: Hole) => {
   let s = segCache.get(h)
-  if (!s) segCache.set(h, (s = wallsOf(h)))
+  const m = R + WALL
+  if (!s) segCache.set(h, (s = wallsOf(h).map(([a, b, c, d]) => [a, b, c, d, Math.min(a, c) - m, Math.min(b, d) - m, Math.max(a, c) + m, Math.max(b, d) + m])))
   return s
 }
 
 /** somewhere a mover or a spinner will come by: a ball can't stop there for good */
 const inTheWay = (h: Hole, x: number, y: number) =>
-  (h.movers ?? []).some((m) => Math.hypot(...sub(nearest([m.a[0], m.a[1], m.b[0], m.b[1]], x, y), x, y)) < R + (m.half ?? BAR) + (m.angle ? m.len / 2 : 0)) ||
-  (h.spinners ?? []).some((s) => Math.hypot(x - s.at[0], y - s.at[1]) < s.len / 2 + R + (s.half ?? BAR))
+  (h.movers ?? []).some((m) => {
+    const [hx, hy] = [(cos(m.angle ?? 0) * m.len) / 2, (sin(m.angle ?? 0) * m.len) / 2]
+    const [a, b] = [m.a, m.b]
+    // the edges of all the ground its bar passes over
+    const edges = [[a[0] - hx, a[1] - hy, b[0] - hx, b[1] - hy], [a[0] + hx, a[1] + hy, b[0] + hx, b[1] + hy], [a[0] - hx, a[1] - hy, a[0] + hx, a[1] + hy], [b[0] - hx, b[1] - hy, b[0] + hx, b[1] + hy]]
+    return edges.some((e) => dist(...sub(nearest(e, x, y), x, y)) < R + (m.half ?? BAR))
+  }) ||
+  (h.spinners ?? []).some((s) => dist(x - s.at[0], y - s.at[1]) < s.len / 2 + R + (s.half ?? BAR))
 const sub = (p: Pt, x: number, y: number): Pt => [p[0] - x, p[1] - y]
 
 /** Play a shot out from `from`. */
 export function simulate(h: Hole, from: Pt, shot: Shot, keepFrames = true): Outcome {
   let [x, y] = from
   const sp = speedOf(shot.power)
-  let vx = Math.cos(shot.angle) * sp
-  let vy = Math.sin(shot.angle) * sp
+  let vx = cos(shot.angle) * sp
+  let vy = sin(shot.angle) * sp
   const segs = segsOf(h)
   const frames: Pt[] = [[x, y]]
   const events: Ev[] = []
@@ -257,7 +283,7 @@ export function simulate(h: Hole, from: Pt, shot: Shot, keepFrames = true): Outc
           vx += p.by[0] * k
           vy += p.by[1] * k
         }
-    const s = Math.hypot(vx, vy)
+    const s = dist(vx, vy)
     if (s === 0 && !(alive && inTheWay(h, x, y))) break
     if (s > 0) {
       const sandy = h.sand?.some((a) => inArea(a, x, y)) ?? false
@@ -271,12 +297,13 @@ export function simulate(h: Hole, from: Pt, shot: Shot, keepFrames = true): Outc
 
     // walls
     for (const w of segs) {
+      if (x <= w[4] || x >= w[6] || y <= w[5] || y >= w[7]) continue
       const [qx, qy] = nearest(w, x, y)
       const dx = x - qx
       const dy = y - qy
       const min = R + WALL
       if (Math.abs(dx) >= min || Math.abs(dy) >= min) continue
-      const d = Math.hypot(dx, dy)
+      const d = dist(dx, dy)
       if (d >= min || d === 0) continue
       const nx = dx / d
       const ny = dy / d
@@ -293,7 +320,7 @@ export function simulate(h: Hole, from: Pt, shot: Shot, keepFrames = true): Outc
     for (const [bx, by, br] of h.bumpers ?? []) {
       const dx = x - bx
       const dy = y - by
-      const d = Math.hypot(dx, dy)
+      const d = dist(dx, dy)
       const min = R + br
       if (d >= min || d === 0) continue
       const nx = dx / d
@@ -305,42 +332,17 @@ export function simulate(h: Hole, from: Pt, shot: Shot, keepFrames = true): Outc
         events.push({ t, k: 'bump', speed: -into })
         vx -= (1 + BUMPER_BOUNCE) * into * nx - BUMPER_KICK * nx
         vy -= (1 + BUMPER_BOUNCE) * into * ny - BUMPER_KICK * ny
-        const v = Math.hypot(vx, vy)
+        const v = dist(vx, vy)
         if (v > MAX_SPEED) (vx *= MAX_SPEED / v), (vy *= MAX_SPEED / v)
       }
     }
-    // the moving blocker
-    if (h.mover) {
-      const pt = shot.phase + t
-      const [a, b] = barAt(h.mover, pt)
-      const [qx, qy] = nearest([a[0], a[1], b[0], b[1]], x, y)
-      const dx = x - qx
-      const dy = y - qy
-      const d = Math.hypot(dx, dy)
-      const min = R + BAR
-      if (d < min && d > 0) {
-        const nx = dx / d
-        const ny = dy / d
-        x = qx + nx * min
-        y = qy + ny * min
-        const [wx, wy] = barVel(h.mover, pt)
-        const into = (vx - wx) * nx + (vy - wy) * ny
-        if (into < 0) {
-          events.push({ t, k: 'wall', speed: -into })
-          vx -= (1 + WALL_BOUNCE) * into * nx
-          vy -= (1 + WALL_BOUNCE) * into * ny
-          const v = Math.hypot(vx, vy)
-          if (v > MAX_SPEED) (vx *= MAX_SPEED / v), (vy *= MAX_SPEED / v)
-        }
-      }
-    }
     if (alive) {
-      // everything else that moves: a bar, and how fast the bit of it that was touched is going
+      // what moves: a bar, and how fast the bit of it that was touched is going
       const hit = (a: Pt, b: Pt, half: number, vel: (q: Pt) => Pt, along: Pt | null) => {
         const [qx, qy] = nearest([a[0], a[1], b[0], b[1]], x, y)
         const dx = x - qx
         const dy = y - qy
-        const d = Math.hypot(dx, dy)
+        const d = dist(dx, dy)
         const min = R + half
         if (d >= min || d === 0) return
         const [ox, oy] = [x, y]
@@ -348,7 +350,7 @@ export function simulate(h: Hole, from: Pt, shot: Shot, keepFrames = true): Outc
         let ny = dy / d
         x = qx + nx * min
         y = qy + ny * min
-        if (along && segs.some((w) => Math.hypot(...sub(nearest(w, x, y), x, y)) < R + WALL - 0.002)) {
+        if (along && segs.some((w) => dist(...sub(nearest(w, x, y), x, y)) < R + WALL - 0.002)) {
           // caught between it and a wall: it squirts out sideways
           const side = dx * -along[1] + dy * along[0] < 0 ? -1 : 1
           nx = -along[1] * side
@@ -363,26 +365,30 @@ export function simulate(h: Hole, from: Pt, shot: Shot, keepFrames = true): Outc
         events.push({ t, k: 'wall', speed: -into })
         vx -= (1 + WALL_BOUNCE) * into * nx
         vy -= (1 + WALL_BOUNCE) * into * ny
-        const v = Math.hypot(vx, vy)
+        const v = dist(vx, vy)
         if (v > MAX_SPEED) (vx *= MAX_SPEED / v), (vy *= MAX_SPEED / v)
       }
       const pt = shot.phase + t
       for (const m of h.movers ?? []) {
-        const [a, b] = moverAt(m, pt)
-        const l = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]) || 1
+        const [a, b, c] = moverAt(m, pt)
+        const far = m.len / 2 + (m.half ?? BAR) + R
+        if (Math.abs(x - c[0]) > far || Math.abs(y - c[1]) > far) continue
+        const l = dist(m.b[0] - m.a[0], m.b[1] - m.a[1]) || 1
         hit(a, b, m.half ?? BAR, () => moverVel(m, pt), [(m.b[0] - m.a[0]) / l, (m.b[1] - m.a[1]) / l])
       }
       for (const sp of h.spinners ?? []) {
+        const far = sp.len / 2 + (sp.half ?? BAR) + R
+        if (Math.abs(x - sp.at[0]) > far || Math.abs(y - sp.at[1]) > far) continue
         const w = (2 * Math.PI) / sp.period
         for (let i = 0; i < sp.arms; i++) {
           const a = spinAt(sp, pt) + (i * Math.PI) / 2
-          const [ex, ey] = [(Math.cos(a) * sp.len) / 2, (Math.sin(a) * sp.len) / 2]
+          const [ex, ey] = [(cos(a) * sp.len) / 2, (sin(a) * sp.len) / 2]
           hit([sp.at[0] - ex, sp.at[1] - ey], [sp.at[0] + ex, sp.at[1] + ey], sp.half ?? BAR, (q) => [-w * (q[1] - sp.at[1]), w * (q[0] - sp.at[0])], null)
         }
       }
-      const pipe = h.pipes?.find((p) => Math.hypot(x - p.from[0], y - p.from[1]) < p.r)
+      const pipe = h.pipes?.find((p) => dist(x - p.from[0], y - p.from[1]) < p.r)
       if (pipe) {
-        const v = Math.max(PIPE_OUT[0], Math.min(PIPE_OUT[1], Math.hypot(vx, vy) * 0.6))
+        const v = Math.max(PIPE_OUT[0], Math.min(PIPE_OUT[1], dist(vx, vy) * 0.6))
         events.push({ t, k: 'pipe', until: t + PIPE_TIME })
         const steps = Math.round(PIPE_TIME / STEP)
         for (let i = 1; i <= steps; i++) {
@@ -391,8 +397,8 @@ export function simulate(h: Hole, from: Pt, shot: Shot, keepFrames = true): Outc
         }
         t += steps * STEP
         ;[x, y] = pipe.to
-        vx = Math.cos(pipe.out) * v
-        vy = Math.sin(pipe.out) * v
+        vx = cos(pipe.out) * v
+        vy = sin(pipe.out) * v
       }
     }
     // water: back where it came from
@@ -403,9 +409,9 @@ export function simulate(h: Hole, from: Pt, shot: Shot, keepFrames = true): Outc
       break
     }
     // the cup
-    const dc = Math.hypot(x - h.cup[0], y - h.cup[1])
+    const dc = dist(x - h.cup[0], y - h.cup[1])
     if (dc < CUP) {
-      const v = Math.hypot(vx, vy)
+      const v = dist(vx, vy)
       if (v < CAPTURE) {
         holed = true
         events.push({ t, k: 'in' })

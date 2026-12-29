@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { BAR, CUP, gustAt, moverAt, spinAt, type Hole, type Mover, type Pt, type Spinner } from '../../games/golf/physics'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { BAR, CUP, gustAt, moverAt, spinAt, type Hole, type Mover, type Pt, type Spinner } from '../physics'
 import type { Theme } from './themes'
 
 /*
@@ -32,13 +33,39 @@ const group = (...parts: THREE.Object3D[]) => {
   return g
 }
 
+/** The same thing in as few pieces as it can be drawn in: one for each material. */
+export function bake(from: THREE.Object3D) {
+  from.updateMatrixWorld(true)
+  const back = from.matrixWorld.clone().invert()
+  const by = new Map<THREE.Material, THREE.BufferGeometry[]>()
+  from.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return
+    const g: THREE.BufferGeometry = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()
+    g.deleteAttribute('uv')
+    g.applyMatrix4(o.matrixWorld).applyMatrix4(back)
+    const m = o.material as THREE.Material
+    by.set(m, [...(by.get(m) ?? []), g])
+  })
+  const out = new THREE.Group()
+  out.position.copy(from.position)
+  out.quaternion.copy(from.quaternion)
+  out.scale.copy(from.scale)
+  for (const [m, gs] of by) {
+    const o = new THREE.Mesh(mergeGeometries(gs)!, m)
+    gs.forEach((g) => g.dispose())
+    o.castShadow = o.receiveShadow = !(m instanceof THREE.MeshBasicMaterial)
+    out.add(o)
+  }
+  return out
+}
+
 /** a trotro facing +x, 1.9 long and 0.9 wide */
 export function trotro(paint: string) {
   const body = std(paint)
   const white = std('#fff7e8')
   const glass = std('#22303c', { roughness: 0.25 })
   const black = std('#17141c')
-  const out = [
+  const out: THREE.Object3D[] = [
     part(box, body, [0, 0.36, 0], [1.88, 0.36, 0.86]),
     part(box, white, [-0.08, 0.68, 0], [1.6, 0.34, 0.8]),
     part(box, glass, [-0.08, 0.7, 0], [1.4, 0.2, 0.83]),
@@ -52,7 +79,7 @@ export function trotro(paint: string) {
     part(ballGeo, std('#1f9d55'), [0.38, 1, 0.12], [0.16, 0.12, 0.16]),
   ]
   for (const x of [-0.58, 0.58]) for (const z of [-0.4, 0.4]) out.push(part(tube, black, [x, 0.18, z], [0.18, 0.12, 0.18], [Math.PI / 2, 0, 0]))
-  return group(...out)
+  return bake(group(...out))
 }
 
 /** a footballer facing the tee */
@@ -120,7 +147,15 @@ function moverModel(m: Mover, i: number, theme: Theme): { g: THREE.Group; tick?:
     const g = group(part(box, std('#d8f0c8'), [0, 0.02, 0], [len + half * 2, 0.04, half * 2]))
     const span = len + half * 2 - 0.5
     for (let k = 0; k < n; k++) g.add(...player(keeper ? '#ff5a1f' : i ? '#ffd23f' : '#e8291c', n === 1 ? 0 : -span / 2 + (span * k) / (n - 1), keeper))
-    return { g, tick: keeper ? undefined : (t) => (g.position.y = Math.max(0, Math.sin(t * 5 + i * 2)) * 0.08) }
+    const team = bake(g)
+    return { g: team, tick: keeper ? undefined : (t) => (team.position.y = Math.max(0, Math.sin(t * 5 + i * 2)) * 0.08) }
+  }
+  if (m.skin === 'bar') {
+    // striped, so you see it coming
+    const [dark, light] = [std('#3a2a1c', { roughness: 0.5 }), std('#ffd23f', { roughness: 0.5 })]
+    const n = 6
+    const w = len + half * 2
+    return { g: bake(group(...Array.from({ length: n }, (_, k) => part(box, k % 2 ? dark : light, [-w / 2 + (w / n) * (k + 0.5), 0.27, 0], [w / n, 0.54, half * 2])))) }
   }
   return { g: group(part(box, std(theme.wall), [0, 0.27, 0], [len + half * 2, 0.54, half * 2])) }
 }
@@ -170,7 +205,7 @@ function arrows(color: string) {
   return t
 }
 
-export function addObstacles(scene: THREE.Scene, hole: Hole, theme: Theme, calm: boolean) {
+export function addObstacles(scene: THREE.Group, hole: Hole, theme: Theme, calm: boolean) {
   const ticks: ((phase: number, t: number) => void)[] = []
 
   /* ── roads, with a garage at each end for the traffic to come out of ── */

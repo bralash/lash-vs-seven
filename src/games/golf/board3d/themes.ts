@@ -3,7 +3,7 @@ import { trotro } from './obstacles'
 
 /*
  * The places a 3D Mini Golf hole can be in. A theme is colours, light and what stands round the edge;
- * each has a hole of its own (holes.ts).
+ * their holes are in ../holes.ts.
  */
 
 export type PropKind = 'round' | 'pine' | 'bush' | 'stone' | 'palm' | 'umbrella' | 'boat' | 'towel' | 'baobab' | 'hut' | 'mound' | 'straw' | 'stall' | 'lamp' | 'drum' | 'jungle' | 'parked' | 'stand' | 'floodlight' | 'snowpine' | 'snowman' | 'igloo'
@@ -11,14 +11,14 @@ export type PropKind = 'round' | 'pine' | 'bush' | 'stone' | 'palm' | 'umbrella'
 export interface Theme {
   id: string
   name: string
-  /** what to watch out for, shown before your first shot */
-  tip: string
-  /** CSS behind the course */
-  sky: string
+  /** the sky, from the top down to the horizon (which is what the distance fades into) */
+  sky: [string, string]
+  clouds?: string
   sun: { color: string; power: number; at: [number, number, number] }
   hemi: { sky: string; ground: string; power: number }
   fill: { color: string; power: number }
-  fog?: { color: string; near: number; far: number }
+  /** how thick the air is: where the distance starts to fade, and where it's gone */
+  fog?: [number, number]
   /** what's round the green: a base colour and two flecks, as blades of grass or grains */
   rough: { base: string; flecks: [string, string]; grains?: boolean }
   soil: string
@@ -40,8 +40,8 @@ export interface Theme {
 
 export const THEMES: Theme[] = [
   {
-    id: 'garden', name: 'Garden', tip: 'Slip through between the sails',
-    sky: 'var(--paper)',
+    id: 'garden', name: 'Garden',
+    sky: ['#7cc4ea', '#dff2dc'],
     sun: { color: '#fff0d0', power: 2.7, at: [-8, 15, -7] },
     hemi: { sky: '#fff6e0', ground: '#a9b98c', power: 1.45 },
     fill: { color: '#ffe9cf', power: 1.25 },
@@ -51,8 +51,8 @@ export const THEMES: Theme[] = [
     props: [['pine', 1.25], ['round', 1.05], ['pine', 0.95], ['bush', 1.2], ['round', 1.2], ['pine', 1.05], ['round', 1], ['stone', 1.2], ['bush', 1.3], ['pine', 0.9], ['bush', 1.1], ['bush', 1.3], ['round', 1.1], ['stone', 1.4], ['round', 0.9], ['stone', 1]],
   },
   {
-    id: 'beach', name: 'Beach', tip: 'Over the bridge, past the crab',
-    sky: 'linear-gradient(#bfeaf2, #4fc3d4 45%, #2fa9c0)',
+    id: 'beach', name: 'Beach',
+    sky: ['#3fa9d8', '#d2f3f2'],
     sun: { color: '#fff3d6', power: 3, at: [-7, 16, -5] },
     hemi: { sky: '#e8fbff', ground: '#e8d3a0', power: 1.4 },
     fill: { color: '#fff0d8', power: 1.1 },
@@ -63,12 +63,12 @@ export const THEMES: Theme[] = [
     props: [['palm', 1.25], ['umbrella', 1], ['palm', 1], ['towel', 1], ['boat', 1], ['palm', 1.1], ['umbrella', 1.05], ['stone', 1.1], ['palm', 1.05], ['towel', 1], ['stone', 0.8], ['boat', 0.9], ['palm', 1.1], ['towel', 1], ['umbrella', 0.95], ['stone', 0.9]],
   },
   {
-    id: 'harmattan', name: 'Harmattan', tip: 'Wait for the gust to pass',
-    sky: 'linear-gradient(#f3d3a2, #eebd80 60%, #e2a363)',
+    id: 'harmattan', name: 'Harmattan',
+    sky: ['#dc9c5c', '#f3d3a2'],
     sun: { color: '#ffc27a', power: 2.9, at: [-12, 9, -5] },
     hemi: { sky: '#ffe3bd', ground: '#c08a55', power: 1.35 },
     fill: { color: '#ffd3a3', power: 1.05 },
-    fog: { color: '#eebd80', near: 14, far: 85 },
+    fog: [20, 62],
     rough: { base: '#c9783f', flecks: ['#b56732', '#dc9558'], grains: true },
     soil: '#9a4f2a', mown: ['#b9bb57', '#a9ac4a'], kerb: '#f0dcb6', wall: '#8d3f22', bumper: '#ffd23f',
     water: { shallow: '#4b93a0', deep: '#27606e' },
@@ -76,8 +76,8 @@ export const THEMES: Theme[] = [
     props: [['baobab', 1.2], ['hut', 1], ['straw', 1.1], ['drum', 1], ['hut', 0.9], ['baobab', 1], ['straw', 1.2], ['mound', 1.1], ['baobab', 0.95], ['straw', 1], ['stone', 1], ['hut', 0.95], ['straw', 1.1], ['mound', 1.25], ['baobab', 0.85], ['straw', 0.9]],
   },
   {
-    id: 'night', name: 'Night market', tip: 'Mind the flippers, they throw',
-    sky: 'radial-gradient(#ffffff55 1px, transparent 1.6px) 0 0 / 61px 73px, radial-gradient(#ffffff33 1px, transparent 1.6px) 23px 31px / 47px 59px, linear-gradient(#120d2b, #2b1a4d 60%, #40225a)',
+    id: 'night', name: 'Night market',
+    sky: ['#120d2b', '#4a2a66'], clouds: '#33225c',
     sun: { color: '#a9bcff', power: 1.5, at: [-7, 15, -6] },
     hemi: { sky: '#8f8bff', ground: '#3a2450', power: 1.15 },
     fill: { color: '#ffb98a', power: 0.75 },
@@ -90,8 +90,8 @@ export const THEMES: Theme[] = [
     props: [['lamp', 1], ['stall', 1.05], ['drum', 0.9], ['stall', 1], ['stall', 1.05], ['lamp', 1], ['stall', 0.95], ['drum', 1], ['lamp', 1], ['stall', 0.95], ['drum', 0.9], ['stall', 0.95], ['lamp', 1], ['stall', 0.95], ['drum', 1], ['lamp', 1]],
   },
   {
-    id: 'station', name: 'Station', tip: 'Look both ways, then cross',
-    sky: 'linear-gradient(#ffe2b0, #ffc37d)',
+    id: 'station', name: 'Station',
+    sky: ['#ffb765', '#ffe6bd'],
     sun: { color: '#fff0cf', power: 2.8, at: [-8, 15, -6] },
     hemi: { sky: '#fff3dc', ground: '#b08a68', power: 1.4 },
     fill: { color: '#ffe6c8', power: 1.15 },
@@ -101,8 +101,8 @@ export const THEMES: Theme[] = [
     props: [['stall', 1], ['umbrella', 1], ['parked', 1], ['lamp', 1], ['stall', 0.95], ['drum', 1], ['umbrella', 0.95], ['stall', 0.9], ['drum', 0.9], ['lamp', 1], ['stall', 0.95], ['drum', 1], ['umbrella', 0.9], ['stall', 0.9], ['lamp', 1], ['umbrella', 1]],
   },
   {
-    id: 'forest', name: 'Rainforest', tip: 'Over the river, or through the hollow log',
-    sky: 'linear-gradient(#cfeccb, #7fc08a 60%, #4f9a68)',
+    id: 'forest', name: 'Rainforest',
+    sky: ['#79bfa0', '#d6eec4'],
     sun: { color: '#f4ffd0', power: 2.4, at: [-6, 16, -6] },
     hemi: { sky: '#e4ffe0', ground: '#4d7a4a', power: 1.4 },
     fill: { color: '#e8ffd8', power: 1 },
@@ -113,8 +113,8 @@ export const THEMES: Theme[] = [
     props: [['jungle', 1.2], ['palm', 1], ['jungle', 1], ['jungle', 1.15], ['palm', 1.1], ['jungle', 1], ['bush', 1.6], ['jungle', 0.85], ['bush', 1.5], ['stone', 1.3], ['jungle', 0.8], ['palm', 0.9], ['bush', 1.5], ['jungle', 0.8], ['bush', 1.4], ['stone', 1.2]],
   },
   {
-    id: 'stadium', name: 'Stadium', tip: 'Beat the wall, then the keeper',
-    sky: 'linear-gradient(#9fd4ff, #dff1ff)',
+    id: 'stadium', name: 'Stadium',
+    sky: ['#7ec2f7', '#e3f3ff'],
     sun: { color: '#fff6e0', power: 2.7, at: [-8, 15, -6] },
     hemi: { sky: '#ffffff', ground: '#8fae8a', power: 1.4 },
     fill: { color: '#fff3e0', power: 1.15 },
@@ -124,8 +124,8 @@ export const THEMES: Theme[] = [
     props: [['floodlight', 1], ['stand', 1], ['stand', 1], ['stand', 1], ['stand', 1], ['floodlight', 1], ['stand', 0.95], ['stand', 0.95], ['stand', 0.95], ['stand', 0.95], ['floodlight', 0.9], ['stand', 0.95], ['stand', 0.95], ['stand', 0.95], ['stand', 0.95], ['floodlight', 0.9]],
   },
   {
-    id: 'snow', name: 'Snow day', tip: 'Up the slope, past the snowball',
-    sky: 'linear-gradient(#a9cdf0, #e6f3ff)',
+    id: 'snow', name: 'Snow day',
+    sky: ['#8fbde8', '#eaf4fd'],
     sun: { color: '#fff4e4', power: 2.3, at: [-9, 13, -6] },
     hemi: { sky: '#f2f9ff', ground: '#a9bfd6', power: 1.25 },
     fill: { color: '#e6efff', power: 0.9 },

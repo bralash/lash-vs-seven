@@ -30,6 +30,8 @@ export interface StageLook {
   upright?: boolean
   /** small things to tell apart (pool's balls): as sharp as the screen can show whenever nothing's moving */
   crisp?: boolean
+  /** colours just as they're painted: no camera-like glare */
+  plain?: boolean
   /** the game moves the camera itself, before every frame (`aspect`: the shape of its place on the page); `from` and `corners` don't matter then */
   own?: (camera: THREE.PerspectiveCamera, now: number, aspect: number) => void
 }
@@ -56,7 +58,7 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
   const canvas = document.createElement('canvas')
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
   // like a camera: glare rolls off instead of turning flat white
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMapping = look3d.plain ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = look3d.exposure
   canvas.className = 'ch3d__canvas'
   canvas.setAttribute('aria-hidden', 'true')
@@ -91,7 +93,7 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
   pmrem.dispose()
 
   /** the light that casts the shadows (they go first when a phone can't keep up) */
-  const suns: THREE.SpotLight[] = []
+  const suns: (THREE.SpotLight | THREE.DirectionalLight)[] = []
   const addSun = (color: string, strength: number, at: [number, number, number], angle: number, soft: number) => {
     const sun = new THREE.SpotLight(color, strength, 0, angle, soft, 0)
     sun.position.set(...at)
@@ -101,6 +103,20 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
     sun.shadow.camera.far = 40
     sun.shadow.normalBias = 0.03
     sun.shadow.radius = 4
+    scene.add(sun, sun.target)
+    suns.push(sun)
+    return sun
+  }
+
+  /** daylight over a whole landscape, with shadows `reach` out from the middle */
+  const addDaylight = (reach: number, dots: number) => {
+    const sun = new THREE.DirectionalLight()
+    sun.castShadow = true
+    sun.shadow.mapSize.setScalar(dots)
+    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 42 })
+    sun.shadow.bias = -0.0006
+    sun.shadow.normalBias = 0.025
+    sun.shadow.radius = 3
     scene.add(sun, sun.target)
     suns.push(sun)
     return sun
@@ -371,6 +387,7 @@ export async function createStage(host: HTMLElement, onFail: () => void, look3d:
     put,
     sheet,
     addSun,
+    addDaylight,
     anisotropy: renderer.capabilities.getMaxAnisotropy(),
     wake,
     fly,

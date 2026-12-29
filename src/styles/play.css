@@ -23,8 +23,8 @@ html:has(.lobby.play), html:has(.lobby.play) body { background: var(--ground); }
    (stage.ts), and at the top its sky */
 html:has(.lobby.play .ch3d__canvas), html:has(.lobby.play .ch3d__canvas) body { background: var(--floor, var(--beyond, var(--ground))); }
 html:has(.lobby.play .ch3d__canvas) body::before { content: ''; position: fixed; inset: 0 0 auto; height: max(6px, env(safe-area-inset-top)); background-color: var(--place, var(--beyond, var(--ground))); pointer-events: none; }
-.lobby.play :is(.ch3d, .poolm-spot, .fbm-spot, .ring-fair, .hoops-court__view, .ampe-yard__view, .pong-court__view, .so-court__view) { bottom: auto; height: 100lvh; }
-@media (any-pointer: coarse) { .lobby.play :is(.ch3d, .poolm-spot, .fbm-spot, .ring-fair, .hoops-court__view, .ampe-yard__view, .pong-court__view, .so-court__view) { height: calc(100lvh + 90px); } }
+.lobby.play :is(.ch3d, .poolm-spot, .fbm-spot, .golf-spot, .ring-fair, .hoops-court__view, .ampe-yard__view, .pong-court__view, .so-court__view) { bottom: auto; height: 100lvh; }
+@media (any-pointer: coarse) { .lobby.play :is(.ch3d, .poolm-spot, .fbm-spot, .golf-spot, .ring-fair, .hoops-court__view, .ampe-yard__view, .pong-court__view, .so-court__view) { height: calc(100lvh + 90px); } }
 /* and so does the shade over one */
 .so > .so-howto, .react__scrim { box-shadow: 0 90px 0 rgb(18 16 22 / var(--shade, .35)); } .react__scrim { --shade: .18; }
 .play > main { font-family: var(--display); font-weight: 600; letter-spacing: -.01em; }
@@ -147,7 +147,7 @@ html:has(.lobby.play .ch3d__canvas) body::before { content: ''; position: fixed;
 .play :is(.bw-boards, .bw-set__word, .mem-board, .hm-stage, .sp-table, .so-strip) { border-radius: 24px; }
 .play .cw-grid { border-radius: 14px; }
 .play :is(.bs-grid, .ld-board) { border-radius: 20px; overflow: hidden; box-shadow: var(--shadow-lg); }
-.play :is(.fbm-pitch, .golf-course, .tb-board) { border-radius: 20px; overflow: hidden; }
+.play :is(.fbm-pitch, .tb-board) { border-radius: 20px; overflow: hidden; }
 
 /* the score cards are shorter than they were, and the status is one line: the boards get the room */
 .play .ttt-board { width: min(100%, max(240px, calc(100dvh - 278px)), 480px); }
@@ -390,6 +390,7 @@ html:has(.lobby.home) .tw-clock span { font: 600 13px var(--display); letter-spa
 @media (width <= 360px) {
   .play .sp-hand .sp-card { --w: calc((100vw - 2 * var(--gutter) - 24px) / 5); }
   .play :is(.golf-hint, .fbm-hint) { max-width: calc(100% - 8px); padding-inline: 12px; font-size: 13px; white-space: nowrap; }
+  .play .golf-hint { max-width: calc(100% - 104px); }
   .play .topbar__title { font-size: 16px; }
 }
 .play .tb-stage { background: var(--ground); }

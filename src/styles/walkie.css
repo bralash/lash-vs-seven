@@ -67,6 +67,8 @@
 .walkie[data-game="checkers"] { --y: 32%; }
 /* you tap or hold anywhere to play: up out of your thumb's way */
 .walkie:is([data-game="ring"], [data-game="hoops"], [data-game="pong"], [data-game="ampe"], [data-game="shootout"]) { --y: 38%; }
+/* golf: beside the far end, where the hole is narrowest, and up out of the way of your drag */
+.walkie[data-game="golf"] { --y: 36%; }
 /* below the board */
 .walkie[data-game="chess"] { --y: 74%; }
 .walkie[data-game="oware"] { --y: 72%; }

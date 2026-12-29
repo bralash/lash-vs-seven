@@ -14,11 +14,11 @@ import { HOLES_PER_MATCH, cardOf, type Live } from './rules'
  */
 export const golfBrain: Brain = () => null
 
-/** how long she lines a shot up (ms): [least, most] */
+/** how long she lines a shot up (ms): [least, most]. She times it for what will be in the way by then. */
 export const OPS_THINK: Record<Level, [number, number]> = {
-  easy: [900, 1700],
-  medium: [900, 1600],
-  hard: [800, 1400],
+  easy: [1300, 2100],
+  medium: [1300, 2000],
+  hard: [1200, 1800],
 }
 
 /** how far off she can be: aim (radians), power, and how many of her best she picks among */
@@ -78,6 +78,16 @@ function fieldOf(h: Hole) {
         f[k] = d
       }
     }
+    // backwards through a hollow log: from where it comes out to where it goes in
+    for (const p of h.pipes ?? []) {
+      if (Math.hypot((ci2 + 0.5) * CELL - p.to[0], (cj2 + 0.5) * CELL - p.to[1]) > CELL) continue
+      const k = Math.floor(p.from[1] / CELL) * GW + Math.floor(p.from[0] / CELL)
+      const d = f[c] + 0.1
+      if (open[k] && d < f[k]) {
+        if (f[k] === Infinity) q.push(k)
+        f[k] = d
+      }
+    }
   }
   fields.set(h.id, f)
   return f
@@ -120,8 +130,28 @@ const shake = (s: Shot, level: Level): Shot => ({
   phase: s.phase,
 })
 
-/** Her shot from `from` on `hole`, struck with the blocker at `phase`. */
+/** Her shot from `from` on `hole`, struck with what moves at `phase`. */
 export function opsShot(h: Hole, from: Pt, phase: number, level: Level): Shot {
+  const think = thinking(h, from, phase, level)
+  for (;;) {
+    const t = think.next()
+    if (t.done) return t.value
+  }
+}
+
+/** The same, a little at a time, so a slow phone never freezes while she thinks. */
+export async function opsPonder(h: Hole, from: Pt, phase: number, level: Level): Promise<Shot> {
+  const think = thinking(h, from, phase, level)
+  for (let since = performance.now(); ; ) {
+    const t = think.next()
+    if (t.done) return t.value
+    if (performance.now() - since < 6) continue
+    await new Promise((r) => setTimeout(r, 8))
+    since = performance.now()
+  }
+}
+
+function* thinking(h: Hole, from: Pt, phase: number, level: Level): Generator<void, Shot> {
   const tried: { s: Shot; v: number }[] = []
   const try1 = (angle: number, power: number) => {
     const s = { angle, power: Math.max(0.05, Math.min(1, power)), phase }
@@ -129,21 +159,31 @@ export function opsShot(h: Hole, from: Pt, phase: number, level: Level): Shot {
   }
   const ANGLES = 72
   const powers = [0.14, 0.22, 0.3, 0.4, 0.5, 0.6, 0.72, 0.86, 1]
-  for (let a = 0; a < ANGLES; a++) for (const p of powers) try1((a / ANGLES) * Math.PI * 2, p)
+  for (let a = 0; a < ANGLES; a++) for (const p of powers) {
+      try1((a / ANGLES) * Math.PI * 2, p)
+      yield
+    }
   // and straight at the cup at every strength, which the grid of angles can step over
   const direct = Math.atan2(h.cup[1] - from[1], h.cup[0] - from[0])
-  for (let p = 0.06; p <= 1; p += 0.04) try1(direct, p)
+  for (let p = 0.06; p <= 1; p += 0.04) {
+    try1(direct, p)
+    yield
+  }
   tried.sort((a, b) => b.v - a.v)
   // her best few, judged by how they come out with her hand shaking (a perfect bank that only
   // drops if struck exactly is worth less than a safe one): Easy doesn't think that far
   let best = tried.slice(0, SLIP[level].top)
   if (level !== 'easy') {
     const tries = level === 'hard' ? 8 : 4
-    best = tried.slice(0, level === 'hard' ? 12 : 6).map((t) => {
+    best = []
+    for (const t of tried.slice(0, level === 'hard' ? 12 : 6)) {
       let v = 0
-      for (let k = 0; k < tries; k++) v += score(h, from, shake(t.s, level))
-      return { s: t.s, v: v / tries }
-    })
+      for (let k = 0; k < tries; k++) {
+        v += score(h, from, shake(t.s, level))
+        yield
+      }
+      best.push({ s: t.s, v: v / tries })
+    }
     best.sort((a, b) => b.v - a.v)
   }
   const pick = level === 'easy' ? best[Math.floor(Math.random() * best.length)] : best[0]
