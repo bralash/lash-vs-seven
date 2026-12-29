@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { PAPER } from '../components/crew/paper'
 import { PaperFigure } from '../components/crew/paper/kit'
 import { HowToPlay } from '../components/HowToPlay'
-import { ArrowLeft, Copy } from '../components/Icons'
+import { ArrowLeft, Copy, Rules } from '../components/Icons'
 import { Modal } from '../components/Modal'
 import { TopBar } from '../components/TopBar'
 import { preloadPitch } from '../games/football/Board'
@@ -77,7 +77,7 @@ function Page({ children, back, kind = '' }: { children: ReactNode; back?: () =>
             <span className="lb-soft-title">Peka Cup</span>
           </>
         }
-        right={<button type="button" className="icon-btn" onClick={() => setRules(true)} aria-label="How the cup works"><span aria-hidden="true">?</span></button>}
+        right={<button type="button" className="icon-btn" onClick={() => setRules(true)} aria-label="How the cup works"><Rules /></button>}
       />
       {children}
       {rules && <HowToPlay rules={CUP_RULES} onClose={() => setRules(false)} />}

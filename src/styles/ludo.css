@@ -64,8 +64,6 @@ html:has(.ldt) { --place: #7a4128; }
   .play .chm.ldt .mt-score__name { font-size: 15px; }
   /* someone offline: over the top plates, as the others still have to reach the bar */
   html.scroll-locked:has(.ldt) .mt-banner.mt-away { top: calc(max(12px, env(safe-area-inset-top)) + 54px); bottom: auto; left: 12px; right: 12px; }
-  /* how many are watching: clear of the bar */
-  html:has(.ldt) .watch__chip { top: calc(max(12px, env(safe-area-inset-top)) + 118px); bottom: auto; }
 }
 /* wide: the plates stand either side of the board */
 @media (width >= 900px) {

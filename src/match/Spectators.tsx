@@ -1,21 +1,24 @@
 import { onValue, ref } from 'firebase/database'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { PAPER } from '../components/crew/paper'
 import { PaperHead } from '../components/crew/paper/kit'
 import { asLook } from '../components/OpsFace'
 import { asWear } from '../components/faces/wardrobe'
-import { Portal } from '../components/Portal'
+import { Binoculars } from '../components/Icons'
+import { hangFrom, TopSheet, type Hang } from '../components/TopSheet'
 import { db } from '../lib/firebase'
 import { useSound } from '../lib/sound'
 import { roomPath, type Watcher } from '../lobby/rooms'
 import { reactionOf } from './Reactions'
 
 /*
- * People watching an online match. Everyone in a watched room (players and watchers) sees an eye
- * chip with how many are watching; players always have it during a match, so they can open it and
- * invite someone to watch (the room's link, shared or copied), and the watchers' reactions as small stickers along the bottom,
- * apart from the players' own. Watchers write their latest reaction to
- * matches/{game}/{code}/wreact/{uid}, the way players use react/.
+ * People watching an online match. Everyone in a watched room (players and watchers) has them in the top
+ * bar: the latest one's face and how many there are. With nobody watching, players have the binoculars
+ * there during a match. Tapping it says who, and lets a player invite someone (the room's link, shared or
+ * copied). A watcher's reaction comes out of the same spot, with their face and name, so nothing lands on
+ * the board. Watchers write their latest reaction to matches/{game}/{code}/wreact/{uid}, the way players
+ * use react/.
  */
 
 const SHOW_MS = 2400
@@ -23,9 +26,12 @@ const SHOW_MS = 2400
 interface Cheer {
   id: number
   who: string
+  from?: Watcher
   e: string
   said: string
 }
+
+const Head = ({ w }: { w?: Watcher }) => <PaperHead size={32} who={PAPER[asLook(w?.look) ?? 'screen']} wear={asWear(w?.wear)} />
 
 export function Spectators({
   game,
@@ -42,8 +48,9 @@ export function Spectators({
   invite?: { url: string; name: string }
 }) {
   const list = Object.entries(watchers ?? {}).sort(([, a], [, b]) => (a.at ?? 0) - (b.at ?? 0))
-  const [open, setOpen] = useState(false)
-  const [cheers, setCheers] = useState<Cheer[]>([])
+  const [at, setAt] = useState<Hang | null>(null)
+  // one at a time: a new one takes the last one's place
+  const [cheer, setCheer] = useState<Cheer | null>(null)
   const nextId = useRef(0)
   const seen = useRef<Record<string, number> | null>(null)
   const namesRef = useRef(watchers)
@@ -69,7 +76,7 @@ export function Spectators({
       setCopied(true)
       setTimeout(() => setCopied(false), 2400)
     } catch {
-      /* no clipboard: the link is on screen to copy by hand */
+      /* no clipboard */
     }
   }
 
@@ -85,8 +92,8 @@ export function Spectators({
           if (r.n === before[u] || !known) continue
           const id = nextId.current++
           const who = u === pid ? 'You' : (namesRef.current?.[u]?.name ?? 'Someone watching')
-          setCheers((c) => [...c.slice(-3), { id, who, e: known.e, said: known.label }])
-          setTimeout(() => setCheers((c) => c.filter((x) => x.id !== id)), SHOW_MS)
+          setCheer({ id, who, from: namesRef.current?.[u], e: known.e, said: known.label })
+          setTimeout(() => setCheer((c) => (c?.id === id ? null : c)), SHOW_MS)
           if (u !== pid) play('tap')
         }
       }),
@@ -94,65 +101,60 @@ export function Spectators({
     [game, code, pid],
   )
 
-  // Escape closes the list
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open])
+  // it belongs in the top bar, which is drawn further up (components/TopBar.tsx)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useLayoutEffect(() => setSlot(document.getElementById('watch-slot')), [])
 
-  if (!list.length && !cheers.length && !invite) return null
+  if (!slot || (!list.length && !cheer && !invite)) return null
+  const newest = list.at(-1)
   return (
-    <Portal>
-      <div className="watch">
-        <div className="watch__cheers" aria-live="polite">
-          {cheers.map((c) => (
-            <div key={c.id} className="watch__cheer">
-              <span className="watch__emoji" aria-hidden="true">{c.e}</span>
-              <span className="watch__who">{c.who}</span>
-            </div>
-          ))}
-        </div>
-        {(list.length > 0 || invite) && (
-          <button
-            type="button"
-            className="watch__chip"
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-            aria-label={list.length ? `${list.length} watching` : 'Invite someone to watch'}
-          >
-            <span aria-hidden="true">👁</span> {list.length > 0 ? list.length : invite && <span className="watch__plus">+</span>}
-          </button>
-        )}
-        {open && (list.length > 0 || invite) && (
-          <>
-            <button type="button" className="react__scrim" aria-label="Close" onClick={() => setOpen(false)} />
-            <div className="watch__list" role="dialog" aria-label="Watching">
-              <p className="label">{list.length ? 'Watching' : 'Nobody’s watching yet'}</p>
-              {list.length > 0 && (
-                <ul>
-                  {list.map(([id, w]) => (
-                    <li key={id}>
-                      <PaperHead size={28} who={PAPER[asLook(w.look) ?? 'screen']} wear={asWear(w.wear)} />
-                      <span>{w.name}</span>
-                      {id === pid && <span className="seat__you">You</span>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {invite && (
-                <div className="watch__invite">
-                  <button type="button" className="btn btn--primary btn--block" onClick={sendInvite}>
-                    {copied ? 'Link copied' : 'Invite to watch'}
-                  </button>
-                  <p className="watch__invite-note">They can watch, hear your voice notes and cheer, but never see your cards or moves before you make them.</p>
-                </div>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-    </Portal>
+    <>
+      {createPortal(
+        <span className="watch">
+          {(newest || invite) && (
+            <button
+              type="button"
+              className={`icon-btn watch__btn${newest ? ' watch__btn--on' : ''}`}
+              onClick={(e) => setAt(at ? null : hangFrom(e))}
+              aria-expanded={!!at}
+              aria-label={list.length ? `${list.length} watching` : 'Invite someone to watch'}
+            >
+              {newest ? <><span key={newest[0]} className="watch__face"><Head w={newest[1]} /></span>{list.length}</> : <Binoculars />}
+            </button>
+          )}
+          {cheer && (
+            <span key={cheer.id} className="watch__cheer" aria-hidden="true">
+              <Head w={cheer.from} />
+              <span className="watch__emoji">{cheer.e}</span>
+              <b>{cheer.who}</b>
+            </span>
+          )}
+          <span className="watch__says" aria-live="polite">{cheer && `${cheer.who}: ${cheer.said}`}</span>
+        </span>,
+        slot,
+      )}
+      {at && (newest || invite) && (
+        <TopSheet at={at} label="Watching" onClose={() => setAt(null)}>
+          <h2 className="tsheet__title">{list.length ? 'Watching' : 'Nobody’s watching yet'}</h2>
+          {list.length > 0 && (
+            <ul className="tsheet__list">
+              {list.map(([id, w]) => (
+                <li key={id} className="tsheet__row">
+                  <Head w={w} />
+                  <span className="tsheet__name">{w.name}</span>
+                  {id === pid && <small>You</small>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {invite && (
+            <>
+              {!list.length && <p className="tsheet__note">Friends can watch, cheer and hear your voice notes. They never see anything hidden.</p>}
+              <button type="button" className="soft-go tsheet__go" onClick={sendInvite}>{copied ? 'Link copied' : 'Invite to watch'}</button>
+            </>
+          )}
+        </TopSheet>
+      )}
+    </>
   )
 }

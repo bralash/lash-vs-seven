@@ -64,6 +64,7 @@
 .icon-btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
 .icon-btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
 .icon-btn svg { width: 20px; height: 20px; }
+.icon-btn svg.paper-icon { width: 26px; height: 26px; }
 
 /* ── Top bar ─────────────────────────────────────────────── */
 .topbar {
@@ -77,14 +78,6 @@
 /* the title side is the one that gives way: the name gets cut short (…) before any button moves */
 .topbar__side:first-child { min-width: 0; }
 .topbar__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-soft); }
-/* in a match the bar fills up (mic, reactions, full screen, rules, sound, Leave): the words on
-   How to play and Leave only come back where there's plenty of room */
-@media (width <= 900px) { .topbar:has(.icon-btn--leave) .icon-btn .hide-sm { display: none; } }
-/* phones: the mic and reactions need the room, and fullscreen is for big boards on tablets and desktops */
-/* …and with the mic there too, the game's name gives up its space (the board says what game it is) */
-/* (a watcher has no mic, but Stop watching takes the same room) */
-@media (width <= 480px) { .topbar__fullscreen, .topbar:has(.topbar__unwatch) .topbar__title { display: none; } }
-
 /* ── Logo ────────────────────────────────────────────────── */
 .logo__mark { width: 40px; height: 40px; flex: none; }
 
@@ -192,14 +185,9 @@
   .hide-sm { display: none; }
   .topbar__title { font-size: 11px; letter-spacing: .1em; white-space: nowrap; }
   .topbar__side { gap: 8px; }
-  .icon-btn--leave { margin-left: 0; }
 }
 
 /* ── Leave / destructive actions ───────────────────────── */
-/* Top-bar Leave: set apart from the other controls and turns red on hover so it reads as an exit. */
-.icon-btn--leave { margin-left: 6px; color: var(--strike); }
-.icon-btn--leave:hover { background: var(--strike); color: var(--paper); }
-
 /* Secondary-but-dangerous: outlined in red so it's clearly not the default choice. */
 .btn--danger { color: var(--strike); border-color: var(--strike); box-shadow: var(--shadow-sm); }
 .btn--danger svg { width: 20px; height: 20px; }
@@ -348,69 +336,45 @@
 .react__face { grid-row: span 2; display: grid; place-items: center; }
 .react__pop--ops { padding-block: 8px; }
 
-/* ── Watchers: the eye chip bottom-left, their reactions stacked above it ── */
-.watch { display: contents; }
-.watch__chip {
-  position: fixed;
-  left: max(16px, env(safe-area-inset-left));
-  bottom: max(16px, env(safe-area-inset-bottom));
-  z-index: 130;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 4px 12px;
-  border: var(--edge) solid var(--ink);
-  background: var(--paper);
-  box-shadow: var(--shadow-sm);
-  font-family: var(--mono);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
+/* ── Sheets under the top bar: the game's menu, and who's watching (components/TopSheet.tsx) ── */
+.tsheet {
+  position: fixed; z-index: 151; width: 248px; max-width: calc(100vw - 24px); overflow: auto; padding: 10px; border-radius: 26px; background: #fffaf0; color: #1c1512;
+  box-shadow: 0 16px 44px #1c151247; font: 700 17px/1.2 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -.02em; outline: 0; transform-origin: 80% 0; animation: tsheet .2s var(--ease-out) both;
 }
-.watch__chip:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-.watch__cheers {
-  position: fixed;
-  left: max(16px, env(safe-area-inset-left));
-  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 48px);
-  z-index: 140;
-  display: grid;
-  justify-items: start;
-  gap: 6px;
-  pointer-events: none;
-}
+@keyframes tsheet { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.tsheet__row { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 52px; padding: 6px 12px; border: 0; border-radius: 17px; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; }
+button.tsheet__row { cursor: pointer; transition: background .2s, transform .3s var(--spring, ease-out); }
+button.tsheet__row:active { transform: scale(.97); }
+.tsheet__row > svg { flex: none; width: 30px; height: 30px; }
+.tsheet__row small { margin-left: auto; font-size: 15px; font-weight: 600; color: #6b5f55; }
+.tsheet__row--leave { margin-top: 4px; background: #ffe1d9; }
+@media (hover: hover) { button.tsheet__row:hover { background: #f3e8d0; } button.tsheet__row--leave:hover { background: #ffcfc4; } }
+.tsheet button:focus-visible { outline: 2px solid #1c1512; outline-offset: 2px; }
+.tsheet__title { text-transform: none; line-height: 1.15; margin: 8px 12px 4px; font: inherit; font-size: 19px; font-weight: 800; letter-spacing: -.03em; }
+.tsheet__note { margin: 0 12px 12px; font-size: 15px; font-weight: 500; line-height: 1.35; color: #6b5f55; }
+.tsheet__list { margin: 0; padding: 0; list-style: none; }
+.tsheet__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tsheet__go { width: 100%; margin-top: 4px; }
+
+/* ── Watchers, in the top bar (match/Spectators.tsx) ── */
+.topbar__slot { display: contents; }
+.watch { position: relative; display: inline-flex; flex: none; }
+.topbar .icon-btn.watch__btn--on { gap: 5px; padding: 0 13px 0 6px; border-radius: 99px; font: 700 16px "Bricolage Grotesque", system-ui, sans-serif; }
+.topbar .watch__btn--on svg { width: 32px; height: 32px; }
+.watch__face { display: grid; animation: watch-in .45s var(--ease-snap) both; }
+@keyframes watch-in { from { transform: translateY(12px) scale(.4); } }
+/* a cheer slides out over the game's name, so the bar never moves */
 .watch__cheer {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 10px 4px 6px;
-  border: var(--edge) solid var(--ink);
-  background: var(--slot);
-  box-shadow: var(--shadow-sm);
-  animation: react-in .32s var(--ease-snap) both, react-out .3s ease-in 2.1s both;
+  position: absolute; z-index: 3; top: 0; right: 0; display: flex; align-items: center; gap: 6px; height: 100%; min-width: 100%; max-width: calc(100vw - 134px); padding: 0 14px 0 6px; border-radius: 99px; background: #fffaf0; color: #1c1512;
+  font: 700 16px "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -.02em; white-space: nowrap; pointer-events: none; transform-origin: 100% 50%; animation: watch-cheer .3s var(--ease-snap) both, react-out .3s ease-in 2.1s both;
 }
+.watch__cheer > svg { flex: none; }
+.watch__cheer b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+@media (width <= 640px) { .topbar__title { transition: opacity .2s; } .topbar:has(.watch__cheer) .topbar__title { opacity: 0; } }
+@keyframes watch-cheer { from { opacity: 0; transform: scaleX(.5); } }
 .watch__emoji { font-size: 22px; line-height: 1; }
-.watch__who { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
-.watch__list {
-  position: fixed;
-  left: max(16px, env(safe-area-inset-left));
-  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 48px);
-  z-index: 151;
-  width: min(260px, calc(100vw - 32px));
-  max-height: 60vh;
-  overflow: auto;
-  padding: 12px;
-  border: var(--edge) solid var(--ink);
-  background: var(--paper);
-  box-shadow: var(--shadow);
-  animation: watch-up .18s var(--ease-out) both;
-}
-@keyframes watch-up { from { opacity: 0; translate: 0 8px; } }
-.watch__list ul { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
-.watch__list li { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 18px; text-transform: uppercase; }
-@media (prefers-reduced-motion: reduce) {
-  .watch__cheer { animation: react-out .3s linear 2.1s both; }
-}
+.watch__says { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .tsheet, .watch__face { animation: none; } .watch__cheer { animation: react-out .3s linear 2.1s both; } }
 
 
 /* ── Feedback: Bug or Idea, a message, then off to WhatsApp ── */

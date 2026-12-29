@@ -1,6 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate } from 'react-router-dom'
-import { Exit } from '../components/Icons'
+import { Rules } from '../components/Icons'
 import { HowToPlay } from '../components/HowToPlay'
 import { TopBar } from '../components/TopBar'
 import { footballSense } from '../games/football/bot'
@@ -16,6 +16,7 @@ import { useRoom } from '../lobby/useRoom'
 import { CupContext } from '../match/cup'
 import { FlairsProvider } from '../match/flair'
 import { LooksProvider, looksFor, WearsProvider, wearsFor } from '../match/looks'
+import { GameMenu } from '../match/GameMenu'
 import { Reactions } from '../match/Reactions'
 import { SelfOffline } from '../match/SelfOffline'
 import { LocalSessionProvider, WATCH_SESSION, type Session } from '../match/session'
@@ -107,6 +108,7 @@ export const CupMatchView = memo(function CupMatchView({ cup, place, code, watch
   }
 
   const ended = useEndUp()
+  const played = !!room && room.status !== 'waiting'
   const onPitch = !!room && room.status !== 'waiting' && !ended
   usePageColour(onPitch ? '#7fc7a4' : '#fffaec')
   useLayoutEffect(() => document.documentElement.style.setProperty('--ground', '#7fc7a4'), [])
@@ -156,19 +158,20 @@ export const CupMatchView = memo(function CupMatchView({ cup, place, code, watch
   return (
     <div className={`page lobby home cup-match${onPitch ? ' play' : ''}`}>
       <TopBar
-        left={<span className={room && room.status !== 'waiting' ? 'topbar__title' : 'lb-soft-title'}>{round}</span>}
+        left={<span className={played ? 'topbar__title' : 'lb-soft-title'}>{round}</span>}
         right={
           <>
             {talk}
-            <button type="button" className="icon-btn" onClick={() => setRules(true)} aria-label="How to play"><span aria-hidden="true">?</span></button>
+            {!played && <button type="button" className="icon-btn" onClick={() => setRules(true)} aria-label="How to play"><Rules /></button>}
           </>
         }
-        end={
-          (inPlay || watching) && (
-            <button type="button" className="icon-btn icon-btn--leave" onClick={watching ? onBack : () => setAsking(true)} aria-label={watching ? 'Back to the cup' : 'Leave'}>
-              <Exit />
-            </button>
-          )
+        menu={
+          played || watching ? (
+            <GameMenu
+              onRules={() => setRules(true)}
+              leave={watching ? { label: 'Back to the cup', go: onBack } : inPlay ? { label: 'Leave match', go: () => setAsking(true) } : undefined}
+            />
+          ) : undefined
         }
       />
       {watching && ready && <button type="button" className="cup-ready" onClick={onBack}>Your match is ready <b>Go</b></button>}

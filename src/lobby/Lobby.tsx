@@ -3,7 +3,7 @@ import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'rea
 import { PAPER } from '../components/crew/paper'
 import { PaperHead } from '../components/crew/paper/kit'
 import { HowToPlay, type RulesDemo } from '../components/HowToPlay'
-import { ArrowLeft, Copy, Exit, Maximize, Minimize } from '../components/Icons'
+import { ArrowLeft, Copy, Rules } from '../components/Icons'
 import { TopBar } from '../components/TopBar'
 import type { GameMeta } from '../games/registry'
 import { useSound } from '../lib/sound'
@@ -40,6 +40,7 @@ import { floorOf, gameAt } from '../tower/floors'
 import { settleFloor } from '../tower/tower'
 import { useEndUp } from '../match/stage'
 import { OpsReactions } from '../match/OpsReactions'
+import { GameMenu } from '../match/GameMenu'
 import { Reactions } from '../match/Reactions'
 import { SelfOffline } from '../match/SelfOffline'
 import { BOT_NAME, type Brain, type OpsSense } from '../match/bot'
@@ -57,6 +58,7 @@ import { Spectators } from '../match/Spectators'
 import { TauntLayer } from '../match/Taunts'
 import { ThrowLayer, throwsIn } from '../match/Throws'
 import { UltEarn, UltLayer } from '../match/Ultimates'
+import { OPS_STYLES } from '../components/OpsFace'
 import { VoiceNotes } from '../match/Voice'
 import { useRoom } from './useRoom'
 import { CupDoor } from '../cup/art'
@@ -369,12 +371,14 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
 
   const rulesBtn = game.rules ? (
     <button type="button" className="icon-btn" onClick={() => setShowRules(true)} aria-label="How to play">
-      <span aria-hidden="true">?</span>
+      <Rules />
       <span className="hide-sm" aria-hidden="true">How to play</span>
     </button>
   ) : null
 
   const inMatch = guard?.kind === 'match' || guard?.kind === 'local'
+  // a match on screen, up to and including its result
+  const playing = !!local || inMatch || live
   const fullscreen = useFullscreen(inMatch && !!game.fullscreen)
 
   // …and the end of a match is back in the lobby's
@@ -495,11 +499,11 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
     <div className={`page lobby home${soft ? '' : ' play'}`}>
       <TopBar
         left={
-          inMatch ? (
-            // mid-match the only way out is the Leave button, so there's no back arrow to mis-tap
+          inMatch || (watching && playing) ? (
+            // mid-match (and watching one) the only way out is in the menu, so there's no back arrow to mis-tap
             <span className="topbar__title">
               {game.name}
-              <span className="hide-sm">{local ? (local.tower ? ` · Paper Hills ${local.tower.floor}` : local.bot ? ` · vs ${BOT_NAME}` : ' · Pass & play') : ` · Room ${inRoom}`}</span>
+              <span className="hide-sm">{watching ? ' · Watching' : local ? (local.tower ? ` · Paper Hills ${local.tower.floor}` : local.bot ? ` · vs ${BOT_NAME}` : ' · Pass & play') : ` · Room ${inRoom}`}</span>
             </span>
           ) : (
             <>
@@ -526,10 +530,7 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
                 // the start and setup screens say it big right underneath
                 (inRoom || watching) && <span className="lb-soft-title">{game.name}</span>
               ) : (
-                <span className="topbar__title">
-                  {game.name}
-                  {watching && <span className="hide-sm"> · Watching</span>}
-                </span>
+                <span className="topbar__title">{game.name}</span>
               )}
             </>
           )
@@ -554,27 +555,18 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
                 <UltLayer me={null} />
               </>
             )}
-            {inMatch && game.fullscreen && fullscreen.supported && (
-              <button type="button" className="icon-btn topbar__fullscreen" onClick={fullscreen.toggle} aria-label={fullscreen.on ? 'Exit full screen' : 'Full screen'} aria-pressed={fullscreen.on}>
-                {fullscreen.on ? <Minimize /> : <Maximize />}
-              </button>
-            )}
-            {rulesBtn}
+            {!playing && rulesBtn}
           </>
         }
-        end={
-          inMatch ? (
-            <button type="button" className="icon-btn icon-btn--leave" onClick={() => setAsking(true)} aria-label="Leave">
-              <Exit /> <span className="hide-sm" aria-hidden="true">Leave</span>
-            </button>
-          ) : (
-            // a watcher costs nobody anything by going, so there's no confirm
-            watching && (
-              <button type="button" className="icon-btn icon-btn--leave topbar__unwatch" onClick={exitRoom} aria-label="Stop watching">
-                <Exit /> <span className="hide-sm" aria-hidden="true">Stop watching</span>
-              </button>
-            )
-          )
+        menu={
+          playing ? (
+            <GameMenu
+              onRules={game.rules ? () => setShowRules(true) : undefined}
+              fullscreen={inMatch && game.fullscreen && fullscreen.supported ? fullscreen : undefined}
+              // a watcher costs nobody anything by going, so there's no confirm
+              leave={watching ? { label: 'Stop watching', go: exitRoom } : inMatch ? { label: local?.tower ? 'Leave hill' : local ? 'End game' : 'Leave match', go: () => setAsking(true) } : undefined}
+            />
+          ) : undefined
         }
       />
       {screen}
@@ -836,16 +828,12 @@ export function InviteScreen({
 
   // the match has started (or the room is full) but can be watched
   if (invite.state === 'bad' && invite.watch) {
+    // no name needed: you go in under your character's
+    const character = OPS_STYLES.find((s) => s.id === me.look)?.name ?? 'Watcher'
     const watch = (e: FormEvent) => {
       e.preventDefault()
-      const n = commit()
-      if (!n) {
-        setError('name')
-        play('error')
-        return
-      }
       play('join')
-      onWatch(code, n)
+      onWatch(code, commit() || character)
     }
     return (
       <main className="lb lb--duo screen-in">
@@ -856,9 +844,8 @@ export function InviteScreen({
           cast={(invite.there ?? []).map((p) => ({ ...p, mood: 'smug' }))}
         />
         <form className="lb-do" onSubmit={watch}>
-          <NameField value={name} onChange={onName} autoFocus={!name} placeholder="Watcher" />
+          <NameField value={name} onChange={onName} placeholder={character} />
           <button type="submit" className="soft-go lb-go">Watch</button>
-          <p className="lb-error" role="alert">{error === 'name' ? 'Add your name first.' : ''}</p>
           <p className="lb-hint">The players will see you’re watching</p>
           <button type="button" className="link-btn" onClick={onDismiss}>Start your own room</button>
         </form>

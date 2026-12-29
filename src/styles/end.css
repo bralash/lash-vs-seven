@@ -203,15 +203,3 @@ html:has(:is(.home, .wv)) .share__actions .btn--primary { background: #1c1512; c
 
 /* the players for the picture of the result (match/ShareResult): on the page, but never seen */
 .share-cast { position: fixed; left: -9999px; top: 0; width: 300px; visibility: visible; pointer-events: none; }
-
-/* the watchers' eye sits bottom left, which on a phone is where Share is now: up beside the top buttons instead */
-@media (width <= 640px) {
-  html:has(.end) .watch__chip { top: calc(max(12px, env(safe-area-inset-top)) + 3px); bottom: auto; min-height: 40px; }
-  html:has(.end) :is(.watch__list, .watch__cheers) { top: calc(max(12px, env(safe-area-inset-top)) + 54px); bottom: auto; }
-  html:has(.end):has(.watch__chip) .topbar__title { display: none; }
-}
-/* the narrowest phones: five buttons fill the top row, so it goes in the corner of the stage */
-@media (width <= 360px) {
-  html:has(.end) .watch__chip { top: calc(max(12px, env(safe-area-inset-top)) + 62px); left: 24px; min-height: 34px; padding: 2px 10px; }
-  html:has(.end) :is(.watch__list, .watch__cheers) { top: calc(max(12px, env(safe-area-inset-top)) + 104px); }
-}

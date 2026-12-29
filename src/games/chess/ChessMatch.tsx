@@ -244,11 +244,9 @@ function Endings({
   // a move goes by: whatever was being asked is stale
   useEffect(() => setAsking(null), [live.turns])
 
-  // online, the watchers' button floats in the bottom left corner: keep clear of it
-  const row = `ch-ends${!local && !bot ? ' ch-ends--online' : ''}`
   if (live.offer !== undefined && live.offer !== seat) {
     return (
-      <div className={`${row} ch-ends--ask`}>
+      <div className="ch-ends ch-ends--ask">
         <button type="button" className="btn btn--primary" onClick={onOffer}>Accept</button>
         <button type="button" className="btn" onClick={onDecline}>Play on</button>
       </div>
@@ -256,7 +254,7 @@ function Endings({
   }
   if (asking) {
     return (
-      <div className={`${row} ch-ends--ask`}>
+      <div className="ch-ends ch-ends--ask">
         <span className="ch-ends__q">{asking === 'resign' ? (local ? `${colourOf(live, seat)} gives up?` : 'Give up?') : local ? 'Both agree to a draw?' : 'Offer a draw?'}</span>
         <button
           type="button"
@@ -274,7 +272,7 @@ function Endings({
     )
   }
   return (
-    <div className={row}>
+    <div className="ch-ends">
       <button type="button" className="link-btn" onClick={() => setAsking('resign')}>Resign</button>
       {!bot &&
         (live.offer === seat ? (

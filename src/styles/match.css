@@ -133,11 +133,11 @@
   text-transform: uppercase;
   text-align: center;
 }
-/* turn-based games wait longer, with a way to stop waiting: one low row, clear of the watchers button */
+/* turn-based games wait longer, with a way to stop waiting: one low row */
 .mt-away,
 html.scroll-locked .mt-banner.mt-away {
   position: fixed;
-  left: 82px;
+  left: 16px;
   right: 16px;
   bottom: max(10px, env(safe-area-inset-bottom));
   z-index: 20;

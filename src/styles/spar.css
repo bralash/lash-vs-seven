@@ -305,11 +305,8 @@ html:has(.sp-night) .react__pops { top: calc(max(12px, env(safe-area-inset-top))
 .play .sp-night :is(.sp-opp__who) { background: #ffffff24; color: #fffaec; }
 @media (width < 900px) {
   .sp-night .duo-game { display: none; }
-  /* how many are watching: your hand is where it usually sits */
-  html:has(.sp-night) .watch__chip { top: calc(max(12px, env(safe-area-inset-top)) + 136px); bottom: auto; }
-  html:has(.sp-night--many) .watch__chip { top: calc(max(12px, env(safe-area-inset-top)) + 206px); }
 }
-@media (width < 900px) and (orientation: landscape) and (height < 500px) { html:has(.sp-night) .watch__chip { top: auto; bottom: 10px; left: auto; right: 14px; } html:has(.sp-night) .react__pops { top: 84px; left: 72%; } }
+@media (width < 900px) and (orientation: landscape) and (height < 500px) { html:has(.sp-night) .react__pops { top: 84px; left: 72%; } }
 /* a full stack leans left: it starts further right, so it stays in its box */
 .sp-pile { left: calc((var(--n, 1) - 1) * var(--cw) * .13); }
 @media (width >= 900px) {

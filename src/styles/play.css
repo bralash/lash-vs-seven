@@ -36,13 +36,14 @@ html:has(.lobby.play .ch3d__canvas) body::before { content: ''; position: fixed;
 /* the bar along the top */
 .play .topbar { padding: 12px 0 10px; }
 .play .topbar__title { font: 700 19px/1.1 var(--display); letter-spacing: -.03em; text-transform: none; color: inherit; }
+/* (and on the results) */
+.lobby.home:not(.play) .topbar__title { font: 700 17px/1.1 var(--display); letter-spacing: -.03em; text-transform: none; color: inherit; }
 .play .topbar .icon-btn { border: 0; background: #fffaf0; }
 .play .topbar .icon-btn:hover { background: #fff; }
-.play .topbar .icon-btn--leave { margin-left: 0; color: #c22b1e; }
 @media (width <= 480px) {
   .play .topbar__title { font-size: 17px; }
   .play .topbar__side { gap: 7px; }
-  .play .topbar .icon-btn { min-width: 42px; height: 42px; }
+  .play .topbar .icon-btn { min-width: 42px; height: 42px; padding: 0; }
 }
 
 /* ── the players ── */
@@ -347,14 +348,13 @@ html:has(.lobby.play) .mt-countdown--go .mt-countdown__n { padding: 0 .18em .06e
 html:has(.lobby.play) .mt-countdown__sub { font: 500 16px/1.35 var(--display); letter-spacing: -.01em; text-transform: none; color: inherit; }
 
 /* ── what floats over it all: in the waiting room and on the results as much as in play ── */
-html:has(.lobby.home) :is(.react__tray, .react__pops, .watch__list, .watch__chip, .watch__cheer, .mt-banner, .toast, .tw-clock) {
+html:has(.lobby.home) :is(.react__tray, .react__pops, .mt-banner, .toast, .tw-clock) {
   --display: "Bricolage Grotesque", system-ui, sans-serif; --mono: var(--display);
   --ink: #1c1512; --paper: #fffaf0; --paper-2: #f0e6d2; --slot: #fffaf0;
 }
 html:has(.lobby.home) :is(.mt-banner, .toast) { border: 0; border-radius: 22px; box-shadow: none; font: 600 15px/1.3 var(--display); letter-spacing: -.01em; text-transform: none; }
 html:has(.lobby.home) .mt-away__end { border-radius: 16px; font: 700 15px var(--display); }
-html:has(.lobby.home) .watch__chip { border: 0; border-radius: 99px; box-shadow: none; font: 600 14px var(--display); }
-html:has(.lobby.home) :is(.react__tray, .watch__list) { border: 0; border-radius: 26px; box-shadow: 0 16px 44px #1c151247; }
+html:has(.lobby.home) .react__tray { border: 0; border-radius: 26px; box-shadow: 0 16px 44px #1c151247; }
 html:has(.lobby.home) .react__pick { border: 0; border-radius: 16px; background: #f3e8d0; box-shadow: none; }
 html:has(.lobby.home) .react__pick:hover { background: #ffe39a; }
 html:has(.lobby.home) .react__tray { width: min(348px, 100vw - 24px); padding: 12px; background: #fffaf0; }
@@ -368,15 +368,17 @@ html:has(.lobby.home) .react__tab { min-width: 42px; height: 42px; border: 0; bo
 html:has(.lobby.home) .react__tab:hover { background: #f3e8d0; }
 html:has(.lobby.home) .react__tab[aria-pressed="true"] { padding: 0 14px 0 11px; background: #1c1512; color: #fffaf0; }
 html:has(.lobby.home) .react__label { font: 600 13px var(--display); letter-spacing: -.01em; text-transform: none; }
-html:has(.lobby.home) :is(.react__pop, .watch__cheer) { border: 0; border-radius: 20px; box-shadow: 0 8px 24px #1c151233; }
-html:has(.lobby.home) :is(.react__who, .watch__who) { font: 600 13px var(--display); letter-spacing: -.01em; text-transform: none; }
-html:has(.lobby.home) :is(.react__said, .watch__list li) { font-weight: 800; letter-spacing: -.03em; text-transform: none; }
+html:has(.lobby.home) .react__pop { border: 0; border-radius: 20px; box-shadow: 0 8px 24px #1c151233; }
+html:has(.lobby.home) .react__who { font: 600 13px var(--display); letter-spacing: -.01em; text-transform: none; }
+html:has(.lobby.home) .react__said { font-weight: 800; letter-spacing: -.03em; text-transform: none; }
 html:has(.lobby.home) .tw-clock { border: 0; border-radius: 22px; box-shadow: none; }
 html:has(.lobby.home) .tw-clock b { font-weight: 800; }
 html:has(.lobby.home) .tw-clock span { font: 600 13px var(--display); letter-spacing: -.01em; text-transform: none; }
 
 /* a short phone gives the board the room */
 @media (height <= 620px) {
+  .play .topbar { padding-bottom: 6px; }
+  .play .hm-pick { gap: 11px; }
   .play .mt-who { --who: 34px; }
   .play .mt-plate { min-height: 42px; padding-top: 10px; }
   .play .mt-score__n { font-size: 23px; }
@@ -392,6 +394,9 @@ html:has(.lobby.home) .tw-clock span { font: 600 13px var(--display); letter-spa
   .play :is(.golf-hint, .fbm-hint) { max-width: calc(100% - 8px); padding-inline: 12px; font-size: 13px; white-space: nowrap; }
   .play .golf-hint { max-width: calc(100% - 104px); }
   .play .topbar__title { font-size: 16px; }
+  .page.play:has(.ch3d__canvas):not(:has(.chm--room)) .topbar .topbar__title { padding-inline: 10px; }
+  .play .topbar { gap: 7px; }
+  .play .topbar .icon-btn.watch__btn--on { gap: 3px; padding: 0 10px 0 5px; }
 }
 .play .tb-stage { background: var(--ground); }
 /* putting the ships out: the sea shrinks until the buttons under it fit */
@@ -420,9 +425,8 @@ html:has(.lobby.play .chm--room), html:has(.lobby.play .chm--room) body { backgr
 .play .chm--day { --cream: #1c1512; --glass: #fffaf0e6; --line: #fff0; color: #1c1512; }
 html:has(.lobby.play .chm--day), html:has(.lobby.play .chm--day) body { background: var(--floor, var(--place, #b87448)); }
 .play:has(.chm--day) .topbar__title { padding: 6px 14px 8px; border-radius: 99px; background: #fffaf0e6; color: #1c1512; text-shadow: none; }
-html:has(.chm--day) .play .topbar .icon-btn, html:has(.lobby.play .chm--day) .watch__chip { border: 0; border-radius: 99px; background: #fffaf0e6; color: #1c1512; }
+html:has(.chm--day) .play .topbar .icon-btn { border: 0; border-radius: 99px; background: #fffaf0e6; color: #1c1512; }
 html:has(.chm--day) .play .topbar .icon-btn:hover { background: #fff; }
-html:has(.chm--day) .play .topbar .icon-btn--leave { color: #c22b1e; }
 .play .chm--day .ch-strip .mt-score { background: var(--glass); }
 .play .chm--day .ch-strip--turn .mt-score { border-color: #fff0; background: var(--c); box-shadow: 0 0 0 3px #fffaf0; }
 .play .chm--day .ch-strip .mt-score__meta { color: inherit; opacity: .8; }

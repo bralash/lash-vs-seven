@@ -91,7 +91,6 @@ html:has(.hoops-stage) .lobby > .topbar { position: relative; z-index: 2; }
 .play .hoops .hoops-to:not(.hoops-to--last), .play .hoops .hoops-status:not([class*='status--']) { background: #fffaf0eb; }
 .play:has(.hoops-court) .topbar__title { padding: 6px 14px 8px; border-radius: 99px; background: #fffaf0eb; color: #1c1512; text-shadow: none; }
 html:has(.hoops-court) .play .topbar .icon-btn { border: 0; border-radius: 99px; background: #fffaf0eb; color: #1c1512; }
-html:has(.hoops-court) .play .topbar .icon-btn--leave { color: #c22b1e; }
 /* a phone on its side: the scores in the top corners, the clock between, the court under and behind them all */
 @media (orientation: landscape) and (max-height: 520px) {
   .hoops { width: 100%; gap: 0; padding-bottom: 0; }

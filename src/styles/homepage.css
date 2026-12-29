@@ -21,7 +21,6 @@ html:has(.home), html:has(.home) body { background: #fffaec; }
 .home .icon-btn:is(:hover, :active) { box-shadow: none; }
 .home .icon-btn:hover { transform: none; background: #ffeec2; }
 /* the way out stays red on its own pale red (the poster turned its words cream, which vanish here) */
-.home .icon-btn--leave:is(:hover, :active) { background: #ffd9d3; color: #a32a1f; }
 .home .icon-btn:active { transform: scale(.92); }
 .home .icon-btn svg { transition: rotate .4s var(--spring), scale .4s var(--spring); }
 @media (hover: hover) { .home .icon-btn:hover svg { rotate: -8deg; scale: 1.1; } }

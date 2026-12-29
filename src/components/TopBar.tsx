@@ -6,18 +6,20 @@ interface Props {
   left: ReactNode
   /** extra buttons rendered before the sound toggle */
   right?: ReactNode
-  /** rendered after the sound toggle, in the far corner (e.g. Leave) */
-  end?: ReactNode
+  /** during a match: the game's menu (match/GameMenu.tsx), which has the sound in it, in place of the sound toggle */
+  menu?: ReactNode
 }
 
-export function TopBar({ left, right, end }: Props) {
+export function TopBar({ left, right, menu }: Props) {
   const { muted, toggle } = useSound()
   return (
     <header className="topbar">
       <div className="topbar__side">{left}</div>
       <div className="topbar__side">
+        {/* match/Spectators.tsx puts who's watching here */}
+        <span id="watch-slot" className="topbar__slot" />
         {right}
-        <button
+        {menu ?? <button
           type="button"
           className="icon-btn"
           onClick={toggle}
@@ -25,8 +27,7 @@ export function TopBar({ left, right, end }: Props) {
           aria-pressed={!muted}
         >
           {muted ? <SoundOff /> : <SoundOn />}
-        </button>
-        {end}
+        </button>}
       </div>
     </header>
   )
