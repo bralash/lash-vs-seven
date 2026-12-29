@@ -10,7 +10,8 @@ import { hangFrom, TopSheet, type Hang } from '../components/TopSheet'
 import { db } from '../lib/firebase'
 import { useSound } from '../lib/sound'
 import { roomPath, type Watcher } from '../lobby/rooms'
-import { reactionOf } from './Reactions'
+import { reactionOf, StickerArt, type Sticker } from './Reactions'
+import { ACTS } from './stickers/acts'
 
 /*
  * People watching an online match. Everyone in a watched room (players and watchers) has them in the top
@@ -27,8 +28,7 @@ interface Cheer {
   id: number
   who: string
   from?: Watcher
-  e: string
-  said: string
+  s: Sticker
 }
 
 const Head = ({ w }: { w?: Watcher }) => <PaperHead size={32} who={PAPER[asLook(w?.look) ?? 'screen']} wear={asWear(w?.wear)} />
@@ -92,7 +92,7 @@ export function Spectators({
           if (r.n === before[u] || !known) continue
           const id = nextId.current++
           const who = u === pid ? 'You' : (namesRef.current?.[u]?.name ?? 'Someone watching')
-          setCheer({ id, who, from: namesRef.current?.[u], e: known.e, said: known.label })
+          setCheer({ id, who, from: namesRef.current?.[u], s: known })
           setTimeout(() => setCheer((c) => (c?.id === id ? null : c)), SHOW_MS)
           if (u !== pid) play('tap')
         }
@@ -124,12 +124,13 @@ export function Spectators({
           )}
           {cheer && (
             <span key={cheer.id} className="watch__cheer" aria-hidden="true">
-              <Head w={cheer.from} />
-              <span className="watch__emoji">{cheer.e}</span>
+              {/* a pack's sticker has their own character in it */}
+              {cheer.s.k in ACTS || <Head w={cheer.from} />}
+              <span className="watch__emoji"><StickerArt s={cheer.s} who={{ look: asLook(cheer.from?.look) ?? 'screen', wear: asWear(cheer.from?.wear) }} size={34} /></span>
               <b>{cheer.who}</b>
             </span>
           )}
-          <span className="watch__says" aria-live="polite">{cheer && `${cheer.who}: ${cheer.said}`}</span>
+          <span className="watch__says" aria-live="polite">{cheer && `${cheer.who}: ${cheer.s.label}`}</span>
         </span>,
         slot,
       )}

@@ -4,6 +4,8 @@ import { OPS_LOOK, type OpsMood, type OpsStyle } from '../components/OpsFace'
 import { useSound } from '../lib/sound'
 import { BOT_NAME, type Level, type Moment, type OpsSense } from './bot'
 import { Pops, ReactionButton, usePops, useSend, type ReactionKey } from './Reactions'
+import { ACTS } from './stickers/acts'
+import { ACT_MS } from './stickers/Show'
 import { lineFor, linesFor, type LineKey } from './opsLines'
 import { TauntLayer, visit, WALK_MS } from './Taunts'
 import { itemFrom, launch, ThrowLayer, type Item } from './Throws'
@@ -364,14 +366,14 @@ export function OpsReactions({ sense, state, level, as }: { sense: OpsSense; sta
     }
   }, [])
 
-  // you react, she answers a moment later
+  // you react, she answers a moment later (once your character has finished acting it out)
   const send = useSend(pop, (k) => {
     clearTimeout(replyTimer.current)
     replyTimer.current = setTimeout(() => {
       const now = stateRef.current
       sayRef.current(reply(k, sense.standing(now) ?? 0, sense.turn(now) === 1))
-    }, 900 + Math.random() * 600)
-  })
+    }, (k in ACTS ? ACT_MS : 900) + Math.random() * 600)
+  }, 'p0')
 
   return (
     <div className="react">

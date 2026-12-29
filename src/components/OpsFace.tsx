@@ -481,7 +481,6 @@ const REACT_FACES: Record<ReactMood, (px: string) => ReactNode> = {
 
 /** Looks with their own face for every reaction (the rest borrow a base mood). */
 const OWN_REACTIONS = new Set<OpsStyle>(['screen', 'warrior', 'titan', 'spider', 'prime', 'brute', 'ghost', 'anansi', 'trotro', 'bat', 'queen', 'addo', 'goat'])
-export const hasOwnReactions = (look: OpsStyle) => OWN_REACTIONS.has(look)
 
 /** The other looks only know the five base moods, so reactions borrow the nearest one. */
 const BASE: Record<ReactMood, BaseMood> = {

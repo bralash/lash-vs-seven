@@ -4,6 +4,7 @@ import { ITEMS } from '../components/faces/wardrobe'
 import { CREW_STYLES, type OpsStyle } from '../components/OpsFace'
 import { FLAIR, WINS } from './flair'
 import { PACKS } from './Reactions'
+import { PropPic } from './stickers/Show'
 import { ItemArt, SHOP_THROWS } from './Throws'
 
 /* Everything a wallet can own, in one list, for the pages that only need a name, a price and a picture. */
@@ -37,7 +38,7 @@ export function ThingArt({ id, size = 40 }: { id: string; size?: number }) {
   const thrown = SHOP_THROWS.find((t) => t.id === id)
   if (thrown) return <ItemArt item={thrown.id} size={size} />
   const pack = PACKS.find((p) => p.id === id)
-  if (pack) return <span style={{ fontSize: size * 0.72, lineHeight: 1 }} aria-hidden="true">{pack.icon}</span>
+  if (pack) return <PropPic k={pack.icon} size={size} />
   return (
     <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden="true">
       <path d="M20 3L25 14L37 15L28 23L31 35L20 29L9 35L12 23L3 15L15 14Z" fill="#ffd23f" />

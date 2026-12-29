@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Smile } from '../components/Icons'
 import { PAPER } from '../components/crew/paper'
 import { PaperHead } from '../components/crew/paper/kit'
-import { hasOwnReactions, pickedCrewLook, type OpsMood, type OpsStyle } from '../components/OpsFace'
+import { pickedCrewLook, type OpsMood, type OpsStyle } from '../components/OpsFace'
 import { myWear, type Wear } from '../components/faces/wardrobe'
 import { Portal } from '../components/Portal'
 import { db } from '../lib/firebase'
@@ -15,15 +15,15 @@ import { TauntLayer, visit } from './Taunts'
 import { mission } from './missions'
 import { isItem, launch, ThrowLayer, throwsIn } from './Throws'
 import { UltLayer, unleash } from './Ultimates'
+import { StickerAct, StickerPic, PropPic } from './stickers/Show'
+import { ACTS } from './stickers/acts'
 import { useRoomFaces } from './useRoomFaces'
 
 export interface Sticker {
   k: string
-  /** the emoji; for a face sticker, what stands in where no face can be drawn */
+  /** the emoji: the six classics are just this. A pack's stickers are acted out (stickers/acts.tsx) */
   e: string
   label: string
-  /** a face sticker: the sender's own character pulls this face */
-  face?: OpsMood
 }
 
 /** Tap-only reactions, sent during an online match. Keys are what goes over the wire. */
@@ -37,14 +37,16 @@ export const REACTIONS = [
 ] as const
 
 /**
- * Sticker packs from the shop: six more in the tray each, on a tab of their own (`icon`). Every phone
- * knows them all, so anyone can receive one. Keys go over the wire: 12 characters at most.
+ * Sticker packs from the shop: six more in the tray each, on a tab of their own, with one's prop for its
+ * picture (`icon`). The sender's own character acts each of them out: every key here needs its act in
+ * stickers/acts.tsx. Every phone knows them all, so anyone can receive one. Keys go over the wire: 12
+ * characters at most.
  */
 export const PACKS = [
   {
     id: 'ghana',
     name: 'Ghana pack',
-    icon: '🤙',
+    icon: 'chale',
     price: 200,
     stickers: [
       { k: 'chale', e: '🤙', label: 'Chale' },
@@ -58,7 +60,7 @@ export const PACKS = [
   {
     id: 'football',
     name: 'Football pack',
-    icon: '⚽',
+    icon: 'redcard',
     price: 200,
     stickers: [
       { k: 'goal', e: '⚽', label: 'Goal!' },
@@ -72,7 +74,7 @@ export const PACKS = [
   {
     id: 'trash',
     name: 'Trash talk pack',
-    icon: '😎',
+    icon: 'sitdown',
     price: 200,
     stickers: [
       { k: 'tooeasy', e: '😎', label: 'Too easy' },
@@ -86,7 +88,7 @@ export const PACKS = [
   {
     id: 'chopbar',
     name: 'Chop bar pack',
-    icon: '🍛',
+    icon: 'jollof',
     price: 200,
     stickers: [
       { k: 'jollof', e: '🍛', label: 'Jollof' },
@@ -100,7 +102,7 @@ export const PACKS = [
   {
     id: 'pidgin',
     name: 'Pidgin pack',
-    icon: '💬',
+    icon: 'ideycome',
     price: 200,
     stickers: [
       { k: 'wahala', e: '😩', label: 'Wahala' },
@@ -114,7 +116,7 @@ export const PACKS = [
   {
     id: 'church',
     name: 'Church pack',
-    icon: '🙏',
+    icon: 'testimony',
     price: 200,
     stickers: [
       { k: 'amen', e: '🙏', label: 'Amen' },
@@ -128,7 +130,7 @@ export const PACKS = [
   {
     id: 'gamenight',
     name: 'Game night pack',
-    icon: '🎲',
+    icon: 'thinking',
     price: 200,
     stickers: [
       { k: 'thinking', e: '🤔', label: 'Thinking…' },
@@ -142,17 +144,15 @@ export const PACKS = [
   {
     id: 'faces',
     name: 'Face pack',
-    icon: '😏',
-    price: 400,
-    /** sent with your own character pulling the face, on everyone's screen */
-    faces: true,
+    icon: 'f_love',
+    price: 200,
     stickers: [
-      { k: 'f_smug', e: '😏', label: 'Hehe', face: 'smug' },
-      { k: 'f_gotcha', e: '😼', label: 'Gotcha', face: 'gotcha' },
-      { k: 'f_love', e: '😍', label: 'Love it', face: 'love' },
-      { k: 'f_panic', e: '😰', label: 'Help!', face: 'panic' },
-      { k: 'f_salty', e: '🧂', label: 'Salty', face: 'salty' },
-      { k: 'f_sleep', e: '😴', label: 'Boring', face: 'sleep' },
+      { k: 'f_smug', e: '😏', label: 'Hehe' },
+      { k: 'f_gotcha', e: '😼', label: 'Gotcha' },
+      { k: 'f_love', e: '😍', label: 'Love it' },
+      { k: 'f_panic', e: '😰', label: 'Help!' },
+      { k: 'f_salty', e: '🧂', label: 'Salty' },
+      { k: 'f_sleep', e: '😴', label: 'Boring' },
     ],
   },
 ] as const
@@ -165,7 +165,7 @@ const PACK_OF: Record<string, PackId> = Object.fromEntries(PACKS.flatMap((p) => 
 /** a reaction by its key (any pack), if it's one we know */
 export const reactionOf = (k: string): Sticker | undefined => BY_KEY[k]
 
-/** Who's pulling a face sticker: the sender's character and what they have on. */
+/** Who's acting a sticker out: the sender's character and what they have on. */
 export interface FaceOf {
   look: OpsStyle
   wear?: Wear
@@ -173,15 +173,9 @@ export interface FaceOf {
 /** your own face, when nothing better is known (a match against Ops): the Locker pick */
 const myFace = (): FaceOf => ({ look: pickedCrewLook() ?? 'bot', wear: pickedCrewLook() ? myWear() : undefined })
 
-/** A sticker's picture: its emoji, or for a face sticker that character pulling the face (the free robots have only five faces, so they show the emoji). */
-export function StickerArt({ s, who, size = 30 }: { s: Sticker; who?: FaceOf | null; size?: number }) {
-  if (s.face && who && hasOwnReactions(who.look)) return <PaperHead who={PAPER[who.look]} mood={s.face} size={size} wear={who.wear} />
-  return (
-    <span className="react__emoji" aria-hidden="true" style={size !== 30 ? { fontSize: size } : undefined}>
-      {s.e}
-    </span>
-  )
-}
+/** A sticker's picture: a classic's emoji, or that character at the end of its act. */
+export const StickerArt = ({ s, who, size }: { s: Sticker; who: FaceOf; /** an act's height */ size?: number }) =>
+  s.k in ACTS ? <StickerPic k={s.k} look={who.look} wear={who.wear} size={size} /> : <span className="react__emoji" aria-hidden="true">{s.e}</span>
 
 /* ── Recently sent: the tray's first tab, so the usual few are always one tap away ── */
 const RECENT_KEY = 'lvs_recent_stickers'
@@ -200,13 +194,16 @@ const SHOW_MS = 2400
 /** one reaction per this long, so nobody can spam the other screen */
 const COOLDOWN_MS = 1200
 
-/** One sticker on screen: an emoji, or a face (Ops' own, or the sender's character from the face pack). */
+/** One sticker on screen: an emoji, Ops' face, or a pack's sticker acted out. */
 export interface Pop {
   id: number
   mine: boolean
   said: string
   e?: string
   face?: OpsMood
+  /** a pack's sticker: its key, acted out by the character on `from`'s score card */
+  act?: string
+  from?: string
   /** whose face pulls it (Ops's own when left out) */
   look?: OpsStyle
   wear?: Wear
@@ -220,26 +217,26 @@ export function usePops() {
   const nextId = useRef(0)
   const pop = useCallback((p: Omit<Pop, 'id'>) => {
     const id = nextId.current++
-    setPops((all) => [...all.slice(-2), { ...p, id }])
+    // a new act takes over from the same player's last one
+    setPops((all) => [...all.filter((x) => !p.act || !x.act || x.from !== p.from).slice(-2), { ...p, id }])
     setTimeout(() => setPops((all) => all.filter((x) => x.id !== id)), SHOW_MS)
   }, [])
   return { pops, pop }
 }
 
-/** A sticker as a pop: a face sticker shows `who` pulling the face (an emoji if nobody's known). */
-export function popOf(s: Sticker, who: FaceOf | null | undefined): Pick<Pop, 'e' | 'face' | 'look' | 'wear' | 'said'> {
-  return s.face && who && hasOwnReactions(who.look) ? { face: s.face, look: who.look, wear: who.wear, said: s.label } : { e: s.e, said: s.label }
-}
+/** A sticker as a pop: one from a pack is acted out by `from`, who is `who`. */
+const popOf = (s: Sticker, from: string, who?: FaceOf | null): Omit<Pop, 'id' | 'mine' | 'who'> =>
+  s.k in ACTS ? { act: s.k, from, look: who?.look, wear: who?.wear, said: s.label } : { e: s.e, said: s.label }
 
-/** Shows your own pick at once, then hands it on — at most one per COOLDOWN_MS. `me`: your face, for face stickers. */
-export function useSend(pop: (p: Omit<Pop, 'id'>) => void, deliver: (k: ReactionKey) => void, me?: FaceOf | null) {
+/** Shows your own pick at once, then hands it on — at most one per COOLDOWN_MS. `pid`, `me`: your id on the score cards and your face. */
+export function useSend(pop: (p: Omit<Pop, 'id'>) => void, deliver: (k: ReactionKey) => void, pid: string, me?: FaceOf | null) {
   const sentAt = useRef(0)
   return (k: ReactionKey) => {
     const now = Date.now()
     if (now - sentAt.current < COOLDOWN_MS) return
     sentAt.current = now
     noteRecent(k)
-    pop({ mine: true, ...popOf(BY_KEY[k], me ?? myFace()) })
+    pop({ mine: true, ...popOf(BY_KEY[k], pid, me ?? myFace()) })
     deliver(k)
   }
 }
@@ -259,14 +256,13 @@ export function useCheer(game: string, code: string, pid: string) {
 /**
  * The top-bar button and its tray of reactions. With no packs it's the six classics. With packs, a
  * strip of tabs that scrolls sideways (one icon each, the open one named) sits on top: Recent (your
- * last six, from anywhere), Classic, then each pack you own. `me`: your face, for the face pack;
- * `faces={false}` leaves the face pack out (watchers have no face on the board).
+ * last six, from anywhere), Classic, then each pack you own. `me`: your face, which acts them out.
  */
-export function ReactionButton({ onPick, me, faces = true }: { onPick: (k: ReactionKey) => void; me?: FaceOf | null; faces?: boolean }) {
+export function ReactionButton({ onPick, me }: { onPick: (k: ReactionKey) => void; me?: FaceOf | null }) {
   const [open, setOpen] = useState(false)
   const [top, setTop] = useState(80)
   const wallet = useWallet()
-  const packs = PACKS.filter((p) => wallet?.owned?.[p.id] && (faces || !('faces' in p)))
+  const packs = PACKS.filter((p) => wallet?.owned?.[p.id])
   const owned = new Set<string>(packs.map((p) => p.id))
   const canSend = (k: string) => !PACK_OF[k] || owned.has(PACK_OF[k])
   const [recent, setRecent] = useState(readRecent)
@@ -278,7 +274,7 @@ export function ReactionButton({ onPick, me, faces = true }: { onPick: (k: React
   const tabs: { id: Tab; name: string; icon: React.ReactNode }[] = [
     ...(recents.length && packs.length ? [{ id: 'recent' as const, name: 'Recent', icon: '🕘' }] : []),
     { id: 'base', name: 'Classic', icon: '🔥' },
-    ...packs.map((p) => ({ id: p.id, name: p.name.replace(' pack', ''), icon: 'faces' in p && hasOwnReactions(face.look) ? <PaperHead who={PAPER[face.look]} mood="smug" size={22} wear={face.wear} /> : p.icon })),
+    ...packs.map((p) => ({ id: p.id, name: p.name.replace(' pack', ''), icon: <PropPic k={p.icon} look={face.look} size={26} /> })),
   ]
   const current = tabs.some((t) => t.id === tab) ? tab : 'base'
   const shown: readonly Sticker[] = current === 'recent' ? recents : (packs.find((p) => p.id === current)?.stickers ?? REACTIONS)
@@ -340,7 +336,7 @@ export function ReactionButton({ onPick, me, faces = true }: { onPick: (k: React
                   onPick(r.k as ReactionKey)
                 }}
               >
-                <StickerArt s={r} who={face} size={r.face ? 34 : 30} />
+                <StickerArt s={r} who={face} />
                 <span className="react__label">{r.label}</span>
               </button>
             ))}
@@ -356,7 +352,7 @@ export function Pops({ pops, other }: { pops: Pop[]; other: string | null }) {
   return (
     <Portal>
       <div className="react__pops" aria-live="polite">
-        {pops.map((p) => (
+        {pops.map((p) => !p.act && (
           <div key={p.id} className={`react__pop react__pop--${p.mine ? 'mine' : 'theirs'}${p.face ? ' react__pop--ops' : ''}`}>
             {p.face ? (
               <span className="react__face" aria-hidden="true">
@@ -369,7 +365,9 @@ export function Pops({ pops, other }: { pops: Pop[]; other: string | null }) {
             <span className="react__said">{p.said}</span>
           </div>
         ))}
+        <span className="watch__says">{pops.map((p) => p.act && `${p.mine ? 'You' : (p.who ?? other ?? 'Opponent')}: ${p.said}`)}</span>
       </div>
+      {pops.map((p) => p.act && <StickerAct key={p.id} k={p.act} word={p.said} from={p.from} mine={p.mine} look={p.look} wear={p.wear} />)}
     </Portal>
   )
 }
@@ -387,7 +385,7 @@ export function Reactions({ game, code, pid, other, names, watching }: { game: s
   const seen = useRef<Record<string, number> | null>(null)
   const { play } = useSound()
 
-  // everyone's character, as on their score cards: a face sticker shows the sender pulling the face
+  // everyone's character, as on their score cards: a pack's sticker is acted out by its sender's
   const faces = useRoomFaces(game, code)
   const facesRef = useRef(faces)
   facesRef.current = faces
@@ -415,8 +413,8 @@ export function Reactions({ game, code, pid, other, names, watching }: { game: s
           }
           const known = BY_KEY[r.k]
           if (!known) continue
-          pop({ mine: false, ...popOf(known, facesRef.current[u]), who: namesRef.current?.[u] })
-          play('tap')
+          pop({ mine: false, ...popOf(known, u, facesRef.current[u]), who: namesRef.current?.[u] })
+          if (!(known.k in ACTS)) play('tap') // an act has its own sounds
           navigator.vibrate?.(40)
         }
       }),
@@ -430,6 +428,7 @@ export function Reactions({ game, code, pid, other, names, watching }: { game: s
       set(ref(db, `${roomPath(game, code)}/react/${pid}`), { k, n: Date.now() }).catch(() => {})
       mission({ k: 'sticker' })
     },
+    pid,
     faces[pid],
   )
 
@@ -438,7 +437,7 @@ export function Reactions({ game, code, pid, other, names, watching }: { game: s
   if (watching) {
     return (
       <div className="react">
-        <ReactionButton onPick={cheer} faces={false} />
+        <ReactionButton onPick={cheer} />
         <Pops pops={pops} other={other} />
         {throwsIn(game) && (
           <>

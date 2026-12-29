@@ -15,7 +15,8 @@ import { usePageColour } from '../lib/pageColour'
 import { useSound } from '../lib/sound'
 import { KEYS, load } from '../lib/storage'
 import { Confetti } from '../match/Confetti'
-import { PACKS, StickerArt } from '../match/Reactions'
+import { PACKS } from '../match/Reactions'
+import { ACT_MS, StickerPic, StickerPlay } from '../match/stickers/Show'
 import { ItemArt, launch, ownThrow, setThrowPick, SHOP_THROWS, Splat, ThrowLayer, useHit, useThrowPick, type Item } from '../match/Throws'
 import { WinArt } from '../match/WinArt'
 import { buyExtra, buyItem, buyLook, chipsFor, keepWornLook, ownsExtra, ownsItem, ownsLook, useWallet, type ChipValue } from '../match/chips'
@@ -111,6 +112,8 @@ function Dresser({ mode }: { mode: Mode }) {
   const [bought, setBought] = useState(0)
   const [, letIn] = useState(false)
   const [cheer, setCheer] = useState<{ win: WinId | null; n: number } | null>(null)
+  /** the sticker being acted out on the stage; `auto`: it came on by itself, so quietly */
+  const [acting, setActing] = useState<{ i: number; n: number; auto: boolean } | null>(null)
   const [flights, setFlights] = useState<Flight[]>([])
   const pile = useRef<HTMLSpanElement>(null)
   const figure = useRef<HTMLSpanElement>(null)
@@ -129,6 +132,13 @@ function Dresser({ mode }: { mode: Mode }) {
     const id = setTimeout(() => setCheer(null), 4500)
     return () => clearTimeout(id)
   }, [cheer])
+
+  // a pack plays through its six, then rests
+  useEffect(() => {
+    if (!acting) return
+    const id = setTimeout(() => setActing((a) => a && (a.i < 5 ? { i: a.i + 1, n: a.n + 1, auto: true } : null)), ACT_MS + 250)
+    return () => clearTimeout(id)
+  }, [acting])
 
   const owned = wallet?.owned
   // nothing picked yet: clothes go on Bot, and putting something on picks him
@@ -170,8 +180,8 @@ function Dresser({ mode }: { mode: Mode }) {
       case 'stickers':
         return PACKS.map((p) => ({
           id: p.id, name: p.name, price: p.price, mine: ownsExtra(owned, p.id), on: ownsExtra(owned, p.id),
-          blurb: 'faces' in p ? 'Your own character pulls the faces.' : 'Six more reactions for your tray.',
-          art: <span className="dress-pack">{p.stickers.slice(0, 4).map((x) => <Sticker key={x.k} s={x} who={face} size={26} />)}</span>,
+          blurb: 'Your own character acts them out.',
+          art: <span className="dress-pack">{p.stickers.slice(0, 4).map((x) => <StickerPic key={x.k} k={x.k} {...face} size={38} />)}</span>,
           use: () => {}, verb: '', onSay: 'In your reactions tray', pay: () => buyExtra(p.id, p.price),
         }))
       case 'wins':
@@ -194,9 +204,11 @@ function Dresser({ mode }: { mode: Mode }) {
   const fresh = (s: Shelf) => things(s).some((t) => !t.mine && !t.prize && isNew(t.id))
   const shown = all.filter((t) => (mode === 'locker' ? t.mine : !t.prize && t.id !== 'own'))
   const more = mode === 'locker' ? all.filter((t) => !t.mine && !t.prize).length : 0
-  const trying = mode === 'shop' ? all.find((t) => t.id === tryId) : undefined
+  // (a pack you own can be played through in the locker too)
+  const trying = mode === 'shop' || shelf === 'stickers' ? all.find((t) => t.id === tryId) : undefined
 
   /* ── the stage: your character, with whatever's being tried on ── */
+  const pack = shelf === 'stickers' ? PACKS.find((p) => p.id === trying?.id) : undefined
   const onStage: OpsStyle = shelf === 'crew' && trying ? (trying.id as OpsStyle) : model
   const slot = shelf === 'clothes' && trying ? itemOf(trying.id)?.slot : undefined
   const base: Wear = onStage === look || !look ? wear : []
@@ -211,6 +223,7 @@ function Dresser({ mode }: { mode: Mode }) {
   }
 
   const reset = () => {
+    setActing(null)
     setCheer(null)
     setAsking(false)
     setError(null)
@@ -235,15 +248,17 @@ function Dresser({ mode }: { mode: Mode }) {
   const tap = (t: Thing) => {
     play('tap')
     reset()
-    if (mode === 'shop') setTryId(t.id)
+    if (mode === 'shop' || shelf === 'stickers') setTryId(t.id)
     else if (t.on) t.off?.()
     else t.use()
     if (shelf === 'throws') throwOne(t.id === 'own' ? (ownThrow(look) ?? 'tomato') : (t.id as Item))
+    if (shelf === 'stickers') setActing({ i: 0, n: Date.now(), auto: false })
     if (shelf === 'wins') setCheer({ win: t.id === 'confetti' ? null : (t.id as WinId), n: Date.now() })
   }
 
   const poke = () => {
     if (shelf === 'throws') return throwOne(thrown())
+    if (pack) return setActing({ i: ((acting?.i ?? -1) + 1) % pack.stickers.length, n: Date.now(), auto: false })
     if (shelf === 'wins') return setCheer({ win: trying ? (trying.id as WinId) : winPick, n: Date.now() })
     play('tap')
     setMood((mood + 1) % MOODS.length)
@@ -327,7 +342,6 @@ function Dresser({ mode }: { mode: Mode }) {
   }
 
   const groups = [...new Set(shown.map((t) => t.group))]
-  const pack = shelf === 'stickers' ? PACKS.find((p) => p.id === trying?.id) : undefined
   const chips = (
     <>
       <span ref={pile} className="dress-pile"><ChipStack size={24} /></span>
@@ -355,16 +369,16 @@ function Dresser({ mode }: { mode: Mode }) {
       <main className="dress-room">
         <div className="dress-top">
           <section className="dress-stage" style={{ '--stage': PAPER[onStage].bg } as CSSProperties} aria-live="polite">
-            <button type="button" className="dress-star" onClick={poke} aria-label={shelf === 'throws' ? 'Throw one at them' : shelf === 'wins' ? 'Play it again' : 'See another mood'}>
+            <button type="button" className="dress-star" onClick={poke} aria-label={pack ? 'Play the next sticker' : shelf === 'throws' ? 'Throw one at them' : shelf === 'wins' ? 'Play it again' : 'See another mood'}>
               <span ref={figure} className="dress-fig" key={onStage}>
-                <PaperFigure who={PAPER[onStage]} mood={stageMood} wear={stageWear} />
+                {pack && acting ? <StickerPlay key={acting.n} k={pack.stickers[acting.i].k} word={pack.stickers[acting.i].label} quiet={acting.auto} {...face} /> : <PaperFigure who={PAPER[onStage]} mood={stageMood} wear={stageWear} />}
                 <span className="dress-face" data-ops-face="stage" style={headAt(PAPER[onStage], stageMood)}>{hit && <Splat key={hit.n} hit={hit} />}</span>
               </span>
             </button>
             <div className={`dress-say dress-say--${shelf}${trying ? ' dress-say--try' : ''}`}>
               <h2>{title}</h2>
               {!asking && <p>{say}</p>}
-              {pack && <span className="dress-six">{pack.stickers.map((x) => <Sticker key={x.k} s={x} who={face} size={28} />)}</span>}
+              {pack && <span className="dress-six">{pack.stickers.map((x, i) => <button key={x.k} type="button" aria-label={`Play ${x.label}`} aria-pressed={acting?.i === i} onClick={() => setActing({ i, n: Date.now(), auto: false })}><StickerPic k={x.k} {...face} size={30} /></button>)}</span>}
               {shelf === 'flair' && <FlairCard id={trying?.id} worn={myFlair} name={myName} />}
               {action()}
               {error && <span className="error-text">{error}</span>}
@@ -430,11 +444,6 @@ function Dresser({ mode }: { mode: Mode }) {
       ))}
     </div>
   )
-}
-
-/** a sticker: an emoji, or your own character pulling the face */
-function Sticker({ s, who, size }: { s: (typeof PACKS)[number]['stickers'][number]; who: { look: OpsStyle; wear?: Wear }; size: number }) {
-  return 'face' in s ? <PaperHead who={PAPER[who.look]} wear={who.wear} mood={s.face} size={size * 1.45} /> : <StickerArt s={s} who={who} size={size} />
 }
 
 /** what a tile says in its corner: on, owned, new or its price */

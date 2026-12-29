@@ -123,3 +123,12 @@
   .dress-grid--crew { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dress-chips__to { display: none; } .dress-chips { padding-right: 14px; } }
 @media (prefers-reduced-motion: reduce) { .dress-fig { animation: none; } }
+
+/* stickers: your character acts them out on the stage; the six under the name play one each */
+.dress-fig:has(> .stk--here) { container-type: inline-size; }
+.dress-fig > .stk--here { position: absolute; left: 0; bottom: 14%; font-size: calc(100cqw / 17.5); }
+.dress-six button { display: grid; padding: 3px; border: 0; border-radius: 10px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.dress-six button[aria-pressed="true"] { background: #fffaec; }
+.dress-six button:focus-visible { outline: 2px solid #1c1512; }
+.dress-pack .stk { margin: 0 -2px; }
+@media (width <= 340px) { .dress-pack .stk { zoom: .86; } }

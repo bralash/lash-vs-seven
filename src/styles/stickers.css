@@ -1,0 +1,61 @@
+/* ── Acted stickers (match/stickers): a character's head, a paper prop, a word ──
+   Sizes are in em: the head is 11em, so the font size is the size of it all.
+   In .sa moves, --x/--y are how far, --r how much of a turn; --d --t --n when, how long, how many times. */
+.stk { position: relative; display: block; width: 11em; height: 11em; --spring-in: cubic-bezier(.2, 1.5, .4, 1); pointer-events: none; }
+.stk__scene { position: absolute; inset: 0; display: block; filter: drop-shadow(.2em 0 0 #fffaf0) drop-shadow(-.2em 0 0 #fffaf0) drop-shadow(0 .2em 0 #fffaf0) drop-shadow(0 -.2em 0 #fffaf0) drop-shadow(0 .4em .5em #0005); }
+.stk__head { position: absolute; inset: 0; transform-origin: 50% 95%; animation: var(--t) ease-in-out var(--d) var(--n) both; }
+.stk__head > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.stk__prop { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.stk__word {
+  position: absolute; left: 3.9em; top: -.15em; font: 800 2.7em/1 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -.04em; word-spacing: .12em; white-space: nowrap; color: #1c1512;
+  -webkit-text-stroke: .26em #fffaf0; paint-order: stroke fill; filter: drop-shadow(0 .1em .14em #0005); transform-origin: 0 100%; translate: var(--shift, 0) 0; scale: var(--fit, 1); rotate: -4deg; animation: stk-word .3s cubic-bezier(.2, 1.8, .4, 1) .18s both;
+}
+
+/* in a match: out of their score card and back into it */
+.stk--out { position: fixed; z-index: 140; transform-origin: 50% 92%; animation: stk-up .36s cubic-bezier(.2, 1.5, .4, 1) both, stk-down .26s ease-in 2.12s both; }
+.stk--left .stk__word { left: auto; right: 3.9em; transform-origin: 100% 100%; rotate: 4deg; }
+/* on the stage in the shop: the word goes above the head, clear of the names beside it */
+.stk--here .stk__word { left: .1em; top: -1.5em; font-size: 2.3em; }
+@keyframes stk-up { from { transform: scale(.3); } }
+@keyframes stk-down { to { transform: scale(.25); opacity: 0; } }
+@keyframes stk-word { from { opacity: 0; transform: scale(.4); } }
+
+/* a still: as it ends up */
+.stk--still { display: inline-block; width: 20em; height: 11.6em; }
+svg.stk--still { width: auto; height: auto; }
+.stk--still .stk__scene { inset: .6em auto auto 0; width: 11em; height: 11em; filter: none; }
+.stk--still, .stk--still * { animation: none !important; }
+.stk--still .sa-gone { display: none; }
+
+/* what the head does */
+.stk__head--nod { animation-name: stk-nod; } @keyframes stk-nod { 40% { transform: translateY(.5em) rotate(4deg); } }
+.stk__head--hop { animation-name: stk-hop; } @keyframes stk-hop { 45% { transform: translateY(-.8em) scale(.97, 1.04); } }
+.stk__head--jump { animation-name: stk-jump; } @keyframes stk-jump { 30% { transform: translateY(-1.2em) scale(.92, 1.1); } 65% { transform: scale(1.06, .94); } }
+.stk__head--shake { animation-name: stk-shake; } @keyframes stk-shake { 25% { transform: translateX(-.45em) rotate(-5deg); } 75% { transform: translateX(.45em) rotate(5deg); } }
+.stk__head--tremble { animation-name: stk-tremble; } @keyframes stk-tremble { 25% { transform: translate(-.18em, .1em); } 75% { transform: translate(.18em, -.1em); } }
+.stk__head--yawn { animation-name: stk-yawn; } @keyframes stk-yawn { 45% { transform: scale(.95, 1.1) rotate(-7deg); } 90% { transform: none; } }
+.stk__head--lean { animation-name: stk-lean; } @keyframes stk-lean { 50% { transform: rotate(8deg) translateX(.3em); } }
+.stk--left .stk__head--lean { animation-direction: normal; animation-name: stk-lean-left; } @keyframes stk-lean-left { 50% { transform: rotate(-8deg) translateX(-.3em); } }
+.stk__head--droop { animation-name: stk-droop; } @keyframes stk-droop { 30%, 70% { transform: translateY(.5em) scale(1.05, .92) rotate(-4deg); } }
+.stk__head--run { animation-name: stk-run; } @keyframes stk-run { 25% { transform: translateY(-.35em) rotate(-5deg); } 75% { transform: translateY(-.35em) rotate(5deg); } }
+.stk__scene--thud { animation: stk-thud .34s linear var(--thud); }
+@keyframes stk-thud { 15% { transform: translate(.3em, .7em); } 35% { transform: translate(-.3em, -.4em); } 55% { transform: translate(.2em, .3em); } 75% { transform: translate(-.1em, -.2em); } }
+
+/* what the props do */
+.sa { transform-box: fill-box; transform-origin: var(--o); animation: var(--t) var(--e) var(--d) var(--n) both; }
+.sa-drop { animation-name: sa-from; } .sa-come { animation-name: sa-from; } @keyframes sa-from { from { transform: translate(var(--x), var(--y)) rotate(var(--r)); } }
+.sa-rise { animation-name: sa-rise; } @keyframes sa-rise { from { transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(.3); } }
+.sa-pop, .sa-grow { animation-name: sa-pop; } @keyframes sa-pop { from { transform: scale(0); } }
+.sa-wag { animation-name: sa-wag; animation-timing-function: ease-in-out; } @keyframes sa-wag { 25% { transform: rotate(var(--r)); } 75% { transform: rotate(calc(var(--r) * -1)); } }
+.sa-nudge { animation-name: sa-nudge; animation-timing-function: ease-in-out; } @keyframes sa-nudge { 50% { transform: translate(var(--x), var(--y)); } }
+.sa-beat { animation-name: sa-beat; animation-timing-function: ease-in-out; } @keyframes sa-beat { 40% { transform: scale(1.2); } }
+.sa-spin { animation-name: sa-spin; } @keyframes sa-spin { to { transform: rotate(calc(360deg + var(--r))); } }
+.sa-puff { opacity: 0; animation-name: sa-puff; animation-fill-mode: none; animation-timing-function: ease-out; } @keyframes sa-puff { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: translate(var(--x), var(--y)) scale(1.25); } }
+.sa-away { animation-name: sa-away; } @keyframes sa-away { 80% { opacity: 1; } to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); } }
+.sa-turn { transform-origin: 0 -6px; animation: sa-turn .5s linear infinite; } @keyframes sa-turn { 50% { transform: scaleX(-.1); } to { transform: scaleX(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .stk--out, .stk--here { animation: react-out .3s linear 2.1s both; }
+  .stk__scene, .stk__scene *, .stk__word { animation: none !important; }
+  .stk .sa-gone { display: none; }
+}
