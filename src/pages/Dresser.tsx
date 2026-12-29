@@ -417,7 +417,7 @@ function Dresser({ mode }: { mode: Mode }) {
               </ul>
             </div>
           ))}
-          {!shown.length && <p className="dress-none">{shelf === 'stickers' ? 'No extra packs yet. The six classic reactions are everyone’s.' : 'Nothing here yet.'}</p>}
+          {!shown.length && <p className="dress-none">{shelf === 'stickers' ? 'No extra packs yet. You still have the six everyone gets.' : 'Nothing here yet.'}</p>}
           {more > 0 && (
             <Link to="/shop" className="dress-more" onClick={() => play('tap')}>
               {more} more in the shop

@@ -5,9 +5,9 @@ import type { Cue } from '../../lib/sound'
 import { A, At, Ball, Burst, Dust, FALL, Heart, Paw, Praying, Steam, ThumbUp, Twinkle, type Pair } from './bits'
 
 /*
- * What each sticker from the shop does. The sender's own character comes up out of their score card and
- * acts it out: the faces they pull, what they do with their head, a paper prop, and its sound. Props are
- * drawn as they end up, so a still of one (the tray, the shop) is the same picture without its moves.
+ * What each sticker does: the six everyone has, and the ones from the shop. The sender's own character
+ * comes up out of their score card and acts it out: the faces they pull, what they do with their
+ * head, a paper prop, and its sound. Props are drawn as they end up, so a still of one (the tray, the shop) is the same picture without its moves.
  */
 
 export interface On {
@@ -35,6 +35,68 @@ export interface Act {
 const INK = '#1c1512', CREAM = '#fffaf0', RED = '#e2371f', RED2 = '#ad2413', GOLD = '#ffd257', GOLD2 = '#d99a1f', GREEN = '#47c26d', GREEN2 = '#2a9b4e', WOOD = '#e08a3a', WOOD2 = '#a8551b', SKY = '#8fd3f2', SKY2 = '#5fb2dc'
 
 export const ACTS: Record<string, Act> = {
+  /* ── Everyone's six ── */
+  fire: {
+    moods: [[0, 'smug'], [420, 'win']], sounds: [[60, 'whoosh'], [420, 'blast'], [760, 'find']], head: ['hop', 0.4, 0.3, 4],
+    on: () => <>{[[26, 20, 0.62, -16], [84, 20, 0.62, 16], [55, 9, 0.8, 0]].map(([x, y, s, r], i) => <At key={i} x={x} y={y - 12} s={s} r={r}><Flame d={0.2 + i * 0.1} /></At>)}</>,
+    side: () => <At y={6} s={1.05}><Flame d={0.1} /></At>,
+  },
+  lol: {
+    moods: [[0, 'giggle'], [900, 'sleep'], [1300, 'giggle']], sounds: [[120, 'bead5'], [280, 'bead3'], [440, 'bead5'], [600, 'bead3'], [900, 'end']], head: ['hop', 0.1, 0.2, 4],
+    side: () => (
+      <A k="rise" d={0.75} t={0.5} x={-70} y={34}><A k="nudge" d={1.2} t={0.8} n="infinite" y={-7}>
+        <P d="M-26 30V-10L-19-24L-6-31H8L20-24L26-10V30L17 22L9 31L0 23L-9 31L-17 22Z" c={CREAM} /><P d="M8-31L20-24L26-10V30L17 22L9 31L2 24Z" c="#d9d6e6" />
+        <path d="M-15-9l6-5 6 5M5-9l6-5 6 5" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+        <P d="M-11-1H13L9 11L1 15L-7 11Z" c={INK} /><P d="M-5 9L1 6L7 9L1 15Z" c="#f0567f" />
+        <path d="M-17-35L-9-41H10L18-35L10-30H-9Z" fill="none" stroke={GOLD} strokeWidth="5" strokeLinejoin="round" />
+      </A></A>
+    ),
+  },
+  wow: {
+    moods: [[0, 'idle'], [260, 'shock']], sounds: [[240, 'slap'], [420, 'ooh']], head: ['tremble', 0.3, 0.1, 9],
+    on: ({ x, y, w }, h) => <>{[-1, 1].map((s) => <At key={s} x={x + s * Math.min(37, w * 0.5 + 16)} y={y + 27} sx={s as 1 | -1} r={s * -16} s={0.95}><A k="come" t={0.26} x={-40} y={50} e={FALL}><Paw c={h} close thumb="in" /></A></At>)}</>,
+    side: () => <>{[[-24, -24, -40], [2, -34, 0], [26, -20, 40]].map(([x, y, r], i) => <At key={i} x={x - 12} y={y + 24} r={r + 20}><A k="pop" d={0.28 + i * 0.07} t={0.3} o="50% 100%"><P d="M-6-22H6L3 12H-3Z" c="#ffc531" /><P d="M0-22H6L3 12H0Z" c="#e09f1e" /></A></At>)}</>,
+  },
+  grr: {
+    moods: [[0, 'salty'], [380, 'angry']], sounds: [[60, 'tick'], [380, 'slam'], [600, 'spill'], [820, 'seed'], [940, 'seed']], head: ['jump', 0.34, 0.4], thud: 0.4,
+    side: () => (
+      <>
+        <At x={4} y={8}><A k="come" d={0.34} t={0.3} x={-10} y={22} r={-32} o="100% 100%">
+          <At r={34}><P d="M-32-8H32V4H-32Z" c="#a8551b" /><P d="M-32-36H32V-8H-32Z" c="#fff0d6" /><P d="M-24-36h8v14h-8ZM-8-36h8v14h-8ZM8-36h8v14h-8ZM24-36h8v14h-8ZM-32-22h8v14h-8ZM-16-22h8v14h-8ZM0-22h8v14h-8ZM16-22h8v14h-8Z" c="#47a86a" /><P d="M-28 4H-20V26H-28ZM20 4H28V26H20Z" c="#e08a3a" /></At>
+        </A></At>
+        {[[-28, -24, RED, 0.36], [-8, -40, '#4a7dff', 0.42], [18, -38, RED, 0.48], [36, -20, '#4a7dff', 0.44]].map(([x, y, c, d], i) => <At key={i} x={x as number} y={y as number}><A k="come" d={d as number} t={0.35} x={-(x as number) * 0.6} y={46} r={300} e="ease-out"><P d="M-8-3L-4-8H4L8-3V3L4 8H-4L-8 3Z" c={c as string} /><P d="M0-8H4L8-3V3L4 8H0Z" c={c === RED ? RED2 : '#2d55c9'} /></A></At>)}
+      </>
+    ),
+  },
+  gg: {
+    moods: [[0, 'hello'], [460, 'gg']], sounds: [[120, 'whoosh'], [460, 'glove'], [540, 'find']], head: ['nod', 0.46, 0.4, 2], thud: 0.46,
+    side: (h) => (
+      <>
+        <At x={-19} y={2}><A k="come" d={0.1} t={0.36} x={-44} e={FALL}><At r={90}><Paw c={h} up={[0, 0, 0, 0]} thumb="in" /></At></A></At>
+        <At x={19} y={2}><A k="come" d={0.1} t={0.36} x={60} e={FALL}><At r={-90}><Paw c={FRIEND} up={[0, 0, 0, 0]} thumb="in" /></At></A></At>
+        <At y={-14}>{[-34, 0, 34].map((r, i) => <g key={r} transform={`rotate(${r})`}><A k="pop" d={0.46 + i * 0.04} t={0.25} o="50% 100%"><P d="M-4-28H4L2-13H-2Z" c="#ffc531" /></A></g>)}</At>
+        <Burst d={0.46} r={36} n={10} />
+      </>
+    ),
+  },
+  hurry: {
+    moods: [[0, 'wait'], [1000, 'sleep']], sounds: [[200, 'tick'], [500, 'tick'], [800, 'tick'], [1100, 'tick'], [1400, 'end']], head: ['droop', 0.9, 1.3],
+    on: ({ x, y }) => (
+      <At x={x} y={y + 14}><A k="grow" d={0.15} t={1.3} o="50% 0%" e="cubic-bezier(.3,.6,.4,1)">
+        <P d="M-30-2L-12 6L0 2L12 6L30-2L26 20L16 34L8 31L0 48L-8 32L-17 36L-26 20Z" c={CREAM} /><P d="M0 2L12 6L30-2L26 20L16 34L8 31L0 48Z" c="#d9d2c6" />
+        <path d="M-14 14L-10 32M13 13L10 31M0 14V40" stroke="#b9b0a2" strokeWidth="2.500" strokeLinecap="round" />
+        <P d="M0-2L-12-7L-26-1L-14 6L0 4Z" c="#fff" /><P d="M0-2L12-7L26-1L14 6L0 4Z" c="#e9e3d8" />
+      </A></At>
+    ),
+    side: () => (
+      <At y={10}><A k="come" d={0.1} t={2} x={34} e="linear">
+        <P d="M-38 20L-32 10H20L38 20L34 25H-38Z" c="#ffb27a" /><P d="M4 10H20L38 20L34 25H4Z" c="#e58a4c" /><P d="M-38 20L-36-6L-28-9L-22-2L-20 14Z" c="#ffb27a" />
+        <path d="M-34-8L-39-20M-28-9L-25-21" stroke="#e58a4c" strokeWidth="4" strokeLinecap="round" /><circle cx="-39" cy="-21" r="4" fill={INK} /><circle cx="-25" cy="-22" r="4" fill={INK} />
+        <P d="M-16 8L-14-14L0-26H12L26-14L28 6L18 14H-8Z" c="#7a5cd6" /><P d="M12-26L26-14L28 6L18 14H6Z" c="#5a3fb0" /><path d="M20 4L16-10L4-14L-5-5L-1 6L9 5L10-3L4-4" fill="none" stroke="#c9b8ff" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" />
+      </A></At>
+    ),
+  },
+
   /* ── Ghana ── */
   chale: {
     moods: [[0, 'hello'], [900, 'win']], sounds: [[120, 'thwip'], [420, 'bead2'], [600, 'bead4'], [780, 'bead2']], head: ['nod', 0.35, 0.36, 3],
@@ -490,6 +552,17 @@ export const ACTS: Record<string, Act> = {
   },
 }
 
+/** the other hand in a fist bump */
+const FRIEND: Pair = ['#ffd257', '#e0a62a']
+function Flame({ d = 0 }: { d?: number }) {
+  return (
+    <A k="grow" d={d} t={0.35} o="50% 100%"><A k="beat" d={d + 0.35} t={0.34} n={5} o="50% 100%">
+      <P d="M-20 26L-28 6L-20-12L-15-3L-9-24L3-40L8-20L16-28L27-4L25 14L17 27Z" c="#ff6b2e" /><P d="M3-40L8-20L16-28L27-4L25 14L17 27H2Z" c="#d9431a" />
+      <P d="M-13 26L-17 10L-8-5L-3 3L4-14L14 3L16 15L11 26Z" c="#ffb62e" /><P d="M4-14L14 3L16 15L11 26H2Z" c="#f08e1c" />
+      <P d="M-6 26L-8 15L0 4L8 16L6 26Z" c="#fff0a8" />
+    </A></A>
+  )
+}
 function Note() {
   return <><P d="M-19-11H19V11H-19Z" c="#7ed08f" /><P d="M19-11V11H-19Z" c="#5cb673" /><circle r="6.500" fill="#e8f7df" /><path d="M-15-7V7M15-7V7" stroke="#e8f7df" strokeWidth="2.500" /></>
 }

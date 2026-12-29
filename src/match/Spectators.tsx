@@ -10,8 +10,8 @@ import { hangFrom, TopSheet, type Hang } from '../components/TopSheet'
 import { db } from '../lib/firebase'
 import { useSound } from '../lib/sound'
 import { roomPath, type Watcher } from '../lobby/rooms'
-import { reactionOf, StickerArt, type Sticker } from './Reactions'
-import { ACTS } from './stickers/acts'
+import { reactionOf, type Sticker } from './Reactions'
+import { StickerPic } from './stickers/Show'
 
 /*
  * People watching an online match. Everyone in a watched room (players and watchers) has them in the top
@@ -124,9 +124,7 @@ export function Spectators({
           )}
           {cheer && (
             <span key={cheer.id} className="watch__cheer" aria-hidden="true">
-              {/* a pack's sticker has their own character in it */}
-              {cheer.s.k in ACTS || <Head w={cheer.from} />}
-              <span className="watch__emoji"><StickerArt s={cheer.s} who={{ look: asLook(cheer.from?.look) ?? 'screen', wear: asWear(cheer.from?.wear) }} size={34} /></span>
+              <StickerPic k={cheer.s.k} look={asLook(cheer.from?.look) ?? 'screen'} wear={asWear(cheer.from?.wear)} size={34} />
               <b>{cheer.who}</b>
             </span>
           )}

@@ -4,7 +4,6 @@ import { OPS_LOOK, type OpsMood, type OpsStyle } from '../components/OpsFace'
 import { useSound } from '../lib/sound'
 import { BOT_NAME, type Level, type Moment, type OpsSense } from './bot'
 import { Pops, ReactionButton, usePops, useSend, type ReactionKey } from './Reactions'
-import { ACTS } from './stickers/acts'
 import { ACT_MS } from './stickers/Show'
 import { lineFor, linesFor, type LineKey } from './opsLines'
 import { TauntLayer, visit, WALK_MS } from './Taunts'
@@ -13,7 +12,7 @@ import { onUnleash, UltLayer, unleash, useUlt } from './Ultimates'
 
 /*
  * Ops reacts the way a person does in an online match: a sticker pops up with her name and a
- * word, only with her face pulling the mood instead of an emoji. She speaks up at big moments
+ * word, only with her face pulling the mood instead of an act. She speaks up at big moments
  * only (a swing in who's ahead, a capture, a game won or lost, you taking ages) and answers the
  * reactions you send her. Each moment has a key (`line`), so a character look (Kratops, Thanops)
  * says its own words there; the face stays the same.
@@ -372,12 +371,12 @@ export function OpsReactions({ sense, state, level, as }: { sense: OpsSense; sta
     replyTimer.current = setTimeout(() => {
       const now = stateRef.current
       sayRef.current(reply(k, sense.standing(now) ?? 0, sense.turn(now) === 1))
-    }, (k in ACTS ? ACT_MS : 900) + Math.random() * 600)
+    }, ACT_MS + Math.random() * 600)
   }, 'p0')
 
   return (
     <div className="react">
-      <ReactionButton onPick={send} />
+      <ReactionButton onPick={send} pid="p0" />
       <Pops pops={pops} other={as?.name ?? BOT_NAME} />
       <ThrowLayer me="p0" onHit={onHit} />
       <TauntLayer me="p0" onArrive={onArrive} />

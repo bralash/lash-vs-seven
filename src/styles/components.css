@@ -257,8 +257,7 @@
 }
 .react__pick:hover { background: var(--hit); }
 .react__pick:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
-.react__emoji { font-size: 30px; line-height: 1; }
-/* Recent, Classic, then one tab per sticker pack you own: icons in a strip that scrolls sideways, the open one named */
+/* Recent, Basics, then one tab per sticker pack you own: icons in a strip that scrolls sideways, the open one named */
 .react__tabs {
   grid-column: 1 / -1;
   display: flex;
@@ -316,7 +315,6 @@
   box-shadow: var(--shadow);
   animation: react-in .32s var(--ease-snap) both, react-out .3s ease-in 2.1s both;
 }
-.react__pop .react__emoji { grid-row: span 2; font-size: 44px; }
 .react__who { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
 .react__said { font-family: var(--display); font-size: 22px; line-height: 1; text-transform: uppercase; }
 .react__pop--theirs { background: var(--hit); rotate: -3deg; }
@@ -332,7 +330,7 @@
 .steps__on .num { background: var(--hit); }
 /* the walk-through stays pinned at the top while the rules scroll under it */
 .rules-demo { position: sticky; top: -4px; z-index: 1; margin: -4px 0 0; padding: 4px 0 18px; background: var(--paper); }
-/* Ops' stickers carry her face in place of the emoji */
+/* Ops' stickers carry her face */
 .react__face { grid-row: span 2; display: grid; place-items: center; }
 .react__pop--ops { padding-block: 8px; }
 
@@ -372,7 +370,6 @@ button.tsheet__row:active { transform: scale(.97); }
 .watch__cheer b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
 @media (width <= 640px) { .topbar__title { transition: opacity .2s; } .topbar:has(.watch__cheer) .topbar__title { opacity: 0; } }
 @keyframes watch-cheer { from { opacity: 0; transform: scaleX(.5); } }
-.watch__emoji { font-size: 22px; line-height: 1; }
 .watch__says { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .tsheet, .watch__face { animation: none; } .watch__cheer { animation: react-out .3s linear 2.1s both; } }
 

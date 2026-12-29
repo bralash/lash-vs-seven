@@ -7,7 +7,6 @@ import { pickedCrewLook, type OpsMood, type OpsStyle } from '../components/OpsFa
 import { myWear, type Wear } from '../components/faces/wardrobe'
 import { Portal } from '../components/Portal'
 import { db } from '../lib/firebase'
-import { useSound } from '../lib/sound'
 import { load, save } from '../lib/storage'
 import { roomPath } from '../lobby/rooms'
 import { useWallet } from './chips'
@@ -15,25 +14,26 @@ import { TauntLayer, visit } from './Taunts'
 import { mission } from './missions'
 import { isItem, launch, ThrowLayer, throwsIn } from './Throws'
 import { UltLayer, unleash } from './Ultimates'
-import { StickerAct, StickerPic, PropPic } from './stickers/Show'
-import { ACTS } from './stickers/acts'
+import { StickerAct, StickerPic, PropPic, whoOn } from './stickers/Show'
 import { useRoomFaces } from './useRoomFaces'
 
 export interface Sticker {
   k: string
-  /** the emoji: the six classics are just this. A pack's stickers are acted out (stickers/acts.tsx) */
-  e: string
   label: string
 }
 
-/** Tap-only reactions, sent during an online match. Keys are what goes over the wire. */
+/**
+ * The six stickers everyone has. Like a pack's, the sender's own character acts them out (stickers/acts.tsx).
+ * Keys are what goes over the wire; these are the keys of the emoji they replaced, so a phone that hasn't
+ * updated yet still shows something, and what it sends still arrives.
+ */
 export const REACTIONS = [
-  { k: 'fire', e: '🔥', label: 'Fire' },
-  { k: 'lol', e: '😂', label: 'LOL' },
-  { k: 'wow', e: '😱', label: 'No way' },
-  { k: 'grr', e: '😤', label: 'Grr' },
-  { k: 'gg', e: '🤝', label: 'GG' },
-  { k: 'hurry', e: '⏳', label: 'Hurry up' },
+  { k: 'fire', label: 'On fire' },
+  { k: 'lol', label: 'I’m dead' },
+  { k: 'wow', label: 'No way' },
+  { k: 'grr', label: 'Grr!' },
+  { k: 'gg', label: 'Good game' },
+  { k: 'hurry', label: 'Hurry up' },
 ] as const
 
 /**
@@ -49,12 +49,12 @@ export const PACKS = [
     icon: 'chale',
     price: 200,
     stickers: [
-      { k: 'chale', e: '🤙', label: 'Chale' },
-      { k: 'herh', e: '🫵', label: 'Herh!' },
-      { k: 'ei', e: '😳', label: 'Ei!' },
-      { k: 'ayekoo', e: '👏', label: 'Ayekoo' },
-      { k: 'sharp', e: '👌', label: 'Sharp' },
-      { k: 'smallsmall', e: '🤏', label: 'Small small' },
+      { k: 'chale', label: 'Chale' },
+      { k: 'herh', label: 'Herh!' },
+      { k: 'ei', label: 'Ei!' },
+      { k: 'ayekoo', label: 'Ayekoo' },
+      { k: 'sharp', label: 'Sharp' },
+      { k: 'smallsmall', label: 'Small small' },
     ],
   },
   {
@@ -63,12 +63,12 @@ export const PACKS = [
     icon: 'redcard',
     price: 200,
     stickers: [
-      { k: 'goal', e: '⚽', label: 'Goal!' },
-      { k: 'offside', e: '🚩', label: 'Offside!' },
-      { k: 'redcard', e: '🟥', label: 'Red card' },
-      { k: 'var', e: '📺', label: 'VAR' },
-      { k: 'owngoal', e: '🙈', label: 'Own goal' },
-      { k: 'fulltime', e: '⏱️', label: 'Full time' },
+      { k: 'goal', label: 'Goal!' },
+      { k: 'offside', label: 'Offside!' },
+      { k: 'redcard', label: 'Red card' },
+      { k: 'var', label: 'VAR' },
+      { k: 'owngoal', label: 'Own goal' },
+      { k: 'fulltime', label: 'Full time' },
     ],
   },
   {
@@ -77,12 +77,12 @@ export const PACKS = [
     icon: 'sitdown',
     price: 200,
     stickers: [
-      { k: 'tooeasy', e: '😎', label: 'Too easy' },
-      { k: 'sitdown', e: '🪑', label: 'Sit down' },
-      { k: 'isthatall', e: '🥱', label: 'Is that all?' },
-      { k: 'lucky', e: '🍀', label: 'Lucky!' },
-      { k: 'calculated', e: '🧮', label: 'Calculated' },
-      { k: 'rematch', e: '🔁', label: 'Rematch?' },
+      { k: 'tooeasy', label: 'Too easy' },
+      { k: 'sitdown', label: 'Sit down' },
+      { k: 'isthatall', label: 'Is that all?' },
+      { k: 'lucky', label: 'Lucky!' },
+      { k: 'calculated', label: 'Calculated' },
+      { k: 'rematch', label: 'Rematch?' },
     ],
   },
   {
@@ -91,12 +91,12 @@ export const PACKS = [
     icon: 'jollof',
     price: 200,
     stickers: [
-      { k: 'jollof', e: '🍛', label: 'Jollof' },
-      { k: 'kelewele', e: '🍌', label: 'Kelewele' },
-      { k: 'waakye', e: '🫘', label: 'Waakye' },
-      { k: 'banku', e: '🐟', label: 'Banku & tilapia' },
-      { k: 'hungry', e: '🤤', label: 'I’m hungry' },
-      { k: 'chopmoney', e: '💸', label: 'Chop money' },
+      { k: 'jollof', label: 'Jollof' },
+      { k: 'kelewele', label: 'Kelewele' },
+      { k: 'waakye', label: 'Waakye' },
+      { k: 'banku', label: 'Banku & tilapia' },
+      { k: 'hungry', label: 'I’m hungry' },
+      { k: 'chopmoney', label: 'Chop money' },
     ],
   },
   {
@@ -105,12 +105,12 @@ export const PACKS = [
     icon: 'ideycome',
     price: 200,
     stickers: [
-      { k: 'wahala', e: '😩', label: 'Wahala' },
-      { k: 'abeg', e: '🥺', label: 'Abeg' },
-      { k: 'charley', e: '👋', label: 'Charley!' },
-      { k: 'ebiyou', e: '🤨', label: 'Ebi you?' },
-      { k: 'makeisee', e: '👀', label: 'Make I see' },
-      { k: 'ideycome', e: '🏃', label: 'I dey come' },
+      { k: 'wahala', label: 'Wahala' },
+      { k: 'abeg', label: 'Abeg' },
+      { k: 'charley', label: 'Charley!' },
+      { k: 'ebiyou', label: 'Ebi you?' },
+      { k: 'makeisee', label: 'Make I see' },
+      { k: 'ideycome', label: 'I dey come' },
     ],
   },
   {
@@ -119,12 +119,12 @@ export const PACKS = [
     icon: 'testimony',
     price: 200,
     stickers: [
-      { k: 'amen', e: '🙏', label: 'Amen' },
-      { k: 'hallelujah', e: '🙌', label: 'Hallelujah' },
-      { k: 'bloodjesus', e: '🩸', label: 'Blood of Jesus!' },
-      { k: 'testimony', e: '🎤', label: 'Testimony' },
-      { k: 'godwhen', e: '🥹', label: 'God when?' },
-      { k: 'jesus', e: '🫨', label: 'Jesus!' },
+      { k: 'amen', label: 'Amen' },
+      { k: 'hallelujah', label: 'Hallelujah' },
+      { k: 'bloodjesus', label: 'Blood of Jesus!' },
+      { k: 'testimony', label: 'Testimony' },
+      { k: 'godwhen', label: 'God when?' },
+      { k: 'jesus', label: 'Jesus!' },
     ],
   },
   {
@@ -133,12 +133,12 @@ export const PACKS = [
     icon: 'thinking',
     price: 200,
     stickers: [
-      { k: 'thinking', e: '🤔', label: 'Thinking…' },
-      { k: 'sweating', e: '😅', label: 'Sweating' },
-      { k: 'bigbrain', e: '🧠', label: 'Big brain' },
-      { k: 'oops', e: '🫢', label: 'Oops' },
-      { k: 'onemore', e: '☝️', label: 'One more' },
-      { k: 'niceone', e: '👍', label: 'Nice one' },
+      { k: 'thinking', label: 'Thinking…' },
+      { k: 'sweating', label: 'Sweating' },
+      { k: 'bigbrain', label: 'Big brain' },
+      { k: 'oops', label: 'Oops' },
+      { k: 'onemore', label: 'One more' },
+      { k: 'niceone', label: 'Nice one' },
     ],
   },
   {
@@ -147,12 +147,12 @@ export const PACKS = [
     icon: 'f_love',
     price: 200,
     stickers: [
-      { k: 'f_smug', e: '😏', label: 'Hehe' },
-      { k: 'f_gotcha', e: '😼', label: 'Gotcha' },
-      { k: 'f_love', e: '😍', label: 'Love it' },
-      { k: 'f_panic', e: '😰', label: 'Help!' },
-      { k: 'f_salty', e: '🧂', label: 'Salty' },
-      { k: 'f_sleep', e: '😴', label: 'Boring' },
+      { k: 'f_smug', label: 'Hehe' },
+      { k: 'f_gotcha', label: 'Gotcha' },
+      { k: 'f_love', label: 'Love it' },
+      { k: 'f_panic', label: 'Help!' },
+      { k: 'f_salty', label: 'Salty' },
+      { k: 'f_sleep', label: 'Boring' },
     ],
   },
 ] as const
@@ -173,10 +173,6 @@ export interface FaceOf {
 /** your own face, when nothing better is known (a match against Ops): the Locker pick */
 const myFace = (): FaceOf => ({ look: pickedCrewLook() ?? 'bot', wear: pickedCrewLook() ? myWear() : undefined })
 
-/** A sticker's picture: a classic's emoji, or that character at the end of its act. */
-export const StickerArt = ({ s, who, size }: { s: Sticker; who: FaceOf; /** an act's height */ size?: number }) =>
-  s.k in ACTS ? <StickerPic k={s.k} look={who.look} wear={who.wear} size={size} /> : <span className="react__emoji" aria-hidden="true">{s.e}</span>
-
 /* ── Recently sent: the tray's first tab, so the usual few are always one tap away ── */
 const RECENT_KEY = 'lvs_recent_stickers'
 const RECENT_MAX = 6
@@ -194,14 +190,13 @@ const SHOW_MS = 2400
 /** one reaction per this long, so nobody can spam the other screen */
 const COOLDOWN_MS = 1200
 
-/** One sticker on screen: an emoji, Ops' face, or a pack's sticker acted out. */
+/** One sticker on screen: acted out, or Ops' face with a word. */
 export interface Pop {
   id: number
   mine: boolean
   said: string
-  e?: string
   face?: OpsMood
-  /** a pack's sticker: its key, acted out by the character on `from`'s score card */
+  /** the sticker's key, acted out by the character on `from`'s score card */
   act?: string
   from?: string
   /** whose face pulls it (Ops's own when left out) */
@@ -224,9 +219,9 @@ export function usePops() {
   return { pops, pop }
 }
 
-/** A sticker as a pop: one from a pack is acted out by `from`, who is `who`. */
+/** A sticker as a pop: acted out by `from`, who is `who`. */
 const popOf = (s: Sticker, from: string, who?: FaceOf | null): Omit<Pop, 'id' | 'mine' | 'who'> =>
-  s.k in ACTS ? { act: s.k, from, look: who?.look, wear: who?.wear, said: s.label } : { e: s.e, said: s.label }
+  ({ act: s.k, from, look: who?.look, wear: who?.wear, said: s.label })
 
 /** Shows your own pick at once, then hands it on — at most one per COOLDOWN_MS. `pid`, `me`: your id on the score cards and your face. */
 export function useSend(pop: (p: Omit<Pop, 'id'>) => void, deliver: (k: ReactionKey) => void, pid: string, me?: FaceOf | null) {
@@ -254,11 +249,12 @@ export function useCheer(game: string, code: string, pid: string) {
 }
 
 /**
- * The top-bar button and its tray of reactions. With no packs it's the six classics. With packs, a
+ * The top-bar button and its tray of reactions. With no packs it's everyone's six. With packs, a
  * strip of tabs that scrolls sideways (one icon each, the open one named) sits on top: Recent (your
- * last six, from anywhere), Classic, then each pack you own. `me`: your face, which acts them out.
+ * last six, from anywhere), Basics, then each pack you own. `me`: your face, which
+ * acts them out; `pid`: your id on the score cards, whose face goes first when it's there.
  */
-export function ReactionButton({ onPick, me }: { onPick: (k: ReactionKey) => void; me?: FaceOf | null }) {
+export function ReactionButton({ onPick, me, pid }: { onPick: (k: ReactionKey) => void; me?: FaceOf | null; pid?: string }) {
   const [open, setOpen] = useState(false)
   const [top, setTop] = useState(80)
   const wallet = useWallet()
@@ -268,12 +264,13 @@ export function ReactionButton({ onPick, me }: { onPick: (k: ReactionKey) => voi
   const [recent, setRecent] = useState(readRecent)
   const recents = recent.filter(canSend).map((k) => BY_KEY[k])
   const [tab, setTab] = useState<Tab>(() => lastTab ?? (recents.length ? 'recent' : 'base'))
-  const face = me ?? myFace()
+  const [card, setCard] = useState<FaceOf | null>(null)
+  const face = card ?? me ?? myFace()
   // Recent only with the strip of tabs to leave it by: without packs (or before the wallet has loaded)
-  // the tray is the classics, never a stray one or two recent ones and nothing else
+  // the tray is everyone's six, never a stray one or two recent ones and nothing else
   const tabs: { id: Tab; name: string; icon: React.ReactNode }[] = [
-    ...(recents.length && packs.length ? [{ id: 'recent' as const, name: 'Recent', icon: '🕘' }] : []),
-    { id: 'base', name: 'Classic', icon: '🔥' },
+    ...(recents.length && packs.length ? [{ id: 'recent' as const, name: 'Recent', icon: <PropPic k="fulltime" size={26} /> }] : []),
+    { id: 'base', name: 'Basics', icon: <PropPic k="fire" size={26} /> },
     ...packs.map((p) => ({ id: p.id, name: p.name.replace(' pack', ''), icon: <PropPic k={p.icon} look={face.look} size={26} /> })),
   ]
   const current = tabs.some((t) => t.id === tab) ? tab : 'base'
@@ -304,6 +301,7 @@ export function ReactionButton({ onPick, me }: { onPick: (k: ReactionKey) => voi
         onClick={(e) => {
           setTop(e.currentTarget.getBoundingClientRect().bottom + 12)
           setRecent(readRecent())
+          setCard(pid === undefined ? null : whoOn(pid))
           setOpen((o) => !o)
         }}
         aria-label="Send a reaction"
@@ -336,7 +334,7 @@ export function ReactionButton({ onPick, me }: { onPick: (k: ReactionKey) => voi
                   onPick(r.k as ReactionKey)
                 }}
               >
-                <StickerArt s={r} who={face} />
+                <StickerPic k={r.k} look={face.look} wear={face.wear} />
                 <span className="react__label">{r.label}</span>
               </button>
             ))}
@@ -352,15 +350,11 @@ export function Pops({ pops, other }: { pops: Pop[]; other: string | null }) {
   return (
     <Portal>
       <div className="react__pops" aria-live="polite">
-        {pops.map((p) => !p.act && (
-          <div key={p.id} className={`react__pop react__pop--${p.mine ? 'mine' : 'theirs'}${p.face ? ' react__pop--ops' : ''}`}>
-            {p.face ? (
-              <span className="react__face" aria-hidden="true">
-                <PaperHead who={PAPER[p.look ?? 'screen']} mood={p.face} size={56} wear={p.wear} />
-              </span>
-            ) : (
-              <span className="react__emoji" aria-hidden="true">{p.e}</span>
-            )}
+        {pops.map((p) => p.face && (
+          <div key={p.id} className={`react__pop react__pop--${p.mine ? 'mine' : 'theirs'} react__pop--ops`}>
+            <span className="react__face" aria-hidden="true">
+              <PaperHead who={PAPER[p.look ?? 'screen']} mood={p.face} size={56} wear={p.wear} />
+            </span>
             <span className="react__who">{p.mine ? 'You' : (p.who ?? other ?? 'Opponent')}</span>
             <span className="react__said">{p.said}</span>
           </div>
@@ -383,9 +377,8 @@ export function Reactions({ game, code, pid, other, names, watching }: { game: s
   const namesRef = useRef(names)
   namesRef.current = names
   const seen = useRef<Record<string, number> | null>(null)
-  const { play } = useSound()
 
-  // everyone's character, as on their score cards: a pack's sticker is acted out by its sender's
+  // everyone's character, as on their score cards: a sticker is acted out by its sender's
   const faces = useRoomFaces(game, code)
   const facesRef = useRef(faces)
   facesRef.current = faces
@@ -414,7 +407,6 @@ export function Reactions({ game, code, pid, other, names, watching }: { game: s
           const known = BY_KEY[r.k]
           if (!known) continue
           pop({ mine: false, ...popOf(known, u, facesRef.current[u]), who: namesRef.current?.[u] })
-          if (!(known.k in ACTS)) play('tap') // an act has its own sounds
           navigator.vibrate?.(40)
         }
       }),
@@ -437,7 +429,7 @@ export function Reactions({ game, code, pid, other, names, watching }: { game: s
   if (watching) {
     return (
       <div className="react">
-        <ReactionButton onPick={cheer} />
+        <ReactionButton onPick={cheer} me={{ look: pickedCrewLook() ?? 'screen', wear: myFace().wear }} />
         <Pops pops={pops} other={other} />
         {throwsIn(game) && (
           <>
@@ -452,7 +444,7 @@ export function Reactions({ game, code, pid, other, names, watching }: { game: s
 
   return (
     <div className="react">
-      <ReactionButton onPick={send} me={faces[pid]} />
+      <ReactionButton onPick={send} me={faces[pid]} pid={pid} />
       <Pops pops={pops} other={other} />
       {throwsIn(game) && (
         <>

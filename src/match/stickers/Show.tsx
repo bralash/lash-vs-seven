@@ -121,11 +121,20 @@ function spotFor(el: HTMLElement | undefined, mine: boolean): Spot {
   }
 }
 
-/** A bought sticker in a match: its sender's character comes out of their score card, acts it out, and goes back in. */
+/** a player's head on their score card, if it's on screen */
+const cardOf = (id: string) => [...document.querySelectorAll<HTMLElement>(`[data-ops-face="${CSS.escape(id)}"]`)].find((e) => e.getBoundingClientRect().width > 0)
+/** who's on a player's score card, and what they have on */
+export function whoOn(id: string): Who | null {
+  const el = cardOf(id)
+  const look = asLook(el?.dataset.opsLook)
+  return el && look ? { look, wear: asWear(el.dataset.opsWear) } : null
+}
+
+/** A sticker in a match: its sender's character comes out of their score card, acts it out, and goes back in. */
 export function StickerAct({ k, word, from, mine, look, wear }: { k: string; word: string; from?: string; mine: boolean; look?: OpsStyle; wear?: Wear }) {
   useActSounds(k)
   const [at] = useState(() => {
-    const el = from === undefined ? undefined : [...document.querySelectorAll<HTMLElement>(`[data-ops-face="${CSS.escape(from)}"]`)].find((e) => e.getBoundingClientRect().width > 0)
+    const el = from === undefined ? undefined : cardOf(from)
     // whoever is on the card is who acts it
     return { spot: spotFor(el, mine), look: asLook(el?.dataset.opsLook) ?? look ?? 'bot', wear: el ? asWear(el.dataset.opsWear) : wear }
   })

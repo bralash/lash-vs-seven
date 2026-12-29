@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { asLook } from '../components/OpsFace'
 import { asWear } from '../components/faces/wardrobe'
-import { PACKS } from '../match/Reactions'
+import { PACKS, REACTIONS } from '../match/Reactions'
 import { StickerPic, StickerPlay } from '../match/stickers/Show'
 
-// Dev-only: every pack's stickers, acted out and as stills (route: /dev/stickers).
+// Dev-only: every sticker, acted out and as stills (route: /dev/stickers).
 // ?who=queen&wear=crown who does it, ?pack=church just one, ?t=900 frozen that many ms in. Tap one to play it.
 
 export default function StickerLab() {
@@ -22,7 +22,7 @@ export default function StickerLab() {
   }, [t, n])
   return (
     <main ref={page} style={{ padding: 16, background: '#24483b', color: '#fffaf0', font: '600 14px "Bricolage Grotesque", sans-serif' }}>
-      {PACKS.filter((p) => !params.has('pack') || p.id === params.get('pack')).map((p) => (
+      {[{ id: 'base', name: 'Everyone’s six', stickers: REACTIONS }, ...PACKS].filter((p) => !params.has('pack') || p.id === params.get('pack')).map((p) => (
         <section key={p.id}>
           {p.name}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 200px)', gap: 8 }}>
