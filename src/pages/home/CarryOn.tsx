@@ -21,7 +21,7 @@ async function check(code: string, m: LiveMatch): Promise<Going | 'gone' | null>
   const game = gameBySlug(m.g)
   const room = (await get(ref(db, roomPath(m.g, code)))).val() as Room | null
   const me = playerId()
-  if (!game || !room?.players?.[me] || room.out?.[me] || (room.status !== 'playing' && room.status !== 'waiting') || Date.now() - m.at > DAY) return 'gone'
+  if (game?.status !== 'live' || !room?.players?.[me] || room.out?.[me] || (room.status !== 'playing' && room.status !== 'waiting') || Date.now() - m.at > DAY) return 'gone'
   const others = seatedPlayers(room).filter((p) => p && p.id !== me)
   // everybody's closed it: nothing to go back to, unless they come back
   if (others.length && !others.some((p) => p!.online)) return null

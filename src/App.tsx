@@ -77,10 +77,12 @@ const routes: RouteObject[] = [
   { path: '/pong', ...game(() => import('./games/pong/Pong'), 'Pong') },
   { path: '/ampe', ...game(() => import('./games/ampe/Ampe'), 'Ampe') },
   { path: '/shootout', ...game(() => import('./games/shootout/Shootout'), 'Shootout') },
+  { path: '/hoops', ...game(() => import('./games/hoops/Hoops'), 'Hoops') },
   { path: '/ring', ...game(() => import('./games/ring/Ring'), 'Ring') },
   { path: '/dotrush', ...game(() => import('./games/dotrush/DotRush'), 'DotRush') },
   { path: '/pool', ...game(() => import('./games/pool/Pool'), 'Pool') },
-  { path: '/dash', ...game(() => import('./games/dash/Dash'), 'Dash') },
+  // Flag Dash was retired: old links go home
+  { path: '/dash', element: <Navigate to="/" replace /> },
   { path: '/football', ...game(() => import('./games/football/Football'), 'Football') },
   { path: '/golf', ...game(() => import('./games/golf/Golf'), 'Golf') },
   { path: '/throwback', ...game(() => import('./games/throwback/Throwback'), 'Throwback') },

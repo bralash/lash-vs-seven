@@ -1,0 +1,214 @@
+import * as THREE from 'three'
+import { buildFigure, cheering, despair, hanging, planted, running, type Costume, type Stance } from '../../../match/board3d/figure'
+import { PARTY, scraps } from '../../../match/board3d/lumps'
+import { createStage } from '../../../match/board3d/stage'
+import { FLIGHT, went, type Seat } from '../engine'
+import { BALL, EYE, LOOK_Y, RIM, act, half, type Act, type View } from '../ways'
+import { buildCourt } from './court'
+
+/* The two of them shooting at one hoop, as the match says it is (`read`); nothing here decides anything. */
+
+const TALL = 0.56
+const SHIRTS = ['#fb4707', '#2456ff']
+const FIRE = ['#ffd23f', '#ff8a1f', '#ff4d17']
+export type HoopsScene = Awaited<ReturnType<typeof createHoopsScene>>
+
+export async function createHoopsScene(host: HTMLElement, onFail: () => void, read: () => View) {
+  const stage = await createStage(host, onFail, { background: '#e9a394', fog: [22, 60], exposure: 1, environment: 0.35, from: [0, 0.2, 1], corners: [], own }, step)
+  const { calm, scene, keep, sheet } = stage
+  const court = buildCourt(stage)
+  const bits = scraps(stage, 150, 0.12)
+  const men = SHIRTS.map((shirt) => buildFigure(stage, { size: TALL, kit: { shirt, shorts: '#fffaf0' } }))
+
+  /* ── the balls ── */
+  const skin = sheet(256, 128)
+  {
+    const { g } = skin
+    g.fillStyle = '#ff8b2e'
+    g.fillRect(0, 0, 256, 128)
+    g.strokeStyle = '#3a1a10'
+    g.lineWidth = 5
+    g.beginPath()
+    g.moveTo(0, 64)
+    g.lineTo(256, 64)
+    for (const x of [2, 66, 130, 194]) (g.moveTo(x, 0), g.lineTo(x, 128))
+    g.stroke()
+  }
+  const round = keep(new THREE.SphereGeometry(BALL, 22, 14))
+  const balls = [0, 1].map(() => {
+    const m = keep(new THREE.MeshStandardMaterial({ map: skin.t, roughness: 0.65, emissive: '#ff3c00', emissiveIntensity: 0 }))
+    // one in the hands, one on its way
+    return { m, two: [0, 1].map(() => {
+      const b = new THREE.Mesh(round, m)
+      b.castShadow = true
+      scene.add(b)
+      return b
+    }) }
+  })
+
+  /* ── the spots they shoot from ── */
+  const spots = SHIRTS.map((color, s) => {
+    const m = keep(new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, toneMapped: false }))
+    const ring = new THREE.Mesh(keep(new THREE.RingGeometry(0.5, 0.6, 40).rotateX(-Math.PI / 2)), m)
+    ring.position.y = 0.014
+    ring.renderOrder = 1
+    scene.add(ring)
+    const worth = [1, 2, 3].map((n) => {
+      const { g, t } = sheet(96)
+      g.fillStyle = '#fffaf0'
+      g.beginPath()
+      g.arc(48, 48, 44, 0, 7)
+      g.fill()
+      g.fillStyle = color
+      g.font = '800 70px "Bricolage Grotesque", sans-serif'
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      g.fillText(String(n), 48, 53)
+      const p = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.42, 0.42).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })))
+      p.position.y = 0.016
+      p.renderOrder = 2
+      scene.add(p)
+      return p
+    })
+    return { ring, m, worth, side: s ? 1 : -1 }
+  })
+
+  /* ── how they stand ── */
+  const wide: Stance['feet'] = [[-0.3, 0.1, 0.02], [0.3, 0.1, -0.06]]
+  const tucked: Stance['feet'] = [[-0.2, 0.16, 0.2], [0.2, 0.14, 0.12]]
+  const stance = (a: Act, now: number, s: Seat): Stance => {
+    const [x, z] = a.at
+    const turn = Math.atan2(x, z)
+    const base = { at: [x, a.up, z] as const, turn, face: 'idle' as const }
+    /** both hands to the ball in front of them, this high */
+    const onBall = (y: number, f: number): Stance['hands'] => {
+      const up = (y - a.up) / TALL - 1.98 + a.dip * 0.4
+      return [[0.2, up, -f / TALL], [-0.2, up, -f / TALL]]
+    }
+    switch (a.kind) {
+      case 'cheer':
+        return { at: [x, calm ? 0 : Math.abs(Math.sin(now * 0.0085 + s)) * 0.34, z], turn: Math.PI, hands: cheering(now), feet: planted, face: 'win' }
+      case 'sulk':
+        return { at: [x, 0, z], turn: Math.PI, low: 0.16, bow: 0.16, hands: despair, feet: planted, face: 'sulk' }
+      case 'hold':
+        return { ...base, low: 0.42 * a.dip, bow: 0.2 * a.dip, hands: onBall(a.held!.y, a.held!.f), feet: a.up > 0.05 ? tucked : wide }
+      case 'after': {
+        const l = a.last!
+        // the arm stays up after it; then they know
+        if (a.since < FLIGHT) return { ...base, hands: [[0.05, 0.75, -0.75], [0.02, 1.1, -0.55]], feet: a.up > 0.05 ? tucked : wide, face: 'idle' }
+        return went(l.out) ? { ...base, hands: [[-0.3, -0.5, -0.4], [0.2, 1.05, -0.2]], feet: planted, face: 'win' } : { ...base, low: 0.1, hands: despair, feet: planted, face: 'ouch' }
+      }
+      case 'run': {
+        const n = a.last!
+        const dx = n.next.x - n.spot.x
+        const dz = n.next.z - n.spot.z
+        const way = Math.atan2(-dx * (s ? 1 : -1), -dz)
+        return { ...base, turn: a.k > 0.86 ? turn : way, ...running(a.k * Math.max(5, Math.hypot(dx, dz) * 4.6)) }
+      }
+      default: {
+        const b = a.held
+        if (!b) return { ...base, hands: hanging, feet: planted }
+        // one hand on the bounce
+        return { ...base, low: 0.16, bow: 0.16, hands: [[-0.3, -0.72, -0.3], [-0.1, Math.max(-1, (b.y + 0.1) / TALL - 1.8), -b.f / TALL]], feet: wide }
+      }
+    }
+  }
+
+  /* ── where it's seen from ── */
+  let knock = { at: -9999, by: 0 }
+  let shape = 1
+  function own(camera: THREE.PerspectiveCamera, now: number, aspect: number) {
+    shape = aspect
+    const j = calm ? 0 : knock.by * Math.max(0, 1 - (now - knock.at) / 320) ** 2
+    camera.position.set(0, EYE.y, EYE.z)
+    camera.lookAt(Math.sin(now * 0.09) * j, LOOK_Y + Math.cos(now * 0.11) * j, 0)
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(half(aspect)))
+  }
+
+  const seen = ['', '']
+  const spun = new THREE.Vector3()
+  let posed = false
+  function step(now: number) {
+    const v = read()
+    const hot = [false, false]
+    for (const s of [0, 1] as Seat[]) {
+      const a = act(v, s)
+      hot[s] = a.hot
+      men[s].pose(stance(a, now, s), now, !posed ? 0 : a.kind === 'hold' ? 26 : 60)
+
+      const { two: [held, sent], m } = balls[s]
+      const flame = a.hot || (a.last?.hot && a.since < FLIGHT)
+      m.emissiveIntensity = flame ? 0.55 + (calm ? 0 : Math.sin(now * 0.02) * 0.2) : 0
+      held.visible = !!a.held
+      if (a.held) {
+        const turn = a.kind === 'run' ? 0 : Math.atan2(...a.at)
+        // to the right hand while it's bouncing, square in front once it's going up
+        const off = a.kind === 'ready' ? 0.2 : 0
+        held.position.set(a.at[0] - Math.sin(turn) * a.held.f + Math.cos(turn) * off, a.held.y, a.at[1] - Math.cos(turn) * a.held.f - Math.sin(turn) * off)
+        if (flame && !calm && Math.random() < 0.2) bits.burst(now, held.position, 1, 0.5, FIRE, 420, { big: 1.1, up: 2, fall: -0.6 })
+      }
+      sent.visible = !!a.ball
+      if (a.ball) {
+        spun.copy(sent.position)
+        sent.position.set(...a.ball)
+        if (spun.distanceTo(sent.position) < 1.5) sent.rotation.x += spun.distanceTo(sent.position) * 1.6
+        sent.scale.setScalar(Math.min(1, (1700 - a.since) / 250))
+        if (a.last!.hot && !calm && a.since < FLIGHT) bits.burst(now, sent.position, 2, 0.45, FIRE, 460, { big: 1.3, up: 1, fall: 0.2 })
+      }
+
+      // where they shoot from, and what it's worth
+      const from = a.kind === 'after' ? a.last!.spot : v.runs[s].spot
+      const { ring, m: paint, worth, side } = spots[s]
+      const on = v.cheer === null
+      ring.visible = on
+      ring.position.x = side * from.x
+      ring.position.z = from.z
+      const me = s === v.mine
+      paint.opacity = me ? 0.95 : 0.4
+      ring.scale.setScalar(me && !calm ? 1 + Math.sin(now * 0.006) * 0.04 : 1)
+      worth.forEach((p, i) => {
+        p.visible = on && from.pts === i + 1
+        p.position.x = side * (from.x + 0.78)
+        p.position.z = from.z + 0.12
+      })
+
+      // the moment it gets there (nothing for one that was over before this came up)
+      const k = a.last && v.cheer === null && a.since >= FLIGHT ? `${v.seed}:${a.last.d}` : ''
+      if (k && seen[s] !== k) {
+        seen[s] = k
+        const l = a.last!
+        if (posed && a.since < FLIGHT + 400) {
+          if (went(l.out)) {
+            court.swish(now)
+            if (l.out === 'in') court.clang(now, 0.05)
+            if (l.out === 'clean') bits.burst(now, [0, RIM.y - 0.2, 0], 14, 1.6, PARTY, 900)
+            if (me) knock = { at: now, by: l.out === 'clean' ? 0.05 : 0.025 }
+          } else if (l.out !== 'short') {
+            court.clang(now, l.out === 'long' ? 0.12 : 0.09)
+            if (me) knock = { at: now, by: 0.05 }
+          }
+        }
+      }
+    }
+    court.mood(v.cheer !== null ? 1 : hot[0] ? 0.8 : 0.12, v.cheer !== null ? 1 : hot[1] ? 0.8 : 0.12)
+    posed = true
+    court.step(now)
+    bits.step(now)
+    return true
+  }
+
+  await stage.warm()
+  stage.wake()
+  const at = new THREE.Vector3()
+  return {
+    dress: (side: 0 | 1, on: Costume) => men[side].wear(on),
+    /** where a spot on the court is on the page, and how many pixels a metre is there */
+    place(x: number, y: number, z: number) {
+      const p = stage.onPage(at.set(x, y, z))
+      return { ...p, m: stage.onPage(at.set(x + 1, y, z)).x - p.x }
+    },
+    shape: () => shape,
+    stats: stage.stats,
+    dispose: stage.dispose,
+  }
+}

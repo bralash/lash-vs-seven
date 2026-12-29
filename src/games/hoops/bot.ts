@@ -1,16 +1,16 @@
 import { squash, type Brain, type OpsSense } from '../../match/bot'
-import type { DashLive } from './engine'
+import type { HoopsLive } from './engine'
 
 /*
- * Ops runs her race inside the match screen (her taps are worked out when each race starts), so
+ * Ops runs her shooting inside the match screen (her shots are worked out when each game starts), so
  * the turn-by-turn brain has nothing to do.
  */
-export const dashBrain: Brain = () => null
+export const hoopsBrain: Brain = () => null
 
-const live = (s: Record<string, unknown>) => (s as { live?: DashLive }).live
+const live = (s: Record<string, unknown>) => (s as { live?: HoopsLive }).live
 
-/** How Ops reads a match, for her reactions: races won and lost, and the end of each race. */
-export const dashSense: OpsSense = {
+/** How Ops reads a match, for her reactions: games won and lost, and the end of each game. */
+export const hoopsSense: OpsSense = {
   key: (s) => {
     const l = live(s)
     return l ? `${(s as { match?: number }).match}:${l.g}:${l.wins.join('-')}` : ''
@@ -22,7 +22,7 @@ export const dashSense: OpsSense = {
     if (!l || l.result) return null
     return squash(l.wins[1] - l.wins[0], 1.2)
   },
-  // every race won charges an Ultimate, so each one is its own ending
+  // every game won charges an Ultimate (and gets a word from her), so each one is its own ending
   ended: (s) => {
     const l = live(s)
     if (l?.result) return { winner: l.result.winner, final: true, tag: `g${l.last?.g ?? l.g}` }

@@ -5,8 +5,8 @@ import type { OpsStyle } from '../components/OpsFace'
 import { TopBar } from '../components/TopBar'
 import { AmpeMatch, initialAmpeState } from '../games/ampe/AmpeMatch'
 import { commitOf, lockIn as ampeLock, key as ampeKey, revealIn as ampeReveal, beatOf, newSalt, type AmpeLive } from '../games/ampe/engine'
-import { DashMatch, initialDashState } from '../games/dash/DashMatch'
-import { opsTaps, sceneOf, type DashLive } from '../games/dash/engine'
+import { HoopsMatch, initialHoopsState } from '../games/hoops/HoopsMatch'
+import { LEN, bestHold, opsShots, pack, simulate, type HoopsLive } from '../games/hoops/engine'
 import { FootballMatch, initialFootballState } from '../games/football/FootballMatch'
 import { opsFlick } from '../games/football/bot'
 import { playFlick, type Live as FootballLive } from '../games/football/rules'
@@ -20,10 +20,10 @@ import { LooksProvider } from '../match/looks'
 import { VoiceNotes } from '../match/Voice'
 import { LocalSessionProvider, type Session } from '../match/session'
 
-// Dev-only: a whole Football, Shootout, Ampe or Flag Dash match that lives in this page and touches no database
-// (route: /dev/sport?game=football|shootout|ampe|dash).
+// Dev-only: a whole Football, Shootout, Ampe or Hoops match that lives in this page and touches no database
+// (route: /dev/sport?game=football|shootout|ampe|hoops).
 // ?mode=ops (default), local (football), or online (?seat=1 the other phone; its rival plays by itself), ?level=hard,
-// ?place=0–5 which football ground, ?to= points, goals or races to win, ?scene=0–9 Flag Dash's first scene, ?me= and ?them= who plays,
+// ?place=0–5 which football ground, ?to= points or goals to win, ?me= and ?them= who plays,
 // ?voice adds the mic for voice notes (nothing's sent), ?auto plays your side too, ?flat what a phone without 3D gets.
 
 // nothing here may reach the live database, and startedAt, years from now, keeps matches too short to pay chips
@@ -32,7 +32,7 @@ if (new URLSearchParams(location.search).has('flat')) Object.defineProperty(navi
 
 type AnyState = { match: number; live: unknown }
 type Match = ComponentType<{ room: Room; me: Me; exit: MatchExit }>
-const MATCH: Record<string, Match> = { football: FootballMatch, shootout: ShootoutMatch, ampe: AmpeMatch, dash: DashMatch }
+const MATCH: Record<string, Match> = { football: FootballMatch, shootout: ShootoutMatch, ampe: AmpeMatch, hoops: HoopsMatch }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const press = (key: string) => window.dispatchEvent(new KeyboardEvent('keydown', { key }))
 
@@ -46,10 +46,7 @@ export default function SportLab() {
   const fresh = (match = 1): AnyState => {
     if (game === 'shootout') return initialShootoutState(match)
     if (game === 'ampe') return initialAmpeState(to, match)
-    if (game === 'dash') {
-      const s = initialDashState(to, match)
-      return params.has('scene') ? { ...s, live: { ...s.live, first: Number(params.get('scene')) } } : s
-    }
+    if (game === 'hoops') return initialHoopsState(to, match)
     return initialFootballState(to, match, params.has('place') ? Number(params.get('place')) : undefined)
   }
   const [state, setState] = useState<AnyState>(() => fresh())
@@ -123,19 +120,18 @@ export default function SportLab() {
         await session.move<AmpeLive>((x) => ampeLock(x, n, them, c))
         await wait(Math.max(0, l.start + beatOf(n) - Date.now()) + 120)
         session.move<AmpeLive>((x) => ampeReveal(x, n, { [ampeKey(them)]: { foot, salt } }, to ?? 10, Date.now()))
-      } else {
-        const l = cur.current.live as DashLive
+      } else if (game === 'hoops') {
+        const l = cur.current.live as HoopsLive
         if (l.result || !l.start || done === `${l.g}`) return
         done = `${l.g}`
-        const g = l.g
-        for (const [i, at] of opsTaps(sceneOf(l), 'hard').entries())
+        for (const [i, shot] of opsShots(l.seed, 'medium').entries())
           setTimeout(() => {
-            const c = cur.current.live as DashLive
-            if (c.g !== g || c.result) return
-            const all = c.runs?.[`g${g}`] ?? {}
+            const c = cur.current.live as HoopsLive
+            if (c.g !== l.g || c.result) return
+            const all = c.runs?.[`g${l.g}`] ?? {}
             const s = them ? 's1' : 's0'
-            setState((cur.current = { ...cur.current, live: { ...c, runs: { ...c.runs, [`g${g}`]: { ...all, [s]: { ...all[s], [`k${i}`]: at } } } } }))
-          }, Math.max(0, l.start + at - Date.now()) + 120)
+            setState((cur.current = { ...cur.current, live: { ...c, runs: { ...c.runs, [`g${l.g}`]: { ...all, [s]: { ...all[s], [`k${i}`]: pack(shot) } } } } }))
+          }, Math.max(0, l.start + shot.u - Date.now()) + 120)
       }
     }, 100)
     return () => clearInterval(t)
@@ -195,13 +191,22 @@ export default function SportLab() {
           if (l.result || !l.start || Date.now() < l.start + 200 || done === `${l.n}`) continue
           done = `${l.n}`
           press(Math.random() < 0.5 ? 'ArrowLeft' : 'ArrowRight')
-        } else {
-          const l = cur.current.live as DashLive
+        } else if (game === 'hoops') {
+          const l = cur.current.live as HoopsLive
           if (l.result || !l.start || done === `${l.g}`) continue
           done = `${l.g}`
-          // (given all at once, to the millisecond: a slow test browser would press late and miss)
-          const taps = opsTaps(sceneOf(l), (params.get('auto') as Session['level']) || 'hard')
-          setTimeout(() => alive && (window as unknown as { __dashPlay: (t: number[]) => void }).__dashPlay(taps), Math.max(0, l.start - 50 - Date.now()))
+          await wait(Math.max(0, l.start + 200 - Date.now()))
+          // plays by ear: it knows the spots, not how each shot went, so it goes by the page's own reckoning of its shots
+          const shots: { d: number; u: number }[] = []
+          while (alive && (cur.current.live as HoopsLive).g === l.g && Date.now() < l.start + LEN - 1100) {
+            const r = simulate(l.seed, shots, Infinity)
+            await wait(Math.max(0, l.start + r.free + 60 - Date.now()))
+            const d = Date.now() - l.start
+            press(' ')
+            await wait(bestHold(r.spot, r.row) + (Math.random() - 0.5) * (Number(params.get('auto')) || 110))
+            window.dispatchEvent(new KeyboardEvent('keyup', { key: ' ' }))
+            shots.push({ d, u: Date.now() - l.start })
+          }
         }
       }
     }

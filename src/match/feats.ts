@@ -19,6 +19,7 @@ import { FOOTBALL_FEATS } from '../games/football/feats'
 import { GOLF_FEATS } from '../games/golf/feats'
 import { QUORIDOR_FEATS } from '../games/quoridor/feats'
 import { SHOOTOUT_FEATS } from '../games/shootout/feats'
+import { HOOPS_FEATS } from '../games/hoops/feats'
 import { RING_FEATS } from '../games/ring/feats'
 import { DASH_FEATS } from '../games/dash/feats'
 import { DOTRUSH_FEATS } from '../games/dotrush/feats'
@@ -64,6 +65,7 @@ const ALL: FeatDef[] = [
   ...GOLF_FEATS,
   ...QUORIDOR_FEATS,
   ...SHOOTOUT_FEATS,
+  ...HOOPS_FEATS,
   ...RING_FEATS,
   ...DASH_FEATS,
   ...DOTRUSH_FEATS,
