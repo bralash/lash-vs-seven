@@ -40,7 +40,6 @@ html:has(.chm--room) .topbar .icon-btn:hover { transform: none; background: rgb(
 html:has(.chm--room) .topbar .icon-btn:active { transform: scale(.94); }
 html:has(.chm--room) .topbar .icon-btn:focus-visible { outline: 2px solid var(--hit); outline-offset: 2px; }
 html:has(.chm--room) .topbar .icon-btn--leave { color: #ff8d7d; }
-html:has(.chm--room) .topbar .voice__btn--on { background: var(--strike); color: #fff; transform: scale(1.06); }
 
 /* a player's strip: their score card, laid flat */
 .ch-strip { justify-self: center; width: min(100vw - 2 * var(--gutter), 560px); }

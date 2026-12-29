@@ -9,13 +9,13 @@ import { Portal } from '../components/Portal'
 import { db } from '../lib/firebase'
 import { useSound } from '../lib/sound'
 import { load, save } from '../lib/storage'
-import { roomPath, type Room } from '../lobby/rooms'
+import { roomPath } from '../lobby/rooms'
 import { useWallet } from './chips'
-import { looksFor, wearsFor } from './looks'
 import { TauntLayer, visit } from './Taunts'
 import { mission } from './missions'
 import { isItem, launch, ThrowLayer, throwsIn } from './Throws'
 import { UltLayer, unleash } from './Ultimates'
+import { useRoomFaces } from './useRoomFaces'
 
 export interface Sticker {
   k: string
@@ -388,24 +388,9 @@ export function Reactions({ game, code, pid, other, names, watching }: { game: s
   const { play } = useSound()
 
   // everyone's character, as on their score cards: a face sticker shows the sender pulling the face
-  const [faces, setFaces] = useState<Record<string, FaceOf>>({})
+  const faces = useRoomFaces(game, code)
   const facesRef = useRef(faces)
   facesRef.current = faces
-  useEffect(() => {
-    // just the players and when the room was made (the random looks are seeded by it), not every move
-    let players: Room['players'] | null = null
-    let createdAt: number | null = null
-    const update = () => {
-      if (!players || createdAt === null) return
-      const room = { game, code, createdAt, players } as Room
-      const looks = looksFor(room)
-      const wears = wearsFor(room)
-      setFaces(Object.fromEntries(Object.entries(looks).map(([id, look]) => [id, { look, wear: wears[id] }])))
-    }
-    const offP = onValue(ref(db, `${roomPath(game, code)}/players`), (s) => ((players = s.val()), update()))
-    const offC = onValue(ref(db, `${roomPath(game, code)}/createdAt`), (s) => ((createdAt = s.val()), update()))
-    return () => (offP(), offC())
-  }, [game, code])
 
   useEffect(
     () =>

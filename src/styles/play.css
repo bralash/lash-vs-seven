@@ -347,7 +347,7 @@ html:has(.lobby.play) .mt-countdown--go .mt-countdown__n { padding: 0 .18em .06e
 html:has(.lobby.play) .mt-countdown__sub { font: 500 16px/1.35 var(--display); letter-spacing: -.01em; text-transform: none; color: inherit; }
 
 /* ── what floats over it all: in the waiting room and on the results as much as in play ── */
-html:has(.lobby.home) :is(.react__tray, .react__pops, .watch__list, .watch__chip, .voice__pop, .voice__hint, .watch__cheer, .mt-banner, .toast, .tw-clock) {
+html:has(.lobby.home) :is(.react__tray, .react__pops, .watch__list, .watch__chip, .watch__cheer, .mt-banner, .toast, .tw-clock) {
   --display: "Bricolage Grotesque", system-ui, sans-serif; --mono: var(--display);
   --ink: #1c1512; --paper: #fffaf0; --paper-2: #f0e6d2; --slot: #fffaf0;
 }
@@ -368,9 +368,9 @@ html:has(.lobby.home) .react__tab { min-width: 42px; height: 42px; border: 0; bo
 html:has(.lobby.home) .react__tab:hover { background: #f3e8d0; }
 html:has(.lobby.home) .react__tab[aria-pressed="true"] { padding: 0 14px 0 11px; background: #1c1512; color: #fffaf0; }
 html:has(.lobby.home) .react__label { font: 600 13px var(--display); letter-spacing: -.01em; text-transform: none; }
-html:has(.lobby.home) :is(.react__pop, .voice__pop, .watch__cheer) { border: 0; border-radius: 20px; box-shadow: 0 8px 24px #1c151233; }
-html:has(.lobby.home) :is(.react__who, .voice__who, .voice__hint, .watch__who, .voice__pop--note) { font: 600 13px var(--display); letter-spacing: -.01em; text-transform: none; }
-html:has(.lobby.home) :is(.react__said, .voice__said, .watch__list li) { font-weight: 800; letter-spacing: -.03em; text-transform: none; }
+html:has(.lobby.home) :is(.react__pop, .watch__cheer) { border: 0; border-radius: 20px; box-shadow: 0 8px 24px #1c151233; }
+html:has(.lobby.home) :is(.react__who, .watch__who) { font: 600 13px var(--display); letter-spacing: -.01em; text-transform: none; }
+html:has(.lobby.home) :is(.react__said, .watch__list li) { font-weight: 800; letter-spacing: -.03em; text-transform: none; }
 html:has(.lobby.home) .tw-clock { border: 0; border-radius: 22px; box-shadow: none; }
 html:has(.lobby.home) .tw-clock b { font-weight: 800; }
 html:has(.lobby.home) .tw-clock span { font: 600 13px var(--display); letter-spacing: -.01em; text-transform: none; }

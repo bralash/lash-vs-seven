@@ -19,21 +19,25 @@ import { useAwayPlayers } from '../../match/useOpponentAway'
 import type { Table } from './board3d/scene'
 import { Backs, Card, Hand, TrickPips } from './Cards'
 import { SparTable } from './SparTable'
-import { DECK_SIZE, HAND, lockDeck, newKey, readHand, relockDeck, stripLocks, verifyDeal } from './deal'
+import { DECK_SIZE, HAND, lockDeck, newKey, readHand, relockDeck, stripAll, stripLocks, verifyDeal } from './deal'
 import { sparFeats } from './feats'
 import {
+  SWAP_MS,
   TRICKS,
   SUIT_NAMES,
   byCard,
   canDrop,
+  canSwap,
   cardLabel,
   catcher,
   chainOf,
   checkDrops,
   checkPlays,
+  checkSwaps,
   dealLocal,
   dealNo,
   dealt,
+  drawFive,
   drop,
   dropAll,
   dropOrder,
@@ -47,6 +51,7 @@ import {
   leaderOf,
   matchOver,
   nextRound,
+  noTen,
   outOf,
   postCheck,
   handTo,
@@ -56,6 +61,7 @@ import {
   playsOf,
   postLock,
   postStrip,
+  postSwap,
   remaining,
   revealKey,
   roundSeats,
@@ -63,6 +69,10 @@ import {
   shuffledHands,
   sk,
   suitOf,
+  swap,
+  swapTurn,
+  swapping,
+  swapsOf,
   trickAt,
   trickWinner,
   type Live,
@@ -177,7 +187,9 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const lost = !open && !watching && live.phase !== 'done' && !myKey && chain.includes(view) && chain.indexOf(view) < (r.locked ?? 0)
 
   const myPos = dealtIn.indexOf(view)
-  const mySlots = !open && !watching && dealt(live) && myPos >= 0 ? r.dealt!.slice(myPos * HAND, myPos * HAND + HAND) : null
+  // after a No 10 swap my hand is the new five, once every other phone has taken its lock off them
+  const mySwap = r.swaps?.[sk(view)]
+  const mySlots = !open && !watching && dealt(live) && myPos >= 0 ? (mySwap ? (swapping(live, view) ? null : (mySwap.cards ?? null)) : r.dealt!.slice(myPos * HAND, myPos * HAND + HAND)) : null
   const slotSig = mySlots?.join(',')
   const myCards = useMemo<number[] | null>(() => {
     if (open) return r.hands?.[view] ?? null
@@ -188,10 +200,35 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const hand = myCards ? remaining(myCards, plays, view).sort(byCard) : []
   const legal = playable(hand, plays, n)
 
+  /* ── No 10: the low cards lie on the table for everyone to see before the new ones come ── */
+  const swaps = swapsOf(r)
+  // how many of this round's swaps have been shown (a page opened mid-round doesn't go back over them)
+  const [showed, setShowed] = useState({ round: roundId, n: swaps.length })
+  const showedN = showed.round === roundId ? showed.n : 0
+  const nextLow = swaps[showedN]
+  const skipLow = !!nextLow && (live.phase !== 'play' || plays.some((p) => p.s === nextLow.s))
+  const low = nextLow && !skipLow ? nextLow : null
+  const lowKey = nextLow ? `${roundId}:${showedN}` : ''
+  const lowPending = !!low && !!swapping(live, low.s)
+  const [seenLow, setSeenLow] = useState('')
+  useEffect(() => {
+    if (!lowKey) return
+    const t = setTimeout(() => setSeenLow(lowKey), SWAP_MS)
+    return () => clearTimeout(t)
+  }, [lowKey])
+  useEffect(() => {
+    if (lowKey && (skipLow || (seenLow === lowKey && !lowPending))) setShowed({ round: roundId, n: showedN + 1 })
+  }, [lowKey, skipLow, seenLow, lowPending, roundId, showedN])
+  /** my own new cards are still to come */
+  const drawing = !watching && swaps.slice(showedN).some((w) => w.s === view)
+
   /* ── the deal: each phone does its part as soon as it's its turn round the chain ── */
+  const unlockNew = swapTurn(live)
   const step = open || watching || myPos < 0
     ? null
-    : live.phase === 'deal'
+    : live.phase === 'play'
+      ? unlockNew?.next === view && 'swap'
+      : live.phase === 'deal'
       ? !r.dealt
         ? chain[r.locked ?? 0] === view && 'lock'
         : chain[r.stripped ?? 0] === view && 'strip'
@@ -210,6 +247,11 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         if (!k) return
         const cards = stripLocks(r.dealt, dealtIn.indexOf(seat), k)
         session.move<Live>((cur) => postStrip(cur, seat, cards)).catch(() => {})
+      } else if (step === 'swap' && unlockNew) {
+        const k = getKey(false)
+        if (!k) return
+        const cards = stripAll(unlockNew.cards, k)
+        session.move<Live>((cur) => postSwap(cur, seat, unlockNew.owner, cards)).catch(() => {})
       } else if (step === 'reveal') {
         const k = getKey(false)
         if (k) session.move<Live>((cur) => revealKey(cur, seat, k)).catch(() => {})
@@ -217,7 +259,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     }, 60)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, roundId, r.locked, r.stripped])
+  }, [step, roundId, r.locked, r.stripped, unlockNew?.owner, unlockNew?.stripped])
 
   // one device: deal in the open
   const deals = dealNo(live)
@@ -249,18 +291,19 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     if (open || live.phase !== 'done' || !allKeys || r.forfeitBy !== undefined) return
     let alive = true
     const t = setTimeout(() => {
-      const v = verifyDeal({ deck: r.deck ?? [], dealt: r.dealt ?? [], keys: dealtIn.map((s) => r.keys![sk(s)]), gone: goneOf(r) })
+      const v = verifyDeal({ deck: r.deck ?? [], dealt: r.dealt ?? [], keys: dealtIn.map((s) => r.keys![sk(s)]), gone: goneOf(r), swaps: swaps.map((w) => ({ pos: dealtIn.indexOf(w.s), cards: w.cards ?? [] })) })
       let bad: { s: number; why: string } | null = null
       if (!('error' in v)) {
         const bySeat: number[][] = []
-        dealtIn.forEach((s, i) => (bySeat[s] = v.hands[i]))
-        bad = checkPlays(plays, bySeat, n) ?? checkDrops(r, bySeat)
+        const first: number[][] = []
+        dealtIn.forEach((s, i) => ((bySeat[s] = v.hands[i]), (first[s] = v.first[i])))
+        bad = checkSwaps(r, first) ?? checkPlays(plays, bySeat, n) ?? checkDrops(r, bySeat)
       }
       if (!alive) return
       const gone = goneOf(r)
       const known = expect.current?.round === `${st.match}:${live.round}` ? expect.current.gone : null
       if (gone.length && known && (gone.length !== known.length || !gone.every((c) => known.includes(c)))) return setCheck({ ok: false, msg: 'The deal doesn’t check out: the wrong cards were left out of the pack.' })
-      const cards = 'error' in v ? undefined : v.hands.flat()
+      const cards = 'error' in v ? undefined : [...v.hands.flat(), ...swaps.flatMap((w) => w.old)]
       if (cards) expect.current = { round: `${st.match}:${live.round + 1}`, gone: [...gone, ...cards] }
       if ('error' in v) setCheck({ ok: false, msg: 'The deal doesn’t check out — the shuffle wasn’t fair.' })
       else if (bad) setCheck({ ok: false, msg: `${name(bad.s)} ${bad.why}.`, cards })
@@ -277,7 +320,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const [picked, setPicked] = useState<number | null>(null)
   useEffect(() => setPicked(null), [plays.length, deals])
   const canPlay = toPlay(live)
-  const myTurn = canPlay.includes(view) && !!myCards
+  const myTurn = canPlay.includes(view) && !!myCards && !drawing
   // where on the page the card was, so it flies to the table from there
   const handRef = useRef<HTMLDivElement>(null)
   const from = useRef<{ x: number; y: number; w: number } | null>(null)
@@ -287,6 +330,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     if (b && w) from.current = { x: b.left + b.width / 2, y: b.top + b.height / 2, w }
   }
   const pick = (k: number, el: Element) => {
+    setArm(null)
     if (picked !== k) {
       setPicked(k)
       sound('tap')
@@ -303,16 +347,31 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const iAmOut = !watching && outs.includes(view)
   // always on offer, safe or not: a button that only showed when it was would give the others' hands away
   const dropOk = myTurn && canDrop(live, view, hand.length)
-  const [dropArm, setDropArm] = useState(false)
-  useEffect(() => setDropArm(false), [plays.length, deals, live.turn])
+  // no 10 in your hand: swap all five, any time before your first card (on one device, when it's your go)
+  const lowHand = !watching && !drawing && !!myCards && plays.every((p) => p.s !== view) && noTen(hand)
+  const swapOk = lowHand && (!local || canPlay.includes(view)) ? canSwap(live, view) : false
+  /** which of the two is asking "sure?" (Cancel, a card or the table calls it off) */
+  const [armed, setArm] = useState<'drop' | 'swap' | null>(null)
+  useEffect(() => setArm((a) => (a === 'drop' ? null : a)), [plays.length, live.turn])
+  useEffect(() => setArm(null), [deals, view])
+  const dropArm = armed === 'drop' && dropOk
+  const swapArm = armed === 'swap' && swapOk === true
+  const ask = (what: 'drop' | 'swap') => {
+    setArm(what)
+    setPicked(null)
+    sound('tap')
+  }
+  const swapNow = () => {
+    if (!swapArm) return ask('swap')
+    setArm(null)
+    sound('tap')
+    leaveFrom(handRef.current?.querySelector('.sp-hand'))
+    const old = [...hand]
+    session.move<Live>((cur) => swap(cur, view, old, open ? drawFive(cur.cur) : undefined)).catch(() => {})
+  }
   const dropAllNow = () => {
-    if (!dropArm) {
-      setDropArm(true)
-      setPicked(null)
-      sound('tap')
-      return
-    }
-    setDropArm(false)
+    if (!dropArm) return ask('drop')
+    setArm(null)
     sound('tap')
     leaveFrom(handRef.current?.querySelector('.sp-hand'))
     const cards = [...hand]
@@ -344,6 +403,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   // whose pile the pointer is on (the flat table's piles are buttons of their own)
   const pileUnder = (e: MouseEvent) => ((e.target as Element).closest('button, a, .sp-mine') ? null : (pileAt.current?.(e.clientX, e.clientY) ?? null))
   const tapTable = (e: MouseEvent) => {
+    if (!(e.target as Element).closest('.sp-mine')) setArm(null)
     if ((e.target as Element).closest('.sp-pile')) return
     const s = pileUnder(e)
     if (s !== null) sound('tap')
@@ -460,6 +520,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
    * so the card for the last trick ends up on top.
    */
   const pileOf = (s: number) => {
+    if (low?.s === s) return low.old
     const own = plays.filter((p) => p.s === s && !p.x).map((p) => p.c)
     const dr = d?.s === s ? d : r.gba?.find((g) => g.s === s)
     if (!dr) return own
@@ -477,8 +538,9 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     phase: live.phase,
     seats: round3,
     names: round3.map((s) => who(s) + (outs.includes(s) ? ' · out' : '')),
+    low: low && { s: low.s, cards: low.old },
     plays: [...plays.filter((p) => !p.x).map(({ s, c }) => ({ s, c })), ...dropped],
-    left: players.map((_, s) => (s === holding || !dealtIn.includes(s) || outs.includes(s) || d?.s === s ? 0 : TRICKS - plays.filter((p) => p.s === s).length)),
+    left: players.map((_, s) => (s === holding || !dealtIn.includes(s) || outs.includes(s) || d?.s === s || low?.s === s ? 0 : TRICKS - plays.filter((p) => p.s === s).length)),
     best: best ?? (d && live.phase === 'done' ? d.cards[d.cards.length - 1] : null),
     tense: live.phase === 'play' && trickNo === TRICKS - 1,
     caught: lastGba && (gbaEnded || (caught && lifted !== gbaCount)) ? { by: lastGba.by, s: lastGba.s, c: lastGba.c } : null,
@@ -509,6 +571,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     }
     if (caught && !settled) return `${says(caught.s, 'drop', 'drops')} all…`
     if (caught && lifted !== gbaCount) return `Gba! ${mine(caught.by) ? 'Your' : `${name(caught.by)}’s`} ${cardLabel(caught.c)} catches ${noYou || caught.s !== me.seatN ? name(caught.s) : 'you'} · −3`
+    if (low) return lowPending && seenLow === lowKey ? `Waiting for ${unlockNew ? `${mine(unlockNew.next) ? 'your' : `${name(unlockNew.next)}’s`} phone` : 'the pack'}…` : `${says(low.s, 'have', 'has')} no 10 · new cards`
     const lastNote = last && canPlay.length < 3 ? ' · last trick' : ''
     if (leading && (noYou || live.turn !== me.seatN)) return `${name(live.turn)} leads${lastNote}`
     if (!leading && (noYou || !canPlay.includes(me.seatN))) return `${local ? '' : 'Waiting for '}${andList(canPlay.map(name))}${local ? ' to play' : ''}${lastNote}`
@@ -552,7 +615,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
               {dealtIn.map((at) => {
                 const p = shown.find((x) => x.s === at)
                 const won = trickStamp && p && shownWinner === p.s
-                const dropped = d?.s === at ? (live.phase === 'done' ? 'wins' : 'drops all') : r.gba?.some((g) => g.s === at) ? 'Gba' : null
+                const dropped = d?.s === at ? (live.phase === 'done' ? 'wins' : 'drops all') : r.gba?.some((g) => g.s === at) ? 'Gba' : low?.s === at ? 'No 10' : null
                 // still to play to the trick on now: their stack shows what they played before
                 const waiting = live.phase === 'play' && partial > 0 && !p && !outs.includes(at)
                 return (
@@ -579,6 +642,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         </>
       </section>
       </SparTable>
+      {low && <span className={`sp-no10${low.s === near ? '' : ' sp-no10--across'}`} key={lowKey} aria-hidden="true">No 10</span>}
       {/* a pile on the 3D table, spread out to read (the flat table's piles fan out where they are) */}
       {openPile !== null && pileOf(openPile).length > 0 && (
         <div className="sp-spread" key={openPile} role="status">
@@ -649,25 +713,39 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
           dealtIn.includes(view) ? <Backs n={TRICKS - plays.filter((p) => p.s === view).length} seat={view} name={name(view)} label /> : <div className="sp-hand sp-hand--waiting" aria-hidden="true" />
         ) : (
           <>
-            <div className="sp-hintrow">
+            <div className={`sp-hintrow${dropArm || swapOk === true ? ' sp-hintrow--ask' : ''}`}>
               <p className="sp-hint">
                 {iAmOut
                   ? 'Gba — you sit out the rest of this round'
                   : dropArm
                     ? 'If anyone can beat one, it’s Gba: −3'
-                    : myTurn
-                      ? picked !== null
+                    : swapArm
+                      ? 'Everyone will see these five'
+                      : myTurn && picked !== null
                         ? `Tap ${cardLabel(picked)} again to play it`
-                        : packNote || ' '
-                      : packNote || ' '}
+                        : swapOk === true
+                          ? 'Nothing above a 9. Swap all five?'
+                          : swapOk === 'short'
+                            ? 'No 10, but the pack is short'
+                            : packNote || ' '}
               </p>
-              {dropOk && (
+              {swapOk === true && !dropArm && (
+                <button type="button" className={`btn sp-dropbtn${swapArm ? ' btn--primary' : ''}`} onClick={swapNow}>
+                  {swapArm ? 'Swap all 5, sure?' : 'No 10'}
+                </button>
+              )}
+              {dropOk && !swapArm && (
                 <button type="button" className={`btn sp-dropbtn${dropArm ? ' btn--primary' : ''}`} onClick={dropAllNow}>
-                  {dropArm ? `Drop all ${hand.length} — sure?` : 'Drop all'}
+                  {dropArm ? `Drop all ${hand.length}, sure?` : 'Drop all'}
+                </button>
+              )}
+              {(dropArm || swapArm) && (
+                <button type="button" className="btn sp-dropbtn" onClick={() => (sound('tap'), setArm(null))}>
+                  Cancel
                 </button>
               )}
             </div>
-            <Hand key={deals} cards={iAmOut || d?.s === view ? [] : hand} legal={legal} enabled={myTurn && !dropArm} selected={picked} onPick={pick} />
+            <Hand key={`${deals}:${mySwap ? 1 : 0}`} cards={iAmOut || d?.s === view || drawing ? [] : hand} legal={legal} enabled={myTurn} selected={picked} onPick={pick} />
           </>
         )}
       </div>

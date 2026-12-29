@@ -27,6 +27,8 @@ export interface Table {
   tense: boolean
   /** Gba: the card that caught someone's drop, slapped on top of it */
   caught: { by: number; s: number; c: number } | null
+  /** No 10: the five low cards someone is showing, before they're swapped for new ones */
+  low: { s: number; cards: number[] } | null
   /** the match is over: the power comes back */
   power: boolean
   /** how many cards the pack had before this deal: fewer than all of them, and it carries on without a shuffle */
@@ -263,6 +265,8 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
   /** on their way off the table */
   let going: Piece[] = []
   let caught: Piece | null = null
+  /** a No 10 hand laid out to be seen */
+  let low: Piece[] = []
   let cur: Table | null = null
   let origin: { x: number; y: number; w: number } | null = null
   /** nothing new starts before this: the deal, and the card before, come first */
@@ -380,7 +384,7 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
 
   function step(now: number) {
     let busy = false
-    for (const d of [...down, ...backs, ...going, ...(caught ? [caught] : [])]) {
+    for (const d of [...down, ...backs, ...going, ...low, ...(caught ? [caught] : [])]) {
       const m = d.move
       if (m) {
         busy = true
@@ -486,11 +490,12 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
         same = !calm && !!before && t.pack < CARDS.length
         gold.removeFromParent()
         gold.visible = false
-        const old = [...down, ...backs, ...(caught ? [caught] : [])]
+        const old = [...down, ...backs, ...low, ...(caught ? [caught] : [])]
         old.forEach((d, i) => (calm ? scene.remove(d.g) : send(d, { p: (same ? USED : PACK).clone().setY(0.05 + i * 0.01), q: HIDDEN.clone(), size: 0.92 }, now + i * 12, 300, 0.5, null, here(d), true)))
         if (!calm) going.push(...old)
         down = []
         backs = []
+        low = []
         caught = null
         dealt = false
         packAway = 0
@@ -503,6 +508,27 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
         else if (!calm) packAway = now - 1000
       }
 
+      // a No 10 hand has been seen: off the table it goes, and five new ones come from the pack
+      const fromPack: Pose3 = { p: ASIDE.clone().setY(0.42), q: HIDDEN.clone(), size: 0.92 }
+      const DRAW = 420
+      let drew: number | null = null
+      if (low.length && (!t.low || t.low.s !== low[0].s)) {
+        const s = low[0].s
+        low.forEach((d, i) => (calm ? scene.remove(d.g) : send(d, { p: USED.clone().setY(0.05 + i * 0.01), q: HIDDEN.clone(), size: 0.92 }, now + i * 30, 340, 0.6, null, here(d), true)))
+        if (!calm) {
+          going.push(...low)
+          drew = s
+          free = Math.max(free, now + DRAW + 5 * 90 + 300)
+          if (!t.left[s])
+            for (let i = 0; i < 5; i++) {
+              const d: Piece = { g: makeCard(null), c: null, s, to: fromPack, move: null, hop: 0 }
+              send(d, { p: new THREE.Vector3((i - 2) * 0.5, 0.7, 5.2), q: HIDDEN.clone(), size: 0.92 }, now + DRAW + i * 90, 340, 0.7, 'deal', fromPack, true)
+              going.push(d)
+            }
+        }
+        low = []
+      }
+
       // what the others still hold
       for (const s of t.seats) {
         const own = backs.filter((b) => b.s === s)
@@ -511,6 +537,7 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
         while (own.length < have) own.push({ g: makeCard(null), c: null, s, to: held(t, s, 0, 1), move: null, hop: 0 })
         own.forEach((b, i) => {
           const to = held(t, s, i, have)
+          if (s === drew) return send(b, to, now + DRAW + i * 90, 340, 0.7, 'deal', fromPack)
           if (b.move && b.to.p.distanceTo(to.p) < 0.01) return
           if (calm || !b.g.position.lengthSq()) {
             b.to = to
@@ -541,6 +568,19 @@ export async function createSparScene(host: HTMLElement, onFail: () => void, onN
       // a page opened in the middle of a round finds the cards already down
       const live = !calm && before?.key === t.key
       const leaves = (s: number) => (origin || !t.left.length || s === t.seats[0] ? inHand(origin) : { ...held(t, s, 1, 3) })
+      if (t.low && !low.length) {
+        const { s, cards } = t.low
+        low = cards.map((c, i) => {
+          const d: Piece = { g: makeCard(c), c, s, to: spot(t, s, i), move: null, hop: 0 }
+          place(d, d.to)
+          if (live) {
+            const from = leaves(s)
+            send(d, d.to, Math.max(now, free) + i * 110, 380, Math.max(from.p.y, 1.8), 'slap', from)
+          }
+          return d
+        })
+        if (live) free = Math.max(now, free) + 4 * 110 + 380
+      }
       if (live)
         fresh.forEach((d, i) => {
           const hard = t.phase === 'done' && !t.caught && i === fresh.length - 1

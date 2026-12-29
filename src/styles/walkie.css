@@ -1,0 +1,79 @@
+/* ── The walkie-talkie for voice notes (match/Walkie.tsx) ──
+   A strip down the right edge that lets taps through; only the walkie-talkie itself takes them.
+   --y: how far down the screen its middle sits. --grow: which part of it stays put when it slides out bigger.
+   Its own sizes are in em, so a short phone only changes the font size. */
+.walkie { --y: 56%; --grow: 60%; position: fixed; z-index: 129; top: 0; right: 0; bottom: 0; width: 120px; overflow: hidden; pointer-events: none; }
+.walkie__btn {
+  position: absolute; top: var(--y); right: 0; width: 5.6em; height: 11.6em; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto;
+  font: 800 10px/1 "Bricolage Grotesque", system-ui, sans-serif; color: #fff0d6;
+  translate: 2.6em -50%; rotate: -5deg; transform-origin: 100% var(--grow); transition: translate .28s var(--spring, ease-out), scale .28s var(--spring, ease-out);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+.walkie__case { display: block; width: 100%; height: 100%; filter: drop-shadow(0 5px 8px #0006); pointer-events: none; }
+.walkie__btn--out { translate: -.7em -50%; scale: 1.35; }
+.walkie__btn--away { translate: 7em -50%; visibility: hidden; transition: translate .28s ease-in, visibility 0s .28s; }
+.walkie__btn:focus-visible { outline: 3px solid #1c1512; outline-offset: 2px; border-radius: 14px; }
+.walkie__body { fill: #ffc531; transition: fill .15s; }
+.walkie__key { fill: #e2371f; transform-box: fill-box; transform-origin: 50% 50%; transition: fill .15s; }
+.walkie__btn--muted .walkie__body { fill: #b9b2a6; }
+.walkie__btn--muted .walkie__key { fill: #8b8478; }
+.walkie__btn--talking .walkie__body { fill: #e2371f; }
+.walkie__btn--talking .walkie__key { fill: #fff0d6; }
+
+/* the screen: a grille at rest, then whoever's talking, the seconds left, or a word */
+.walkie__screen {
+  position: absolute; left: 1.05em; top: 3.75em; width: 3.5em; height: 2.6em; border-radius: .55em; background: #1c1512; overflow: hidden; pointer-events: none;
+  display: grid; place-items: center; align-content: center; gap: .3em; transition: left .2s, top .2s, width .2s, height .2s;
+}
+.walkie__screen > svg { width: 2em; height: 2em; }
+.walkie__grille { width: 2.4em; height: 1.5em; background: repeating-linear-gradient(#fff0d6 0 .26em, #0000 .26em .62em); }
+.walkie__btn--out .walkie__screen { left: .6em; top: 3.4em; width: 4.4em; height: 4.2em; }
+.walkie__screen b { font-size: 1.7em; }
+.walkie__screen em { font-size: 1.05em; line-height: 1.05; font-style: normal; text-align: center; max-width: 4em; }
+.walkie__wave { display: flex; gap: .3em; height: 1.3em; }
+.walkie__wave i { width: .32em; height: 100%; border-radius: .2em; background: #fff0d6; animation: walkie-wave .5s ease-in-out infinite alternate; }
+.walkie__wave i:nth-child(2) { animation-delay: -.35s; }
+.walkie__wave i:nth-child(3) { animation-delay: -.15s; }
+.walkie__wave i:nth-child(4) { animation-delay: -.45s; }
+@keyframes walkie-wave { from { transform: scaleY(.25); } }
+
+/* someone's note: their face, their name on a label, the button in their colour */
+.walkie__btn--hearing .walkie__screen { background: color-mix(in srgb, var(--who) 45%, #fff); }
+.walkie__btn--hearing .walkie__screen > svg { width: 4em; height: 4em; }
+.walkie__name {
+  position: absolute; left: .45em; top: 7.75em; width: 4.7em; padding: .16em .2em .2em; border-radius: .25em; background: #fffaf0; color: #1c1512;
+  font-size: 1em; font-weight: 700; line-height: 1.05; letter-spacing: -.02em; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+}
+.walkie__btn--hearing .walkie__key { fill: var(--who); stroke: #1c1512; stroke-width: 4; transform: translateY(15px) scale(.6); }
+.walkie__key path { stroke: none; }
+.walkie__btn--hearing:not(.walkie__btn--stuck) .walkie__key { animation: walkie-pulse .7s ease-in-out infinite alternate; }
+.walkie__btn--stuck .walkie__key { fill: #e2371f; transform: translateY(15px) scale(.68); }
+@keyframes walkie-pulse { to { transform: translateY(15px) scale(.72); } }
+.walkie__btn--hearing { animation: walkie-buzz .24s linear 3; }
+@keyframes walkie-buzz { 25% { rotate: -9deg; } 75% { rotate: -1deg; } }
+@media (prefers-reduced-motion: reduce) { .walkie__btn, .walkie__btn .walkie__key, .walkie__screen, .walkie__wave i { animation: none !important; transition: none; } }
+/* the same in words, for a screen reader */
+.walkie__says { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* short phones: a little smaller */
+@media (height < 620px) { .walkie__btn { font-size: 9px; } }
+
+/* ── How high it sits, game by game ── */
+/* a board or tiles right across: in the gap above them */
+.walkie:is([data-game="tictactoe"], [data-game="dots"]) { --y: 33%; }
+.walkie:is([data-game="othello"], [data-game="memory"]) { --y: 31%; }
+.walkie[data-game="anagram"] { --y: 40%; }
+.walkie[data-game="crossword"] { --y: 43%; }
+.walkie[data-game="battleword"] { --y: 45%; }
+.walkie[data-game="checkers"] { --y: 32%; }
+/* you tap or hold anywhere to play: up out of your thumb's way */
+.walkie:is([data-game="ring"], [data-game="hoops"], [data-game="pong"], [data-game="ampe"], [data-game="shootout"]) { --y: 38%; }
+/* below the board */
+.walkie[data-game="chess"] { --y: 74%; }
+.walkie[data-game="oware"] { --y: 72%; }
+.walkie[data-game="connect4"] { --y: 90%; --grow: 100%; }
+.walkie[data-game="battleship"] { --y: 91%; --grow: 100%; }
+/* pool: the power is on the right, so it's clipped to the left edge instead */
+.walkie[data-game="pool"] { right: auto; left: 0; transform: scaleX(-1); }
+/* (that flips it, so what's written on it is flipped back) */
+.walkie[data-game="pool"] :is(.walkie__screen > *, .walkie__name, .walkie__key path) { transform: scaleX(-1); }
+.walkie[data-game="pool"] .walkie__key path { transform-box: fill-box; transform-origin: 50% 50%; }

@@ -1,4 +1,4 @@
-import { DECK_SIZE, HAND, packWithout } from './deal'
+import { DECK_SIZE, HAND, packWithout, shuffle } from './deal'
 
 /**
  * Spar, two to four players. 35 cards (6 to Ace in four suits, without the Ace of Spades), five each, the leader plays first and
@@ -16,6 +16,9 @@ import { DECK_SIZE, HAND, packWithout } from './deal'
  * trick still to come. If nobody could take one of them off you, you win the round as the best order of
  * your cards would score. If somebody could, that's Gba: you lose 3 points and sit out the rest of the
  * round (with just one player left, they take it for 1). Online each other phone checks its own hand.
+ *
+ * No 10: dealt nothing above a 9, you can show all five and take five new ones off the pack, once a round and
+ * before your own first card. The old ones are out till the next shuffle. No swap if the pack is short.
  *
  * Online, the hands never enter the room — see deal.ts. The room holds the deck as the phones lock it,
  * the dealt cards as they unlock them, and the cards played. On one device the hands sit in `hands`.
@@ -50,6 +53,17 @@ export interface Drop {
   at: number
 }
 
+/** No 10: someone showed five low cards and took five new ones. */
+export interface Swap {
+  /** first, second… swap of the round: which five of the deck they get */
+  n: number
+  /** the five they showed */
+  old: number[]
+  /** online: the new five, as the others' phones take their locks off, and how many have */
+  cards?: string[]
+  stripped?: number
+}
+
 export interface Round {
   /** leads the first trick, and is the last phone in the deal's chain */
   leader: number
@@ -65,6 +79,10 @@ export interface Round {
   /** five cards per player in seat order, as the phones take their locks off the others' */
   dealt?: string[]
   stripped?: number
+  /** how many of the phones know the No 10 rule: a phone still on the old app would never unlock the new cards */
+  no10?: number
+  /** No 10 swaps this round, by seat (`s0`…) */
+  swaps?: Record<string, Swap>
   /** pass & play only: every hand, by seat, on this device */
   hands?: number[][]
   plays?: Play[]
@@ -142,8 +160,10 @@ export function chainOf(live: Live): number[] {
 export const goneOf = (r: Round) => (r.deck?.length === DECK_SIZE ? [] : (r.gone ?? []))
 /** how many rounds `cards` cards can give `players` */
 const roundsIn = (cards: number, players: number) => Math.floor(cards / (HAND * players))
+/** How many cards this round has taken off the pack: five each, and five more for every No 10. */
+const taken = (live: Live) => HAND * (roundSeats(live).length + swapsOf(live.cur).length)
 /** How many rounds the pack can still give after this one. */
-export const roundsLeft = (live: Live) => roundsIn(DECK_SIZE - goneOf(live.cur).length - HAND * roundSeats(live).length, seatsOf(live).length)
+export const roundsLeft = (live: Live) => roundsIn(DECK_SIZE - goneOf(live.cur).length - taken(live), seatsOf(live).length)
 /** Enough of us that every round takes a fresh pack. */
 export const oneRoundPack = (live: Live) => roundsIn(DECK_SIZE, seatsOf(live).length) < 2
 
@@ -170,8 +190,9 @@ export function postLock(live: Live, seat: number, deck: string[]): Live | undef
   const chain = chainOf(live)
   const locked = r.locked ?? 0
   if (live.phase !== 'deal' || r.dealt || chain[locked] !== seat || deck?.length !== (r.deck?.length ?? DECK_SIZE - goneOf(r).length)) return undefined
-  if (locked + 1 < chain.length) return { ...live, cur: { ...r, deck, locked: locked + 1 }, turn: chain[locked + 1] }
-  return { ...live, cur: { ...r, deck, locked: locked + 1, dealt: deck.slice(0, HAND * chain.length), stripped: 0 }, turn: chain[0] }
+  const no10 = (r.no10 ?? 0) + 1
+  if (locked + 1 < chain.length) return { ...live, cur: { ...r, deck, no10, locked: locked + 1 }, turn: chain[locked + 1] }
+  return { ...live, cur: { ...r, deck, no10, locked: locked + 1, dealt: deck.slice(0, HAND * chain.length), stripped: 0 }, turn: chain[0] }
 }
 
 /** A phone takes its lock off everyone else's cards, in its turn. After the last, play starts. */
@@ -207,6 +228,74 @@ export function shuffledHands(seats: number[], gone: number[] = []): number[][] 
 
 /** sorting a hand: by suit, then rank */
 export const byCard = (a: number, b: number) => a - b
+
+/* ── No 10 ──────────────────────────────────────────────────────────── */
+
+/** how long the five old cards lie on the table for everyone to see, at least */
+export const SWAP_MS = 2400
+
+/** This round's swaps, in the order they were made. */
+export const swapsOf = (r: Round) =>
+  Object.entries(r.swaps ?? {})
+    .map(([k, w]) => ({ s: Number(k.slice(1)), ...w }))
+    .sort((a, b) => a.n - b.n)
+/** Nothing above a 9: 6s, 7s, 8s and 9s only. */
+export const noTen = (hand: number[]) => hand.length === HAND && hand.every((c) => rankOf(c) < 4)
+
+/** The first swap whose new cards aren't all unlocked yet, for `seat` or for anyone. */
+export function swapping(live: Live, seat?: number) {
+  const need = roundSeats(live).length - 1
+  return swapsOf(live.cur).find((w) => w.cards && (w.stripped ?? 0) < need && (seat === undefined || w.s === seat))
+}
+
+/** Could `seat` still swap, if their hand is low? 'short': they could, but the pack hasn't five cards left. */
+export function canSwap(live: Live, seat: number): boolean | 'short' {
+  const r = live.cur
+  if (live.phase !== 'play' || r.drop || r.swaps?.[sk(seat)] || !roundSeats(live).includes(seat) || outOf(r).includes(seat) || playsOf(r).some((p) => p.s === seat)) return false
+  if (!r.hands && (r.no10 ?? 0) < roundSeats(live).length) return false
+  return (r.deck?.length ?? DECK_SIZE - goneOf(r).length) - taken(live) >= HAND ? true : 'short'
+}
+
+/** Show five low cards and ask for new ones. `fresh`: on one device, the new five (see `drawFive`). */
+export function swap(live: Live, seat: number, old: number[], fresh?: number[]): Live | undefined {
+  const r = live.cur
+  if (canSwap(live, seat) !== true || !noTen(old ?? []) || new Set(old).size !== HAND || old.some((c) => !Number.isInteger(c) || c < 0 || c > 35)) return undefined
+  const n = swapsOf(r).length
+  if (r.hands) {
+    if (fresh?.length !== HAND || [...old].sort(byCard).join() !== [...(r.hands[seat] ?? [])].sort(byCard).join()) return undefined
+    return { ...live, cur: { ...r, hands: r.hands.map((h, s) => (s === seat ? fresh : h)), swaps: { ...r.swaps, [sk(seat)]: { n, old } } } }
+  }
+  const at = HAND * (roundSeats(live).length + n)
+  return { ...live, cur: { ...r, swaps: { ...r.swaps, [sk(seat)]: { n, old, cards: r.deck!.slice(at, at + HAND), stripped: 0 } } } }
+}
+
+/** One device: five new cards off what's left of the pack. */
+export function drawFive(r: Round): number[] {
+  const deck = packWithout([...goneOf(r), ...(r.hands ?? []).flat(), ...swapsOf(r).flatMap((w) => w.old)])
+  return shuffle(deck).slice(0, HAND).sort(byCard)
+}
+
+/** Whose phone unlocks new cards next: everyone but their owner, in seat order. */
+export function swapTurn(live: Live): { owner: number; next: number; cards: string[]; stripped: number } | null {
+  const w = swapping(live)
+  if (!w) return null
+  const stripped = w.stripped ?? 0
+  return { owner: w.s, next: roundSeats(live).filter((s) => s !== w.s)[stripped], cards: w.cards!, stripped }
+}
+
+/** A phone takes its lock off someone's new cards, in its turn. */
+export function postSwap(live: Live, seat: number, owner: number, cards: string[]): Live | undefined {
+  const t = swapTurn(live)
+  if (live.phase !== 'play' || !t || t.next !== seat || t.owner !== owner || cards?.length !== HAND) return undefined
+  const r = live.cur
+  return { ...live, cur: { ...r, swaps: { ...r.swaps, [sk(owner)]: { ...r.swaps![sk(owner)], cards, stripped: t.stripped + 1 } } } }
+}
+
+/** With every first hand known (by seat): was each swap really their whole hand, with nothing above a 9? */
+export function checkSwaps(r: Round, first: number[][]): { s: number; why: string } | null {
+  for (const w of swapsOf(r)) if (!noTen(w.old) || [...w.old].sort(byCard).join() !== [...(first[w.s] ?? [])].sort(byCard).join()) return { s: w.s, why: 'swapped cards that weren’t their hand' }
+  return null
+}
 
 /* ── Play ───────────────────────────────────────────────────────────── */
 
@@ -245,13 +334,13 @@ function stillToPlay(seats: number[], plays: Play[], n: number): number[] {
   return seats.filter((s) => !trick.some((p) => p.s === s))
 }
 
-/** Who may play now: the leader to start a trick, then anyone who hasn't played to it yet, in any order. */
+/** Who may play now: the leader to start a trick, then anyone who hasn't played to it yet, in any order. (Nobody while their new cards are on the way.) */
 export function toPlay(live: Live): number[] {
   if (live.phase !== 'play' || live.cur.drop) return []
   const plays = playsOf(live.cur)
   const seats = roundSeats(live)
   const out = outOf(live.cur)
-  return plays.length % seats.length === 0 ? [live.turn] : stillToPlay(seats, plays, seats.length).filter((s) => !out.includes(s))
+  return (plays.length % seats.length === 0 ? [live.turn] : stillToPlay(seats, plays, seats.length).filter((s) => !out.includes(s))).filter((s) => !swapping(live, s))
 }
 
 /** Pass & play: hand the phone to any player still to play this trick. */
@@ -380,18 +469,18 @@ export function nextRound(live: Live, seen?: number[]): Live | undefined {
   const seats = seatsOf(live)
   const leader = nextSeat(seats, live.cur.winner)
   const r = live.cur
-  const all = HAND * roundSeats(live).length
+  const all = taken(live)
   const used = usedIn(live) ?? (seen && seen.length === all && laid(r).every((c) => seen.includes(c)) ? seen : null)
   const pack = !used || r.forfeitBy !== undefined ? {} : { gone: [...goneOf(r), ...used], hid: [...(r.hid ?? []), ...(r.hands ? used.filter((c) => !laid(r).includes(c)) : [])] }
   return newRound({ ...live, round: live.round + 1 }, seats, leader, pack)
 }
 
 /** Every card everyone has seen this round. */
-const laid = (r: Round) => [...new Set([...playsOf(r).map((p) => p.c), ...(r.gba ?? []).flatMap((g) => [...g.cards, g.c]), ...(r.drop?.cards ?? [])])]
+const laid = (r: Round) => [...new Set([...playsOf(r).map((p) => p.c), ...(r.gba ?? []).flatMap((g) => [...g.cards, g.c]), ...(r.drop?.cards ?? []), ...swapsOf(r).flatMap((w) => w.old)])]
 /** Every card dealt this round, if the table shows them all (on one device they're always known). */
 export function usedIn(live: Live): number[] | null {
-  const cards = live.cur.hands ? live.cur.hands.flat() : laid(live.cur)
-  return cards.length === HAND * roundSeats(live).length ? cards : null
+  const cards = live.cur.hands ? [...live.cur.hands.flat(), ...swapsOf(live.cur).flatMap((w) => w.old)] : laid(live.cur)
+  return cards.length === taken(live) ? cards : null
 }
 
 /* ── The end-of-round check ─────────────────────────────────────────── */
@@ -435,7 +524,7 @@ export const DROP_MIN = 2
 export function canDrop(live: Live, seat: number, left: number): boolean {
   const r = live.cur
   const n = roundSeats(live).length
-  return live.phase === 'play' && !r.drop && playsOf(r).length % n === 0 && live.turn === seat && !outOf(r).includes(seat) && left >= DROP_MIN
+  return live.phase === 'play' && !r.drop && !swapping(live) && playsOf(r).length % n === 0 && live.turn === seat && !outOf(r).includes(seat) && left >= DROP_MIN
 }
 
 /**

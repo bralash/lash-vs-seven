@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useLayoutEffect, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { TopBar } from '../components/TopBar'
 import type { OpsStyle } from '../components/OpsFace'
@@ -70,8 +70,18 @@ const REAL = Object.fromEntries(
       return {
         default: ({ room, me, exit }: { room: Room; me: Me; exit: { request: () => void; now: () => void } }) => {
           const live = room.startedAt !== 1000
+          // ?game=spar&show=play&low=1: that seat swaps for a No 10 after two seconds
+          const lowSeat = new URLSearchParams(location.search).get('low')
+          const [swapped, setSwapped] = useState(false)
+          useEffect(() => {
+            if (slug !== 'spar' || lowSeat === null) return
+            const t = setTimeout(() => setSwapped(true), 2000)
+            return () => clearTimeout(t)
+          }, [])
           const state = useMemo(() => ({ ...finished(room.seatCount ?? 2), ...(live && slug === 'anagram' ? { solved: {} } : {}), ...(live && slug === 'spar' ? { live: midSpar(finished(room.seatCount ?? 2).live as object, room.seatCount ?? 2) } : {}) }), [room.seatCount, live])
-          return <Match room={{ ...room, state } as Room} me={me} exit={exit} />
+          const live0 = (state as { live?: { cur: object } }).live
+          const shown = slug === 'spar' && lowSeat !== null && live0 ? { ...state, live: { ...live0, turn: 0, cur: { ...live0.cur, plays: [], ...(swapped ? { swaps: { [`s${lowSeat}`]: { n: 0, old: [2, 9, 12, 19, 28] } } } : {}) } } } : state
+          return <Match room={{ ...room, state: shown } as Room} me={me} exit={exit} />
         },
       }
     }),

@@ -276,7 +276,7 @@ export function LocalGame({
     if (!brain || !level) return
     const move = brain(state, level)
     if (!move) return
-    const t = setTimeout(() => sessionRef.current.move(move as (live: unknown) => unknown), 550 + Math.random() * 650)
+    const t = setTimeout(() => sessionRef.current.move(move as (live: unknown) => unknown), (move.wait ?? 0) + 550 + Math.random() * 650)
     return () => clearTimeout(t)
   }, [state, brain, level])
 

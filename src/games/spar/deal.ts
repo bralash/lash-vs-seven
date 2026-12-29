@@ -117,6 +117,12 @@ export function stripLocks(dealt: string[], myPos: number, myKey: string): strin
 
 const DECODE = new Map(ALL_36.map((k) => [encode(k), k]))
 
+/** No 10: take my lock off the five new cards someone else is getting. */
+export function stripAll(cards: string[], myKey: string): string[] {
+  const undo = inverse(big(myKey), P1)!
+  return cards.map((c) => hex(modpow(big(c), undo, P)))
+}
+
 /** Step 2, privately: remove my own lock from my five, once everyone else has removed theirs → card numbers. */
 export function readHand(mine: string[], myKey: string): number[] | null {
   const hand = mine.map((c) => DECODE.get(unlockWith(big(c), myKey)))
@@ -132,14 +138,17 @@ export interface DealRecord {
   keys: string[]
   /** the cards used in this pack's earlier rounds */
   gone?: number[]
+  /** No 10 swaps, in the order they were made: whose (place in seat order), and the new cards under only their lock */
+  swaps?: { pos: number; cards: string[] }[]
 }
 
 /**
  * With every key out: was the deal honest? Returns each player's hand (card numbers, in seat order),
  * or the reason it wasn't. The deck must be exactly the cards left in the pack under everyone's locks, and each
- * player's five must be the cards in those slots of the deck with only their own lock left on.
+ * player's five must be the cards in those slots of the deck with only their own lock left on. New cards from a
+ * No 10 swap are the next five after everyone's. `hands` is what each ended up with, `first` what they were dealt.
  */
-export function verifyDeal(d: DealRecord): { hands: number[][] } | { error: string } {
+export function verifyDeal(d: DealRecord): { hands: number[][]; first: number[][] } | { error: string } {
   const n = d.keys.length
   if (!d.keys.every(keyOk)) return { error: 'bad key' }
   const cards = d.deck?.length === DECK_SIZE ? CARDS : (OLD_DECKS[d.deck?.length] ?? packWithout(d.gone ?? []))
@@ -149,11 +158,22 @@ export function verifyDeal(d: DealRecord): { hands: number[][] } | { error: stri
   const full = (k: number) => hex(modpow(encode(k), all, P))
   const expect = new Set(cards.map(full))
   if (new Set(d.deck).size !== cards.length || !d.deck.every((c) => expect.has(c))) return { error: 'shuffle' }
-  const hands: number[][] = Array.from({ length: n }, () => [])
-  for (let i = 0; i < HAND * n; i++) {
-    const card = DECODE.get(unlockWith(big(d.dealt[i]), d.keys[ownerOf(i)]))
-    if (card === undefined || full(card) !== d.deck[i]) return { error: 'unlock' }
-    hands[ownerOf(i)].push(card)
+  /** the five cards from slot `at` of the deck, once their owner's lock comes off, or null if they aren't those */
+  const five = (locked: string[], at: number, owner: number) => {
+    const out = locked.map((c) => DECODE.get(unlockWith(big(c), d.keys[owner])))
+    return locked.length === HAND && out.every((k, i) => k !== undefined && full(k) === d.deck[at + i]) ? (out as number[]) : null
   }
-  return { hands }
+  const first: number[][] = []
+  for (let p = 0; p < n; p++) {
+    const got = five(d.dealt.slice(p * HAND, p * HAND + HAND), p * HAND, p)
+    if (!got) return { error: 'unlock' }
+    first.push(got)
+  }
+  const hands = [...first]
+  for (const [i, w] of (d.swaps ?? []).entries()) {
+    const got = five(w.cards, HAND * (n + i), w.pos)
+    if (!got) return { error: 'unlock' }
+    hands[w.pos] = got
+  }
+  return { hands, first }
 }

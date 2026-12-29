@@ -1,5 +1,5 @@
 import { BOT_SEAT, pick, squash, type Brain, type Level, type OpsSense } from '../../match/bot'
-import { TRICKS, canDrop, catcher, dropAll, dropOrder, matchOver, play, playable, playsOf, remaining, scoreRound, suitOf, trickWinner, type Live, type Play, type Round } from './engine'
+import { SWAP_MS, TRICKS, canDrop, canSwap, drawFive, noTen, swap, swapsOf, catcher, dropAll, dropOrder, matchOver, play, playable, playsOf, remaining, scoreRound, suitOf, trickWinner, type Live, type Play, type Round } from './engine'
 import type { SparState } from './SparMatch'
 import { packWithout } from './deal'
 
@@ -72,6 +72,9 @@ export function recalls(r: Round, level: Level): number[] {
   return gone.filter((k) => !r.hid?.includes(k) && (k * 7 + gone[0] * 3 + Math.floor(k / 9)) % 10 < MEMORY[level])
 }
 
+/** Every card she knows the other player can't be holding: the ones she remembers, and any shown for a No 10 this round. */
+const ruledOut = (r: Round, level: Level) => [...recalls(r, level), ...swapsOf(r).flatMap((w) => w.old)]
+
 /** A hand the other player could be holding, given everything `seat` has seen and remembers. */
 function guess(dealt: number[], plays: Play[], seat: Seat, known: number[]): number[] {
   const them = other(seat)
@@ -106,6 +109,12 @@ function weigh(dealt: number[], plays: Play[], seat: Seat, level: Level, known: 
 }
 export const bestCards = (dealt: number[], plays: Play[], seat: Seat, level: Level, known: number[] = []) => weigh(dealt, plays, seat, level, known).cards
 
+/**
+ * How often she takes the No 10 swap. Played out, a low hand loses about 1.2 points a round and a fresh one breaks
+ * even, however many 6s are in it, so only Easy ever forgets.
+ */
+const SWAPS: Record<Level, number> = { easy: 0.5, medium: 1, hard: 1 }
+
 /** How sure she has to be that nobody can stop her before she lays everything down. */
 const NERVE: Record<Level, number> = { easy: 0.55, medium: 0.8, hard: 0.6 }
 
@@ -117,7 +126,7 @@ export function dares(live: Live, dealt: number[], level: Level): boolean {
   const plays = playsOf(live.cur)
   const mine = remaining(dealt, plays, BOT_SEAT)
   if (!canDrop(live, BOT_SEAT, mine.length) || (level === 'easy' && Math.random() < 0.5)) return false
-  const known = recalls(live.cur, level)
+  const known = ruledOut(live.cur, level)
   let safe = 0
   const tries = 80
   for (let k = 0; k < tries; k++) if (catcher(mine, guess(dealt, plays, BOT_SEAT, known)) === null) safe++
@@ -136,10 +145,13 @@ export const sparBrain: Brain = (state, level) => {
   const plays = playsOf(live.cur)
   const options = playable(remaining(dealt, plays, BOT_SEAT), plays, 2)
   if (!options.length) return null
+  if (noTen(dealt) && canSwap(live, BOT_SEAT) === true && Math.random() < SWAPS[level]) return Object.assign((cur: Live) => swap(cur, BOT_SEAT, dealt, drawFive(cur.cur)), { wait: plays.length ? 0 : 1800 }) // (not while the cards are still being dealt)
+  // someone's five low cards are still on the table: let everyone see them, and the new ones arrive
+  const wait = swapsOf(live.cur).some((w) => !plays.some((p) => p.s === w.s)) ? SWAP_MS + 900 : 0
   // her cards against the hand you really hold are settled by the rules (engine), not by her
-  if (dares(live, dealt, level)) return (cur: Live) => dropAll(cur, BOT_SEAT, remaining(dealt, playsOf(cur.cur), BOT_SEAT), dealt, cur.cur.hands)
-  const c = Math.random() < SLIP[level] ? pick(options) : pick(bestCards(dealt, plays, BOT_SEAT, level, recalls(live.cur, level)))
-  return (cur: Live) => play(cur, BOT_SEAT, c, dealt)
+  if (dares(live, dealt, level)) return Object.assign((cur: Live) => dropAll(cur, BOT_SEAT, remaining(dealt, playsOf(cur.cur), BOT_SEAT), dealt, cur.cur.hands), { wait })
+  const c = Math.random() < SLIP[level] ? pick(options) : pick(bestCards(dealt, plays, BOT_SEAT, level, ruledOut(live.cur, level)))
+  return Object.assign((cur: Live) => play(cur, BOT_SEAT, c, dealt), { wait })
 }
 
 /**

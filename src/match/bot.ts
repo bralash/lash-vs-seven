@@ -18,8 +18,9 @@ export const levelLabel = (l: Level) => LEVELS.find((x) => x.value === l)?.label
 /**
  * Looks at the whole match state and, when it's Ops' move, returns the change to make (the same
  * kind of mutator a player's tap passes to session.move). Returns null when there's nothing to do.
+ * `wait` on it: how much longer than usual to hold off, ms, while the table shows something.
  */
-export type Brain = (state: Record<string, unknown>, level: Level) => ((live: never) => unknown) | null
+export type Brain = (state: Record<string, unknown>, level: Level) => (((live: never) => unknown) & { wait?: number }) | null
 
 /** One item from a list, at random. */
 export const pick = <T,>(xs: T[]): T => xs[Math.floor(Math.random() * xs.length)]
