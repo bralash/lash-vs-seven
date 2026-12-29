@@ -25,13 +25,14 @@ export default function DotsLab() {
 
   return (
     <main className="page">
-      <div className="dbm" style={{ paddingTop: 24 }}>
+      <div className="chm chm--room chm--day chm--lab db-desk" style={{ paddingTop: 24 }}>
         <p className="label">
           Board lab · {live.size}×{live.size} · turn {live.turn} · {[...live.lines].filter((v) => v === '.').length} lines left
           {live.result ? ` · winner ${live.result.winner}` : ''}
         </p>
-        <div className="db-stage">
+        <div className="ch-stage">
           <DotsBoard
+            key={live.size}
             live={live}
             mySeat={live.turn}
             myTurn={!live.result}

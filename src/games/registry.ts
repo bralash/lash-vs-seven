@@ -389,6 +389,7 @@ export const GAMES: GameMeta[] = [
   {
     watch: true,
     slug: 'dots',
+    threeD: true,
     tiles: 'BOXES',
     name: 'Dots & Boxes',
     blurb: 'Take turns drawing lines between dots. Close a box to claim it and go again. Most boxes wins.',
@@ -400,7 +401,7 @@ export const GAMES: GameMeta[] = [
     tagline: 'Close a box, go again · 4×4, 5×5 or 6×6',
     rules: [
       { title: 'Draw a line', body: 'On your turn, press near any gap between two dots — the nearest line lights up. Slide to change it, lift to draw it.' },
-      { title: 'Close a box', body: 'Draw the fourth side of a box and it’s yours, marked in your colour. Closing a box earns you another turn.' },
+      { title: 'Close a box', body: 'Draw the fourth side of a box and it’s yours: a little house in your colour goes up on it. Closing a box earns you another turn.' },
       { title: 'Most boxes wins', body: 'When every line is drawn, the player with more boxes wins. Even-sized boards can end in a draw.' },
       { title: 'Tip', body: 'Avoid drawing the third side of a box — that hands it to your opponent. Late in the game, count the chains.' },
     ],

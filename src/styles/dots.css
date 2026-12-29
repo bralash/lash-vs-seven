@@ -1,70 +1,20 @@
-.dbm {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 14px;
-  width: min(560px, 100%);
-  margin: 0 auto;
-  padding-bottom: 32px;
+/* Dots & Boxes: an exercise book on a school desk. The layout is the 3D room's (.chm--room .duo, in play.css): here is what's its own. */
+.db-desk { --place: #4fa9c6; --ch-tall: 1.12; --ch-room: 190px; }
+html:has(.db-desk) { --place: #4fa9c6; }
+.db-desk .ch3d::after { background: radial-gradient(ellipse 85% 75% at 50% 52%, transparent 62%, rgb(10 44 66 / .3) 100%); }
+/* presses slide to aim; never scroll or zoom the page */
+.db-desk .ch-board { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+@media (width >= 900px) {
+  .db-desk.duo:not(.chm--lab) { --ch-tall: .8; --ch-room: 140px; --ch-max: calc(100vw - 32px) !important; display: grid; grid-template: "say" auto "stage" auto / minmax(0, 1fr); gap: 6px; }
 }
-.dbm > * { width: 100%; }
+/* a phone on its side: the book on the right, everything else down the left */
+@media (width < 900px) and (orientation: landscape) and (height < 500px) {
+  .db-desk.duo:not(.chm--lab) { --ch-tall: .8; --ch-room: 76px; --ch-max: calc(100vw - 336px) !important; display: grid; grid-template: "cards stage" auto "say stage" 1fr / 290px minmax(0, 1fr); gap: 6px 12px; }
+}
 
-/* ── Boxes left + whose turn (centre of the HUD) ───────── */
-.db-turn {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 4px;
-  min-width: 84px;
-  padding: 6px 10px;
-  background: var(--board);
-  box-shadow: var(--shadow-sm);
-}
-.db-turn .label { color: var(--paper-2); font-size: 10px; }
-.db-turn--you { background: var(--hit); }
-.db-turn--you .label { color: var(--ink); }
-.db-turn--you .db-mini { animation: pulse .6s ease-in-out infinite alternate; }
-.db-mini { display: inline-block; width: 28px; height: 28px; border: 3px solid var(--ink); }
-.db-mini--0 { background: var(--lash); }
-.db-mini--1 { background: var(--seven); }
-.db-turn:not(.db-turn--you) .db-mini { border-color: var(--paper-2); }
-.db-mini--draw { border: 0; font-family: var(--display); font-size: 26px; line-height: 28px; text-align: center; color: var(--paper); }
-
-.db-status {
-  min-height: 52px;
-  display: grid;
-  place-items: center;
-  padding: 8px 14px;
-  border: var(--edge) solid var(--ink);
-  background: var(--slot);
-  font-family: var(--display);
-  font-size: clamp(20px, 5vw, 28px);
-  text-transform: uppercase;
-  text-align: center;
-}
-.db-status--you { background: var(--hit); }
-.db-status--result { animation: stamp-in .35s var(--ease-snap) both; }
-
-/* ── Board ─────────────────────────────────────────────── */
-.db-stage { display: grid; justify-items: center; }
-.db-board {
-  width: min(100% - 10px, max(260px, calc(100dvh - 330px)), 520px);
-  padding: clamp(6px, 2vw, 12px);
-  background: var(--board);
-  box-shadow: var(--shadow-lg), inset 0 0 0 3px #2b2833, inset 0 0 0 4px #0b0a0e;
-}
-.db-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  background: var(--paper);
-  /* presses slide to aim; never scroll or zoom the page */
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-.db-board--live .db-svg { cursor: pointer; }
+/* ── The flat board, where 3D can't be drawn ───────────── */
+.db-svg { display: block; width: min(100%, var(--ch-side)); height: auto; border-radius: 20px; background: #fffaf0; }
+.ch-board--live .db-svg { cursor: pointer; }
 
 .db-dot { fill: var(--ink); }
 .db-guide { stroke: rgba(18, 16, 22, .13); stroke-width: 4; stroke-dasharray: 6 9; }
@@ -97,18 +47,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .db-line--last, .db-box--new { animation: none; }
-}
-
-/* ── Results ───────────────────────────────────────────── */
-
-/* ── Phones during the match: pinned to one screen ─────── */
-@media (width < 900px) {
-  html.scroll-locked .dbm {
-    flex: 1;
-    min-height: 0;
-    padding-bottom: 0;
-    gap: 12px;
-    grid-template-rows: auto auto minmax(0, 1fr);
-  }
-  html.scroll-locked .db-stage { align-self: center; }
 }

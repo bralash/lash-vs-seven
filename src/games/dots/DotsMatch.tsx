@@ -16,7 +16,7 @@ import { useSession } from '../../match/session'
 import type { Seated } from '../../match/types'
 import { useHold } from '../../match/useHold'
 import { useOpponentAway } from '../../match/useOpponentAway'
-import { DotsBoard, Swatch } from './Board'
+import { DotsBoard } from './Board'
 import { RESULT_MS, count, freshLive, play, type Live } from './engine'
 import { dotsFeats } from './feats'
 import '../../styles/dots.css'
@@ -54,7 +54,6 @@ export function DotsMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const seats = playersBySeat(room)
   const opp = seats[me.seat === 0 ? 1 : 0]
   const score = (s: Seat) => count(live.boxes, s)
-  const left = live.boxes.split('').filter((v) => v === '.').length
 
   const over = !!live.result
   // the finished board stays up for a beat before the results take over
@@ -63,7 +62,8 @@ export function DotsMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const inMatch = !abandoned && !over
 
   useBeforeUnload(inMatch)
-  useScrollLock(inMatch)
+  // (held through the last houses, or the book would jump up the page)
+  useScrollLock(!abandoned && !showResults)
   const awaySecs = useOpponentAway(GAME, room.code, opp, inMatch)
 
   const myTurn = inMatch && !watching && live.turn === me.seat
@@ -123,25 +123,30 @@ export function DotsMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
         ? `${mover?.name ?? 'Opponent'} closed a box — again`
         : `${mover?.name ?? 'Opponent'}’s turn`
 
+  const strip = (s: Seat) => {
+    const turn = inMatch && live.turn === s
+    return (
+      <div className={`ch-strip${turn ? ' ch-strip--turn' : ''}`}>
+        <ScoreCard p={seats[s]} you={mine(s)} active={session.local && turn} turn={turn} value={score(s)} meta={COLOUR[s]} />
+      </div>
+    )
+  }
   const initials: [string, string] = [initial(seats[0]?.name, '1'), initial(seats[1]?.name, '2')]
 
   return (
-    <main className="dbm screen-in">
-      <div className="mt-hud">
-        <ScoreCard p={seats[0]} you={mine(0)} active={session.local && !live.result && live.turn === 0} turn={!live.result && live.turn === 0} value={score(0)} meta={`${COLOUR[0]} · boxes`} />
-        <div className={`db-turn${myTurn ? ' db-turn--you' : ''}`} aria-live="polite">
-          <span className="label">{over ? 'Done' : `${left} left`}</span>
-          <Swatch seat={live.result ? (live.result.winner === -1 ? null : live.result.winner) : live.turn} />
-        </div>
-        <ScoreCard p={seats[1]} you={mine(1)} active={session.local && !live.result && live.turn === 1} turn={!live.result && live.turn === 1} value={score(1)} meta={`${COLOUR[1]} · boxes`} />
+    <main className="chm chm--room chm--day duo db-desk">
+      <div className="duo-cards">
+        {strip(0)}
+        {strip(1)}
       </div>
 
-      <p className={`db-status${myTurn ? ' db-status--you' : ''}${live.result ? ' db-status--result' : ''}`} role="status">
-        {status}
+      <p className={`ch-status duo-say${myTurn ? ' ch-status--you' : ''}`} role="status">
+        <span key={status}>{status}</span>
       </p>
 
-      <div className="db-stage">
-        <DotsBoard live={live} mySeat={me.seat} myTurn={myTurn} initials={initials} onPlay={draw} />
+      <div className="ch-stage">
+        {/* another size is another book */}
+        <DotsBoard key={live.size} live={live} mySeat={me.seat} myTurn={myTurn} initials={initials} onPlay={draw} />
       </div>
 
       {awaySecs !== null && opp && (

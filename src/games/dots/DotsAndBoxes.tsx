@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
+import { preloadDesk } from './Board'
 import { dotsBrain, dotsSense } from './bot'
 import { DotsMatch, initialDotsState, sizeLabel } from './DotsMatch'
 import { SIZES } from './engine'
@@ -7,6 +9,7 @@ import { SIZES } from './engine'
 const game = gameBySlug('dots')!
 
 export function DotsAndBoxes() {
+  useEffect(preloadDesk, [])
   return (
     <Lobby
       game={game}
