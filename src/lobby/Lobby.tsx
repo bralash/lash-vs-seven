@@ -3,6 +3,7 @@ import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from 'rea
 import { PAPER } from '../components/crew/paper'
 import { PaperHead } from '../components/crew/paper/kit'
 import { HowToPlay, type RulesDemo } from '../components/HowToPlay'
+import type { Pictures } from '../components/Pictures'
 import { ArrowLeft, Copy, Rules } from '../components/Icons'
 import { TopBar } from '../components/TopBar'
 import type { GameMeta } from '../games/registry'
@@ -105,6 +106,8 @@ interface Props {
   sense?: OpsSense
   /** a walk-through shown above the rules in How to play */
   rulesDemo?: RulesDemo
+  /** How to play as moving pictures, with the written rules behind a link */
+  pictures?: Pictures
 }
 
 const FAILURE_COPY: Record<JoinFailure, string> = {
@@ -145,7 +148,7 @@ interface LeaveGuard {
 /** games played in a 3D place that fills the screen: the colour at its edges, for the phone's own bars */
 const PLACES: Record<string, string> = { chess: '#0b0705', oware: '#a8683f', checkers: '#a98f6f', battleship: '#1d6d92', connect4: '#7a4a28', spar: '#1c2752', uno: '#e3bd84', quoridor: '#b86238', ludo: '#7a4128', ring: '#58a9dc', hoops: '#5a4a86', pool: '#1f0b16', memory: '#c08a55', pong: '#1d1540', dotrush: '#e09a2c', football: '#7fc7a4', golf: '#4f9a5c', shootout: '#c9683f', ampe: '#eec38a', dots: '#4fa9c6', othello: '#6e2b2a' }
 
-export function Lobby({ game, renderGame, initialState, option, bot, sense, rulesDemo }: Props) {
+export function Lobby({ game, renderGame, initialState, option, bot, sense, rulesDemo, pictures }: Props) {
   const [params, setParams] = useSearchParams()
   const urlCode = normalizeCode(params.get('room') ?? '')
   const [inRoom, setInRoom] = useState<string | null>(null)
@@ -570,7 +573,7 @@ export function Lobby({ game, renderGame, initialState, option, bot, sense, rule
         }
       />
       {screen}
-      {showRules && game.rules && <HowToPlay rules={withFeats(game.slug, game.rules)} demo={rulesDemo} onClose={() => setShowRules(false)} />}
+      {showRules && game.rules && <HowToPlay rules={withFeats(game.slug, game.rules)} demo={rulesDemo} pictures={pictures} onClose={() => setShowRules(false)} />}
       {confirming && guard && <ConfirmLeave kind={guard.kind} other={guard.other} carryOn={guard.carryOn} stake={guard.stake} tower={guard.kind === 'local' && !!loadLocal(game.slug)?.tower && !loadLocal(game.slug)?.tower?.done} onStay={stay} onLeave={confirmLeave} />}
     </div>
   )

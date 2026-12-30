@@ -66,6 +66,8 @@ export function UnoHand({
   dealt = 0,
   landing = 0,
   onPick,
+  onNo,
+  no,
 }: {
   cards: { key: string; c: number }[]
   /** cards on their way (still being unlocked by the other phones) */
@@ -78,6 +80,10 @@ export function UnoHand({
   dealt?: number
   landing?: number
   onPick: (key: string, c: number, el: Element) => void
+  /** tapped one that can't go */
+  onNo: (key: string, c: number) => void
+  /** the one just tapped that can't go: it shakes its head */
+  no: string | null
 }) {
   const n = cards.length + pending
   // a big hand goes in two rows, so every card can still be read and tapped
@@ -102,11 +108,12 @@ export function UnoHand({
           <button
             key={key}
             type="button"
-            className={`uno-hand__card${selected === key ? ' uno-hand__card--up' : ''}${ok ? ' uno-hand__card--ok' : enabled ? ' uno-hand__card--no' : ''}`}
+            className={`uno-hand__card${selected === key ? ' uno-hand__card--up' : ''}${ok ? ' uno-hand__card--ok' : enabled ? ' uno-hand__card--no' : ''}${no === key ? ' uno-hand__card--shake' : ''}`}
             style={{ ...at(i), '--wait': `${wait.current.get(key) ?? 0}ms` } as CSSProperties}
-            disabled={!ok}
+            disabled={!enabled}
+            aria-disabled={!ok}
             aria-pressed={selected === key}
-            onClick={(e) => onPick(key, c, e.currentTarget)}
+            onClick={(e) => (ok ? onPick(key, c, e.currentTarget) : onNo(key, c))}
           >
             <UnoCard k={c} size="lg" />
           </button>

@@ -309,6 +309,18 @@ export function fits(l: Live, c: number): boolean {
 }
 
 /** which of `hand` `s` may play right now */
+/** Why card `c`, which doesn't fit, can't go on the pile now. */
+export function whyNot(l: Live, s: number, c: number): string {
+  if (l.drew === s && fits(l, c)) return 'You drew, so play that card or keep it'
+  const top = topOf(l)
+  if (top === undefined) return ''
+  if (l.owe) return kindOf(top) === 'draw2' ? 'Only a +2 or +4 can go on a +2' : 'Only a +4 can go on a +4'
+  const colour = COLOUR_NAMES[l.colour ?? 0].toLowerCase()
+  if (isWild(top)) return `Needs to be ${colour}, or a Wild`
+  const face = faceOf(top)
+  const like = kindOf(top) === 'num' ? `${face === '8' ? 'an' : 'a'} ${face}` : `a ${kindOf(top) === 'draw2' ? '+2' : FACE_NAMES[face]}`
+  return `Needs to be ${colour}, ${like} or a Wild`
+}
 export function playable(l: Live, s: number, hand: number[], drawnCard?: number | null): number[] {
   if (l.phase !== 'play' || l.turn !== s) return []
   if (l.drew === s) return drawnCard !== undefined && drawnCard !== null && fits(l, drawnCard) ? [drawnCard] : []

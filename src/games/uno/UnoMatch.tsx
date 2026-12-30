@@ -55,6 +55,7 @@ import {
   stockLeft,
   topOf,
   waitingOn,
+  whyNot,
   type Live,
   type Pile,
 } from './engine'
@@ -347,11 +348,19 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
   const [picked, setPicked] = useState<string | null>(null)
   const [wildFor, setWildFor] = useState<{ key: string; c: number } | null>(null)
   const [stuck, setStuck] = useState(false)
+  // a card that can't go was tapped: say why for a moment
+  const [no, setNo] = useState<{ key: string; why: string } | null>(null)
+  useEffect(() => {
+    if (!no) return
+    const t = setTimeout(() => setNo(null), 2800)
+    return () => clearTimeout(t)
+  }, [no])
   const plays = playsOf(g)
   useEffect(() => {
     setPicked(null)
     setWildFor(null)
     setStuck(false)
+    setNo(null)
   }, [plays.length, g.turn, g.deal, g.drew])
   const doPlay = (key: string, c: number, col?: number) => {
     setPicked(null)
@@ -363,11 +372,17 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
   const mineRef = useRef<HTMLDivElement>(null)
   const pick = (key: string, c: number, el: Element) => {
     sound('tap')
+    setNo(null)
     if (picked !== key) return setPicked(key)
     const b = el.getBoundingClientRect()
     from.current = { x: b.left + b.width / 2, y: b.top + b.height / 2, w: el.querySelector<HTMLElement>('.uno-card')?.offsetWidth ?? 70 }
     if (isWild(c)) return setWildFor({ key, c })
     doPlay(key, c)
+  }
+  const refuse = (key: string, c: number) => {
+    sound('tick')
+    setPicked(null)
+    setNo({ key, why: whyNot(g, view, c) })
   }
   const doDraw = () => {
     sound('tap')
@@ -497,7 +512,7 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
       const who = `${name(g.turn)}’s turn`
       return owe ? `${who} · +${owe} on them` : who
     }
-    if (owe) return `Stack a draw card or draw ${owe}`
+    if (owe) return `+${owe} on you`
     if (g.drew === view) return drawnCard === null ? 'Drawing…' : fits(g, drawnCard) ? 'Play it or keep it' : 'No luck — keeping it'
     return 'Your turn'
   })()
@@ -524,18 +539,23 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
   })()
 
   const canKeep = g.drew === view && myTurn && drawnCard !== null && fits(g, drawnCard)
+  // buttons take the hint's place: why a card can't go is said in the status line instead
+  const busyRow = unoNow || unoAhead || catchable !== null || canKeep
+  const says = no && busyRow ? no.why : status
   const hint = (() => {
     if (slow && blocking !== null && blocking !== undefined && (watching || blocking !== view)) return `Waiting for ${name(blocking)}’s phone…`
     if (stuck) return 'Shuffling the discards back in… try again in a moment'
     // someone else's go: what just happened
     if (!myTurn) return pending ? 'Your new cards are on their way…' : lastLine
     if (wildFor) return null
+    if (no) return no.why
     if (picked) {
       const c = cards.find((x) => x.key === picked)?.c
       return c === undefined ? null : `Tap ${cardLabel(c)} again to play it`
     }
     if (g.drew === view) return canKeep ? 'Tap it twice to play it' : null
-    return legal.length ? 'Tap a card to lift it' : owe ? `Nothing to stack · tap the deck to draw ${owe}` : 'Nothing fits · tap the deck to draw'
+    if (owe) return legal.length ? `Add ${kindOf(top!) === 'draw2' ? 'a +2 or +4' : 'a +4'} to pass it on, or draw ${owe}` : `Nothing to add · tap the deck to draw ${owe}`
+    return legal.length ? 'Tap a card to lift it' : 'Nothing fits · tap the deck to draw'
   })()
 
   // round the table from me, so the next to play sits first
@@ -591,7 +611,7 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
     <main className={`chm chm--room chm--day duo sp-night uno-beach${many ? ' sp-night--many' : ''}`}>
       {hud}
       <p className={`ch-status duo-say${myTurn && !local ? ' ch-status--you' : ''}${g.phase === 'done' ? ' sp-say--done' : ''}`} role="status">
-        {status && <span key={status}>{status}</span>}
+        {says && <span key={says}>{says}</span>}
       </p>
 
       <div className="ch-stage">
@@ -670,10 +690,10 @@ export function UnoMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchEx
                 </button>
               )}
               {/* a button already says what there is to do, and the row has to stay one line high */}
-              {hint && !(unoNow || unoAhead || catchBtn || canKeep) && <p className="sp-hint uno-hint">{hint}</p>}
+              {hint && !busyRow && <p className="sp-hint uno-hint">{hint}</p>}
             </div>
             {/* on one device it's a new hand each time the phone changes hands; otherwise the same one all deal */}
-            <UnoHand key={local ? holdKey : roundId} cards={cards} pending={pending} legal={myTurn ? legal : []} enabled={myTurn && !wildFor} selected={picked} dealt={plays.length || local ? 0 : 420} landing={open ? LANDING_MS : 0} onPick={pick} />
+            <UnoHand key={local ? holdKey : roundId} cards={cards} pending={pending} legal={myTurn ? legal : []} enabled={myTurn && !wildFor} selected={picked} dealt={plays.length || local ? 0 : 420} landing={open ? LANDING_MS : 0} onPick={pick} onNo={refuse} no={no?.key ?? null} />
             {wildFor && <ColourPick onPick={(col) => (sound('tap'), doPlay(wildFor.key, wildFor.c, col))} onCancel={() => setWildFor(null)} />}
           </>
         )}
