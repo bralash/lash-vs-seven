@@ -382,6 +382,38 @@ function anyMove(live: Live, seat: Seat, hand: number[]) {
   return hand.some((v) => colorsOf(live, seat).some((c) => toks(live, c).some((_, i) => canMove(live, c, i, v))))
 }
 
+/** Why tapping this token does nothing with `n` (the dice chosen, added up): it's yours and can't move, or theirs and can't be kicked. */
+export function whyNot(live: Live, color: Color, i: number, n: number): string {
+  const seat = live.turn
+  const pos = toks(live, color)[i]
+  if (colorsOf(live, seat).includes(color)) {
+    if (pos === HOME) return 'That one’s home'
+    if (live.done?.includes(color + i)) return 'It kicked, so it rests now'
+    if (pos === 0) return handOf(live).includes(6) ? 'Two together block the way out' : 'It needs a six to come out'
+    if (along(pos) + n > HOME) return `It needs ${HOME - pos} or less`
+    return 'Two together block the way'
+  }
+  if (pos === 0) return 'That one’s still in its yard'
+  if (pos >= COLUMN) return 'It’s safe there'
+  const abs = absOf(color, pos)
+  if (countAt(live, color, abs) >= 2) return 'Two together can’t be kicked'
+  const across = partnerOf(abs)
+  for (const c of colorsOf(live, seat))
+    for (const [k, p] of toks(live, c).entries()) {
+      if (p === HOME) continue
+      const start = absOf(c, p)
+      const back = start < 0 ? -1 : (start - n + 52) % 52
+      const reach = (canMove({ ...live, done: [] }, c, k, n) ? [absOf(c, p === 0 ? 1 : along(p) + n)] : []).concat(back < 0 ? [] : [back])
+      const land = reach.find((a) => a >= 0 && (a === abs || a === across))
+      if (land === undefined) continue
+      if (live.done?.includes(c + k)) return 'Your token has kicked already'
+      if (!mayKick(live, c, k, n)) return n === 6 ? 'A lone six can’t kick' : 'You need another token to play too'
+      if (land === back && live.went?.includes(mark(c, k, land))) return 'You passed them, so no going back'
+      if (land !== abs) return 'Someone’s in between'
+    }
+  return `${n} doesn’t reach them`
+}
+
 /** A yard token can't come out on a 6 because an opponent's blockade sits on the exit. */
 export function exitBlocked(live: Live, seat: Seat): boolean {
   return colorsOf(live, seat).some((c) => toks(live, c).includes(0) && enemyBlockadeAt(live, seat, OFFSET[c]))

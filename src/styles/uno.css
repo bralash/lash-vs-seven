@@ -252,9 +252,8 @@ html:has(.uno-beach) { --place: #e3bd84; }
 }
 
 /* ── How to play: the small table in each moving picture (howTo.tsx), 100 × 64 ── */
-.pics__art { container-type: inline-size; }
-.uno-show { position: relative; aspect-ratio: 100 / 64; border-radius: 5cqw; background: #13808c; overflow: hidden; animation: fade .35s ease both; user-select: none; }
-.uno-show > * { position: absolute; left: 0; top: 0; }
+.uno-show { background: #13808c; }
+.pshow .uno-show__uno { padding: .45em .8em .55em; background: #1c1512; color: #ffd23f; font-size: 5cqw; }
 .uno-show__card {
   --lift: 0cqw;
   --s: 1;
@@ -273,19 +272,10 @@ html:has(.uno-beach) { --place: #e3bd84; }
 .uno-show__card.is-up { --lift: -3cqw; }
 .uno-show__card.is-up .uno-card { outline: .8cqw solid #fffaf0; }
 .uno-show__card.is-dim { filter: brightness(.68); }
-.uno-show :is(.uno-show__who, .uno-show__say, .uno-show__uno) { z-index: 20; translate: calc(var(--x) * 1cqw - 50%) calc(var(--y) * 1cqw - 50%); border-radius: 99px; background: #fffaf0; color: #1c1512; font: 700 max(12px, 4cqw)/1 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -.01em; white-space: nowrap; }
-.uno-show .uno-show__who { padding: .3em .7em .4em; background: #fffaf040; color: #fffaf0; transition: background .25s, color .25s; }
-.uno-show .uno-show__who.is-turn { background: #ffd23f; color: #1c1512; }
-.uno-show .uno-show__say { padding: .4em .7em .5em; animation: uno-show-in .25s .2s ease-out backwards; }
-.uno-show .uno-show__say--big { background: #1c1512; color: #ffd23f; font-size: 6.5cqw; }
-.uno-show .uno-show__uno { padding: .45em .8em .55em; background: #1c1512; color: #ffd23f; font-size: 5cqw; }
-.uno-show__tap { z-index: 30; width: 11cqw; height: 11cqw; border: .8cqw solid #1c1512; border-radius: 50%; background: #fffaf0b0; translate: calc(var(--x) * 1cqw - 50%) calc(var(--y) * 1cqw - 50%); animation: uno-show-tap .7s ease-out both; }
-@keyframes uno-show-in { from { opacity: 0; scale: .7; } }
-@keyframes uno-show-tap { 0% { opacity: 0; scale: 1.7; } 45% { opacity: 1; scale: .85; } 100% { opacity: 0; scale: 1.15; } }
 /* a card that can't go shakes its head */
 .uno-hand__card--shake .uno-card { animation: uno-no .32s ease-in-out; }
 @keyframes uno-no { 25%, 75% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
 @media (prefers-reduced-motion: reduce) {
-  .uno-show, .uno-show__say, .uno-hand__card--shake .uno-card { animation: none; }
+  .uno-hand__card--shake .uno-card { animation: none; }
   .uno-show__card, .uno-show__card .uno-card { transition: none; }
 }

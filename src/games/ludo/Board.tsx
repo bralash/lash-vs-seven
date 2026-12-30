@@ -29,6 +29,8 @@ interface Props {
   /** yards that light up on a 6 (a token there can come out) */
   pulse: Color[]
   onToken: (c: Color, i: number) => void
+  /** tapped one that can't do anything */
+  onOther?: (c: Color, i: number) => void
 }
 
 /** Where a token stands, in board cells (centre). */
@@ -57,7 +59,7 @@ const SPREAD: [number, number][][] = [
   [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]],
 ]
 
-export function LudoBoard({ colors, bottom, tokens, pickable, rivals, pulse, onToken }: Props) {
+export function LudoBoard({ colors, bottom, tokens, pickable, rivals, pulse, onToken, onOther }: Props) {
   const a = (TURN[bottom] * Math.PI) / 180
   const cos = Math.round(Math.cos(a))
   const sin = Math.round(Math.sin(a))
@@ -87,6 +89,7 @@ export function LudoBoard({ colors, bottom, tokens, pickable, rivals, pulse, onT
   // everything tappable, where it's drawn (filled in below) — one handler on the board takes the
   // nearest, so a thumb doesn't have to land on a 15px token
   const targets: { x: number; y: number; act: () => void }[] = []
+  const others: typeof targets = []
   const yards = pulse.map((c) => {
     const [ox, oy] = YARD[c]
     const t = tokens.find((t) => t.c === c && t.pos === 0 && canPick(t))
@@ -105,13 +108,16 @@ export function LudoBoard({ colors, bottom, tokens, pickable, rivals, pulse, onT
     // a lit-up yard: anywhere in it brings a token out
     const yard = yards.find(({ box: b }) => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height)
     if (yard?.act) return yard.act()
-    let best: (typeof targets)[number] | undefined
-    let bestD = REACH
-    for (const t of targets) {
-      const d = Math.hypot(t.x - p.x, t.y - p.y)
-      if (d < bestD) [best, bestD] = [t, d]
+    const nearest = (from: typeof targets) => {
+      let best: (typeof targets)[number] | undefined
+      let bestD = REACH
+      for (const t of from) {
+        const d = Math.hypot(t.x - p.x, t.y - p.y)
+        if (d < bestD) [best, bestD] = [t, d]
+      }
+      return best
     }
-    best?.act()
+    ;(nearest(targets) ?? nearest(others))?.act()
   }
 
   return (
@@ -173,6 +179,7 @@ export function LudoBoard({ colors, bottom, tokens, pickable, rivals, pulse, onT
           const pick = rival || canPick(t)
           const r = g.length > 1 || t.pos >= HOME ? 0.3 : 0.36
           const tapId = pick ? targets.push({ x, y, act: () => onToken(t.c, t.i) }) - 1 : undefined
+          if (!pick) others.push({ x, y, act: () => onOther?.(t.c, t.i) })
           return (
             <g
               key={`${t.c}${t.i}`}

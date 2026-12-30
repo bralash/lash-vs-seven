@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import type { Pictures } from '../../components/Pictures'
+import { useMemo } from 'react'
+import { place, useSteps, type Pictures } from '../../components/Pictures'
 import { UnoBack, UnoCard } from './Cards'
 
 /*
@@ -185,43 +185,29 @@ function layOut({ cards, steps }: Show): Record<string, Placed>[] {
   })
 }
 
-const at = (x: number, y: number) => ({ '--x': x, '--y': y }) as CSSProperties
-
 function Scene({ show, playing, onLine }: { show: Show; playing: boolean; onLine: (line: number) => void }) {
-  const [t, setT] = useState({ run: 0, i: 0 })
+  const t = useSteps(show.steps, playing, onLine)
   const spots = useMemo(() => layOut(show), [show])
   const step = show.steps[t.i]
-  const line = step.line ?? 0
-  // swiped away: back to the start, ready for next time
-  useEffect(() => {
-    if (!playing) setT((x) => ({ run: x.run + 1, i: 0 }))
-  }, [playing])
-  useEffect(() => onLine(line), [line, onLine])
-  useEffect(() => {
-    if (!playing) return
-    const id = setTimeout(() => setT((x) => (x.i + 1 < show.steps.length ? { ...x, i: x.i + 1 } : { run: x.run + 1, i: 0 })), show.steps[t.i].ms)
-    return () => clearTimeout(id)
-  }, [playing, t, show])
   return (
-    // a new run is a new table, so the cards fade in afresh rather than all sliding back
-    <div className="uno-show" key={t.run}>
-      {show.deck && <span className="uno-show__card" style={at(...show.deck)}><UnoBack /></span>}
+    <div className="pshow uno-show" key={t.run}>
+      {show.deck && <span className="uno-show__card" style={place(...show.deck)}><UnoBack /></span>}
       {Object.entries(spots[t.i]).map(([key, c]) => (
         <span
           key={key}
           className={`uno-show__card${c.face ? ' is-face' : ''}${c.far ? ' is-far' : ''}${c.up ? ' is-up' : ''}${c.dim ? ' is-dim' : ''}`}
-          style={{ ...at(c.x, c.y), zIndex: c.z }}
+          style={{ ...place(c.x, c.y), zIndex: c.z }}
         >
           <UnoBack />
           <UnoCard k={c.k} named={c.named} />
         </span>
       ))}
       {Object.entries(show.who).map(([who, [x, y]]) => (
-        <span key={who} className={`uno-show__who${step.turn === who ? ' is-turn' : ''}`} style={at(x, y)}>{who}</span>
+        <span key={who} className={`pshow__who${step.turn === who ? ' is-turn' : ''}`} style={place(x, y)}>{who}</span>
       ))}
-      {step.button && <span className="uno-show__uno" style={at(82, HAND_Y)}>Uno!</span>}
-      {step.say && <span key={step.say.text} className={`uno-show__say${step.say.big ? ' uno-show__say--big' : ''}`} style={at(step.say.x, step.say.y)}>{step.say.text}</span>}
-      {step.tap && <span key={`tap${t.i}`} className="uno-show__tap" style={at(...step.tap)} />}
+      {step.button && <span className="pshow__tag uno-show__uno" style={place(82, HAND_Y)}>Uno!</span>}
+      {step.say && <span key={step.say.text} className={`pshow__say${step.say.big ? ' pshow__say--big' : ''}`} style={place(step.say.x, step.say.y)}>{step.say.text}</span>}
+      {step.tap && <span key={`tap${t.i}`} className="pshow__tap" style={place(...step.tap)} />}
     </div>
   )
 }

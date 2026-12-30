@@ -197,3 +197,26 @@ html:has(.ldt) { --place: #7a4128; }
   .ld-die--go, .ld-die--shake .ld-die__scene, .ld-die--shake::before, .ld-yard__pulse, .ld-tok__ring { animation: none !important; }
   .ld-die__cube { transition-duration: .15s; }
 }
+
+/* ── How to play: a corner of the board in each moving picture (howTo.tsx) ── */
+/* the same cream paint as the 3D board */
+.ld-show { --board: #b98f66; background: #8a5533; }
+.ld-show .ld-yard__in { fill: #fffaf0; }
+.ld-show .ld-yard__spot { fill: #f1e4cb; }
+.ld-show .ld-sq:not([fill]) { fill: #fbf3e2; }
+.ld-show [fill="#3a3644"] { fill: #ead8bb; }
+.ld-show [stroke="#3a3644"] { stroke: #ead8bb; }
+.ld-show .ld-board { width: calc(1550cqw / var(--w)); max-width: none; translate: calc((-.25 - var(--vx)) * 100cqw / var(--w)) calc((-.25 - var(--vy)) * 100cqw / var(--w)); box-shadow: none; }
+.ld-show__tok { --d: calc(74cqw / var(--w)); z-index: 5; width: var(--d); height: var(--d); border-radius: 50%; background: radial-gradient(circle, #fff8 0 26%, #0000 28%), var(--c); box-shadow: 0 0 0 calc(var(--d) * .1) #1c1512, 0 calc(var(--d) * .22) 0 #1c151266; translate: calc(var(--x) * 1cqw - 50%) calc(var(--y) * 1cqw - 50%); transition: translate .5s cubic-bezier(.3, .8, .3, 1); }
+.ld-show__tok.is-step { transition: translate var(--pace) linear; }
+.ld-show__tok.is-aim { outline: calc(var(--d) * .14) dashed #fffaf0; outline-offset: calc(var(--d) * .2); }
+.ld-show .ld-show__you { z-index: 6; padding: .2em .55em .3em; background: #ffd23f; transition: translate .5s cubic-bezier(.3, .8, .3, 1); }
+.ld-show .ld-show__you.is-step { transition: translate var(--pace) linear; }
+.pshow.ld-show > .pshow__who { background: #1c1512; color: #fffaf0; }
+.pshow.ld-show > .pshow__say { background: #1c1512; color: #ffd23f; }
+.ld-show__dice { z-index: 10; display: flex; gap: 2cqw; translate: calc(var(--x) * 1cqw - 50%) calc(var(--y) * 1cqw - 50%); }
+.ld-show__dice span { width: 12cqw; padding: 1.4cqw; border-radius: 2.6cqw; background: #fffaf0; box-shadow: 0 0 0 .7cqw #1c1512, 0 1.4cqw 0 #1c151266; color: #1c1512; }
+.ld-show__dice svg { display: block; width: 100%; fill: currentColor; }
+.ld-show__dice .is-new { animation: ld-show-roll .5s cubic-bezier(.2, .7, .25, 1.1) backwards; }
+@keyframes ld-show-roll { from { opacity: 0; transform: translateY(-6cqw) rotate(-220deg) scale(.6); } }
+@media (prefers-reduced-motion: reduce) { .ld-show__tok, .ld-show .ld-show__you { transition: none !important; } .ld-show__dice .is-new { animation: none; } }

@@ -485,3 +485,18 @@ button.tsheet__row:active { transform: scale(.97); }
   .pics__btn { min-height: 44px; }
   .pics__all { min-height: 32px; }
 }
+
+/* ── one moving picture: 100 × 64, places in --x and --y (each game adds its own table) ── */
+.pics__art { container-type: inline-size; }
+.pshow { position: relative; aspect-ratio: 100 / 64; border-radius: 5cqw; overflow: hidden; animation: fade .35s ease both; user-select: none; }
+.pshow > * { position: absolute; left: 0; top: 0; }
+.pshow > :is(.pshow__who, .pshow__say, .pshow__tag) { z-index: 20; translate: calc(var(--x) * 1cqw - 50%) calc(var(--y) * 1cqw - 50%); border-radius: 99px; background: #fffaf0; color: #1c1512; font: 700 max(12px, 4cqw)/1 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -.01em; white-space: nowrap; }
+.pshow > .pshow__who { padding: .3em .7em .4em; background: #fffaf040; color: #fffaf0; transition: background .25s, color .25s; }
+.pshow > .pshow__who.is-turn { background: #ffd23f; color: #1c1512; }
+.pshow > .pshow__say { padding: .4em .7em .5em; animation: pshow-in .25s .2s ease-out backwards; }
+.pshow > .pshow__say--big { background: #1c1512; color: #ffd23f; font-size: 6.5cqw; }
+.pshow > .pshow__tag { z-index: 21; }
+.pshow__tap { z-index: 30; width: 11cqw; height: 11cqw; border: .8cqw solid #1c1512; border-radius: 50%; background: #fffaf0b0; translate: calc(var(--x) * 1cqw - 50%) calc(var(--y) * 1cqw - 50%); animation: pshow-tap .7s ease-out both; }
+@keyframes pshow-in { from { opacity: 0; scale: .7; } }
+@keyframes pshow-tap { 0% { opacity: 0; scale: 1.7; } 45% { opacity: 1; scale: .85; } 100% { opacity: 0; scale: 1.15; } }
+@media (prefers-reduced-motion: reduce) { .pshow, .pshow__say { animation: none !important; } }

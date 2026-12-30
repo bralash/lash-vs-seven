@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 /**
  * How to play in moving pictures: swipe through a few small scenes with a line or two under each.
@@ -16,6 +16,28 @@ export interface Pictures {
   goal: string
   list: Picture[]
 }
+
+/**
+ * Plays a scene's steps over and over while it's on screen, and goes back to the start when it's swiped away.
+ * `run` changes on every time round: use it as the scene's key, so it fades in afresh instead of sliding back.
+ */
+export function useSteps(steps: { ms: number; line?: number }[], playing: boolean, onLine: (line: number) => void) {
+  const [t, setT] = useState({ run: 0, i: 0 })
+  const line = steps[t.i].line ?? 0
+  useEffect(() => {
+    if (!playing) setT((x) => ({ run: x.run + 1, i: 0 }))
+  }, [playing])
+  useEffect(() => onLine(line), [line, onLine])
+  useEffect(() => {
+    if (!playing) return
+    const id = setTimeout(() => setT((x) => (x.i + 1 < steps.length ? { ...x, i: x.i + 1 } : { run: x.run + 1, i: 0 })), steps[t.i].ms)
+    return () => clearTimeout(id)
+  }, [playing, t, steps])
+  return t
+}
+
+/** a place in the picture (100 × 64), for its `--x` and `--y` */
+export const place = (x: number, y: number) => ({ '--x': x, '--y': y }) as CSSProperties
 
 function Slide({ p, playing }: { p: Picture; playing: boolean }) {
   const [line, setLine] = useState(0)
