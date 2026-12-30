@@ -318,7 +318,17 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
 
   /* ── playing a card: tap to lift, tap again to play ── */
   const [picked, setPicked] = useState<number | null>(null)
-  useEffect(() => setPicked(null), [plays.length, deals])
+  // a card that doesn't follow suit was tapped: say why for a moment
+  const [no, setNo] = useState<number | null>(null)
+  useEffect(() => {
+    if (no === null) return
+    const t = setTimeout(() => setNo(null), 2800)
+    return () => clearTimeout(t)
+  }, [no])
+  useEffect(() => {
+    setPicked(null)
+    setNo(null)
+  }, [plays.length, deals])
   const canPlay = toPlay(live)
   const myTurn = canPlay.includes(view) && !!myCards && !drawing
   // where on the page the card was, so it flies to the table from there
@@ -331,6 +341,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   }
   const pick = (k: number, el: Element) => {
     setArm(null)
+    setNo(null)
     if (picked !== k) {
       setPicked(k)
       sound('tap')
@@ -340,6 +351,13 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     leaveFrom(el)
     const h = myCards ?? undefined
     session.move<Live>((cur) => play(cur, view, k, h)).catch(() => {})
+  }
+
+  const refuse = (k: number) => {
+    setArm(null)
+    setPicked(null)
+    setNo(k)
+    sound('tick')
   }
 
   /* ── drop all: lay every card down on your lead; Gba (−3) if anyone could take a trick ── */
@@ -721,6 +739,8 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
                     ? 'If anyone can beat one, it’s Gba: −3'
                     : swapArm
                       ? 'Everyone will see these five'
+                      : no !== null && myTurn && ledSuit !== null
+                      ? `You have ${SUIT_NAMES[ledSuit]}, so play one`
                       : myTurn && picked !== null
                         ? `Tap ${cardLabel(picked)} again to play it`
                         : swapOk === true
@@ -745,7 +765,7 @@ export function SparMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
                 </button>
               )}
             </div>
-            <Hand key={`${deals}:${mySwap ? 1 : 0}`} cards={iAmOut || d?.s === view || drawing ? [] : hand} legal={legal} enabled={myTurn} selected={picked} onPick={pick} />
+            <Hand key={`${deals}:${mySwap ? 1 : 0}`} cards={iAmOut || d?.s === view || drawing ? [] : hand} legal={legal} enabled={myTurn} selected={picked} onPick={pick} onNo={refuse} no={no} />
           </>
         )}
       </div>

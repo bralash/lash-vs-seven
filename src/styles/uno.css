@@ -251,31 +251,13 @@ html:has(.uno-beach) { --place: #e3bd84; }
   .uno-hand--two { --cw: 50px; }
 }
 
-/* ── How to play: the small table in each moving picture (howTo.tsx), 100 × 64 ── */
+/* ── How to play: the small table in each moving picture (howTo.tsx) ── */
 .uno-show { background: #13808c; }
-.pshow .uno-show__uno { padding: .45em .8em .55em; background: #1c1512; color: #ffd23f; font-size: 5cqw; }
-.uno-show__card {
-  --lift: 0cqw;
-  --s: 1;
-  width: 14cqw;
-  aspect-ratio: 5 / 7;
-  transform: translate(calc(var(--x) * 1cqw - 50%), calc(var(--y) * 1cqw - 50% + var(--lift))) scale(var(--s));
-  transition: transform .5s cubic-bezier(.3, .8, .3, 1), filter .25s;
-}
-.uno-show__card .uno-card { --w: 14cqw; position: absolute; inset: 0; backface-visibility: hidden; transition: transform .5s; box-shadow: 0 .4cqw 1.2cqw #1c151255; }
-.uno-show__card .uno-card:not(.uno-card--back) { transform: rotateY(180deg); }
-.uno-show__card.is-face .uno-card { transform: none; }
-.uno-show__card.is-face .uno-card--back { transform: rotateY(180deg); }
-.uno-show__card:not(.is-face):only-child .uno-card { transform: none; }
-.uno-show .uno-card--back { background: radial-gradient(circle at 50% 50%, #ffb12e 0 26%, #0000 27%), linear-gradient(to bottom right, #54284f 50%, #472043 50.3%); box-shadow: inset 0 0 0 .8cqw #fffaf0, 0 .4cqw 1.2cqw #1c151255; }
-.uno-show__card.is-far { --s: .62; }
-.uno-show__card.is-up { --lift: -3cqw; }
-.uno-show__card.is-up .uno-card { outline: .8cqw solid #fffaf0; }
-.uno-show__card.is-dim { filter: brightness(.68); }
+.uno-show .uno-card { --w: 14cqw; }
+.uno-show .uno-card--back { background: radial-gradient(circle at 50% 50%, #ffb12e 0 26%, #0000 27%), linear-gradient(to bottom right, #54284f 50%, #472043 50.3%); box-shadow: inset 0 0 0 .8cqw #fffaf0; }
 /* a card that can't go shakes its head */
 .uno-hand__card--shake .uno-card { animation: uno-no .32s ease-in-out; }
 @keyframes uno-no { 25%, 75% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
 @media (prefers-reduced-motion: reduce) {
   .uno-hand__card--shake .uno-card { animation: none; }
-  .uno-show__card, .uno-show__card .uno-card { transition: none; }
 }

@@ -500,3 +500,24 @@ button.tsheet__row:active { transform: scale(.97); }
 @keyframes pshow-in { from { opacity: 0; scale: .7; } }
 @keyframes pshow-tap { 0% { opacity: 0; scale: 1.7; } 45% { opacity: 1; scale: .85; } 100% { opacity: 0; scale: 1.15; } }
 @media (prefers-reduced-motion: reduce) { .pshow, .pshow__say { animation: none !important; } }
+
+/* a card game's picture (components/CardShow.tsx) */
+.cshow__card {
+  --lift: 0cqw;
+  --s: 1;
+  width: 14cqw;
+  aspect-ratio: 5 / 7;
+  transform: translate(calc(var(--x) * 1cqw - 50%), calc(var(--y) * 1cqw - 50% + var(--lift))) scale(var(--s));
+  transition: transform .5s cubic-bezier(.3, .8, .3, 1), filter .25s;
+}
+.cshow__card > span { position: absolute; inset: 0; border-radius: 1.4cqw; backface-visibility: hidden; transition: transform .5s; box-shadow: 0 .4cqw 1.2cqw #1c151255; }
+.cshow__card > .cshow__face { transform: rotateY(180deg); }
+.cshow__card.is-face > .cshow__face { transform: none; }
+.cshow__card.is-face > .cshow__back { transform: rotateY(180deg); }
+.cshow__card > span > * { display: block; width: 100%; height: 100%; }
+.cshow__card.is-far { --s: .62; }
+.cshow__card.is-up { --lift: -3cqw; }
+.cshow__card.is-up > .cshow__face { outline: .8cqw solid #ffd23f; }
+.cshow__card.is-dim { filter: brightness(.62); }
+.pshow > .cshow__button { padding: .45em .8em .55em; background: #1c1512; color: #ffd23f; font-size: 5cqw; }
+@media (prefers-reduced-motion: reduce) { .cshow__card, .cshow__card > span { transition: none; } }

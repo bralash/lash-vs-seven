@@ -1,48 +1,13 @@
-import { useMemo } from 'react'
-import { place, useSteps, type Pictures } from '../../components/Pictures'
+import { CardShow, type CardTable, type Put, type ShowCard } from '../../components/CardShow'
+import type { Pictures } from '../../components/Pictures'
 import { UnoBack, UnoCard } from './Cards'
 
-/*
- * Uno in five moving pictures. Each is a few cards on a small table and a list of steps; a step says
- * which cards move and where, and the cards slide there. Places are in hundredths of the picture's
- * width (it's 100 × 64), measured to the middle of a card.
- */
-interface Put {
-  x: number
-  y: number
-  /** face up */
-  face?: boolean
-  /** smaller, for a hand across the table */
-  far?: boolean
-  /** lifted, about to be played */
-  up?: boolean
-  dim?: boolean
-}
-interface Step {
-  ms: number
-  /** what changes for each card (by its key) */
-  put?: Record<string, Partial<Put>>
-  turn?: Who
-  /** a few words on the table */
-  say?: { text: string; x: number; y: number; big?: boolean }
-  tap?: [number, number]
-  /** the Uno! button is out */
-  button?: boolean
-  /** which of the lines under the picture this is */
-  line?: number
-}
-type Who = 'You' | 'Ama' | 'Kofi'
-interface Card extends Put {
-  /** the card's number in the pack (engine.ts) */
-  k: number
+/* Uno in five moving pictures (components/CardShow.tsx). */
+interface Card extends ShowCard {
+  /** the colour called with a Wild */
   named?: number
 }
-interface Show {
-  cards: Record<string, Card>
-  who: Partial<Record<Who, [number, number]>>
-  deck?: [number, number]
-  steps: Step[]
-}
+type Show = CardTable<Card>
 
 /** card numbers: colour (red, yellow, green, blue), then a number or 'skip' | 'reverse' | '+2' */
 const card = (colour: 0 | 1 | 2 | 3, face: number | 'skip' | 'reverse' | '+2') =>
@@ -51,6 +16,7 @@ const RED = 0, YELLOW = 1, GREEN = 2, BLUE = 3
 const WILD = 100
 
 const HAND_Y = 52
+const CALL = { text: 'Uno!', x: 82, y: HAND_Y }
 const mine = (k: number, x: number): Card => ({ k, x, y: HAND_Y, face: true })
 const theirs = (k: number, x: number): Card => ({ k, x, y: 9, far: true })
 const down = (k: number, x: number): Card => ({ k, x, y: 28, face: true })
@@ -166,53 +132,17 @@ const LAST: Show = {
   steps: [
     { ms: 1000, turn: 'You' },
     { ms: 800, turn: 'You', put: { a: { up: true } }, tap: [42, HAND_Y] },
-    { ms: 1000, turn: 'You', put: { a: onto(50) }, button: true },
-    { ms: 700, turn: 'You', button: true, tap: [82, HAND_Y] },
+    { ms: 1000, turn: 'You', put: { a: onto(50) }, button: CALL },
+    { ms: 700, turn: 'You', button: CALL, tap: [82, HAND_Y] },
     { ms: 1500, turn: 'You', say: { text: 'Uno!', x: 78, y: 28, big: true } },
     { ms: 1400, turn: 'Ama', put: { x: onto(50) } },
     { ms: 2300, turn: 'You', put: { b: onto(50) }, say: { text: 'You win!', x: 79, y: 28, big: true } },
   ],
 }
 
-type Placed = Card & { z: number }
-/** where every card is at each step: a card stays put until a step moves it, and the last moved is on top */
-function layOut({ cards, steps }: Show): Record<string, Placed>[] {
-  let now = Object.fromEntries(Object.entries(cards).map(([key, c]) => [key, { ...c, z: 0 }]))
-  return steps.map((s, i) => {
-    now = { ...now }
-    for (const [key, p] of Object.entries(s.put ?? {})) now[key] = { ...now[key], ...p, z: i + 1 }
-    return now
-  })
-}
-
-function Scene({ show, playing, onLine }: { show: Show; playing: boolean; onLine: (line: number) => void }) {
-  const t = useSteps(show.steps, playing, onLine)
-  const spots = useMemo(() => layOut(show), [show])
-  const step = show.steps[t.i]
-  return (
-    <div className="pshow uno-show" key={t.run}>
-      {show.deck && <span className="uno-show__card" style={place(...show.deck)}><UnoBack /></span>}
-      {Object.entries(spots[t.i]).map(([key, c]) => (
-        <span
-          key={key}
-          className={`uno-show__card${c.face ? ' is-face' : ''}${c.far ? ' is-far' : ''}${c.up ? ' is-up' : ''}${c.dim ? ' is-dim' : ''}`}
-          style={{ ...place(c.x, c.y), zIndex: c.z }}
-        >
-          <UnoBack />
-          <UnoCard k={c.k} named={c.named} />
-        </span>
-      ))}
-      {Object.entries(show.who).map(([who, [x, y]]) => (
-        <span key={who} className={`pshow__who${step.turn === who ? ' is-turn' : ''}`} style={place(x, y)}>{who}</span>
-      ))}
-      {step.button && <span className="pshow__tag uno-show__uno" style={place(82, HAND_Y)}>Uno!</span>}
-      {step.say && <span key={step.say.text} className={`pshow__say${step.say.big ? ' pshow__say--big' : ''}`} style={place(step.say.x, step.say.y)}>{step.say.text}</span>}
-      {step.tap && <span key={`tap${t.i}`} className="pshow__tap" style={place(...step.tap)} />}
-    </div>
-  )
-}
-
-const scene = (show: Show) => (playing: boolean, onLine: (line: number) => void) => <Scene show={show} playing={playing} onLine={onLine} />
+const scene = (show: Show) => (playing: boolean, onLine: (line: number) => void) => (
+  <CardShow show={show} className="uno-show" back={<UnoBack />} face={(c) => <UnoCard k={c.k} named={c.named} />} playing={playing} onLine={onLine} />
+)
 
 export const unoPictures: Pictures = {
   goal: 'First to finish their cards wins.',

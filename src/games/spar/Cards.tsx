@@ -31,6 +31,8 @@ export function Hand({
   enabled,
   selected,
   onPick,
+  onNo,
+  no,
 }: {
   cards: number[]
   /** cards you're allowed to play right now (following suit) */
@@ -38,6 +40,10 @@ export function Hand({
   enabled: boolean
   selected: number | null
   onPick: (k: number, el: Element) => void
+  /** tapped one that can't go */
+  onNo: (k: number) => void
+  /** the one just tapped that can't go: it shakes its head */
+  no: number | null
 }) {
   return (
     <div className="sp-hand" role="group" aria-label="Your cards">
@@ -47,11 +53,12 @@ export function Hand({
           <button
             key={k}
             type="button"
-            className={`sp-hand__card${selected === k ? ' sp-hand__card--up' : ''}${enabled && !ok ? ' sp-hand__card--no' : ''}`}
-            disabled={!ok}
+            className={`sp-hand__card${selected === k ? ' sp-hand__card--up' : ''}${enabled && !ok ? ' sp-hand__card--no' : ''}${no === k ? ' sp-hand__card--shake' : ''}`}
+            disabled={!enabled}
+            aria-disabled={!ok}
             aria-pressed={selected === k}
             style={{ '--a': i - (cards.length - 1) / 2, '--i': i } as CSSProperties}
-            onClick={(e) => onPick(k, e.currentTarget)}
+            onClick={(e) => (ok ? onPick(k, e.currentTarget) : onNo(k))}
           >
             <Card k={k} size="lg" />
           </button>

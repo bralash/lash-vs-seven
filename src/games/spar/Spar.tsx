@@ -3,6 +3,7 @@ import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
 import { sparBrain, sparSense } from './bot'
 import { TARGETS } from './engine'
+import { sparPictures } from './howTo'
 import { SparMatch, initialSparState } from './SparMatch'
 import { preloadNight } from './SparTable'
 
@@ -20,6 +21,7 @@ export function Spar() {
       }}
       bot={sparBrain}
       sense={sparSense}
+      pictures={sparPictures}
       initialState={(choice, _all, seats) => ({ ...initialSparState(Number(choice) || 10, 1, seats) })}
       renderGame={(room, me, exit) => <SparMatch room={room} me={me} exit={exit} />}
     />

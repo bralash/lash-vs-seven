@@ -396,3 +396,15 @@ html:has(.sp-night) .react__pops { top: calc(max(12px, env(safe-area-inset-top))
 
 /* ── Over the table ── */
 .sp-table__right { display: flex; align-items: center; gap: 10px; flex: none; }
+
+/* a card that can't go shakes its head */
+.sp-hand__card--shake .sp-card { animation: sp-no .32s ease-in-out; }
+@keyframes sp-no { 25%, 75% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
+@media (prefers-reduced-motion: reduce) { .sp-hand__card--shake .sp-card { animation: none; } }
+
+/* ── How to play: the small table in each moving picture (howTo.tsx) ── */
+.sp-show { background: #5a3a28; }
+.sp-show .sp-card { --w: 14cqw; border: 0; border-radius: 1.4cqw; background: #fffaf0; box-shadow: inset 0 0 0 .35cqw #a98d68; color: #1c1512; font-weight: 800; }
+.sp-show .sp-card--red { color: #d8321f; }
+.sp-show .sp-card--back { background: repeating-linear-gradient(90deg, #1c1512 0 .4cqw, #f2b632 .4cqw 1cqw, #2f7a4b 1cqw 1.7cqw, #0000 1.7cqw 3cqw), repeating-linear-gradient(0deg, #d8432a 0 1.3cqw, #e2571f 1.3cqw 2.6cqw); box-shadow: inset 0 0 0 .7cqw #fffaf0; }
+.pshow.sp-show > .pshow__say:not(.pshow__say--big) { background: #fffaf0; }
