@@ -109,7 +109,7 @@ export interface GameRow { slug: string; name: string; today: number; yesterday:
 function matchesOf(w: Wallet, since: string, now: (id: string) => string): PlayedMatch[] {
   // a room of three or four is written as everybody in it
   const rival = (r?: string) => (r?.startsWith('group:') ? 'group:' + r.slice(6).split('|').map(now).join('|') : r && now(r))
-  return Object.entries(w.paid ?? {}).map(([key, p]) => ({ key, game: key.split(':')[0], day: p?.d ?? '', won: !!p?.w, ops: !p?.r, rival: rival(p?.r), chips: p?.t ?? 0 })).filter((m) => m.day >= since)
+  return Object.entries(w.paid ?? {}).map(([key, p]) => ({ key, game: key.split(':')[0], day: p?.d ?? '', won: !!p?.w, ops: !p?.r, rival: rival(p?.r), chips: p?.t ?? 0 })).filter((m) => m.day >= since && m.chips > 0)
 }
 
 const isPlayed = (w: Wallet) => !!((w.chips ?? 0) > 0 || Object.keys(w.paid ?? {}).length || w.tower || Object.keys(w.owned ?? {}).length || w.missions)

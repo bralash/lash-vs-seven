@@ -78,6 +78,7 @@ export function useRivalry(
       const byFirst = feats && { me: feats[firstSeat], them: feats[firstSeat === 0 ? 1 : 0] }
       const stored = recordResult({ game, key: localKey(names), name: `${names[0]} & ${names[1]}`, outcome, matchId, feats: byFirst })
       countMatch({ matchId, game, startedAt })
+      payOut({ key: matchId, outcome: 'draw', local: true, startedAt })
       const r = firstSeat === 0 ? stored : flip(stored)
       // shown from player 1's side: "me" is seat 0
       return { ...describe(r, names[0], names[1], name), card: cardLine(names, [r.total.w, r.total.l]), feats: earned(r, feats, names[0], names[1], false) }
@@ -171,6 +172,7 @@ export function useRivalryMulti(
         const byFirst = feats && (aFirst ? { me: featsOf(a), them: featsOf(b) } : { me: featsOf(b), them: featsOf(a) })
         const stored = recordResult({ game, key: localKey(pair), name: `${pair[0]} & ${pair[1]}`, outcome: aFirst ? outcome(a, b) : outcome(b, a), matchId, feats: byFirst })
         countMatch({ matchId, game, startedAt })
+        payOut({ key: matchId, outcome: 'draw', local: true, startedAt })
         const r = aFirst ? stored : flip(stored)
         const shown = feats && ([featsOf(a), featsOf(b)] as [string[], string[]])
         return { ...describe(r, pair[0], pair[1], gameName), card: cardLine(pair, [r.total.w, r.total.l]), feats: earned(r, shown, pair[0], pair[1], false) }
@@ -201,8 +203,10 @@ export function useRivalryMulti(
       looks: local ? undefined : looksFor(room),
     })
     const you = local ? undefined : me.id
-    if (local) countMatch({ matchId, game, startedAt })
-    else {
+    if (local) {
+      countMatch({ matchId, game, startedAt })
+      payOut({ key: matchId, outcome: 'draw', local: true, startedAt })
+    } else {
       const mine = atTop.includes(me.seatN) ? (atTop.length === 1 ? 'win' : 'draw') : 'loss'
       payOut({ key: matchId, outcome: mine, rival: groupKey(Object.keys(members), false), streak: g.streak?.who === me.id ? g.streak.n : 0, stayed: true, startedAt: room.startedAt, moments: moments?.[me.seatN] })
       countMatch({ matchId, game, outcome: mine, look, startedAt })

@@ -13,6 +13,8 @@ import { mission } from './missions'
  * against one rival can be counted). The rules only let a player touch their own wallet and cap
  * how much one write can add. Looks only: chips buy nothing that helps anyone win.
  *
+ * Every match finished is written in the ledger, even one that pays nothing (losing to Ops, pass & play).
+ *
  * Who gets paid: online players at the end of a match, and you when you beat Ops. Pass & play pays
  * nothing (one person could play both sides), nor does watching, nor a match that ended because
  * someone left.
@@ -59,7 +61,7 @@ interface Paid {
   r?: string
   /** a win */
   w?: boolean
-  /** the total paid */
+  /** the total paid: 0 for a match that only counts as played */
   t: number
 }
 interface Wallet {
@@ -101,6 +103,8 @@ export interface Result {
   feats?: number
   /** a 3–4 player match you stayed in to the end */
   stayed?: boolean
+  /** pass & play: played, but it pays nothing */
+  local?: boolean
   /** a match against Ops, at this level */
   ops?: Level
   /** when the match started (server or device time) */
@@ -117,6 +121,7 @@ const today = (t = Date.now()) => {
 /** What a result pays, given the wallet's ledger. */
 function linesFor(r: Result, paid: Record<string, Paid>): PayLine[] {
   const day = today()
+  if (r.local) return []
   if (r.ops) {
     if (r.outcome !== 'win') return []
     return [{ label: r.ops === 'hard' ? 'Beat Ops on Hard' : 'Beat Ops', n: r.ops === 'hard' ? PAY.opsHardWin : PAY.opsWin }]
@@ -126,7 +131,7 @@ function linesFor(r: Result, paid: Record<string, Paid>): PayLine[] {
   if (r.outcome === 'win') lines.push(winsToday < RIVAL_WINS_A_DAY ? { label: 'Win', n: PAY.win } : { label: 'Win (daily limit vs them)', n: PAY.loss })
   else if (r.outcome === 'draw') lines.push({ label: 'Draw', n: PAY.draw })
   else lines.push({ label: 'Played', n: PAY.loss })
-  if (!Object.values(paid).some((p) => p.d === day)) lines.push({ label: 'First match today', n: PAY.firstToday })
+  if (!Object.values(paid).some((p) => p.d === day && p.t > 0)) lines.push({ label: 'First match today', n: PAY.firstToday })
   if (r.outcome === 'win' && (r.streak ?? 0) >= 3 && winsToday < RIVAL_WINS_A_DAY) lines.push({ label: `${r.streak} in a row`, n: PAY.streak })
   if (r.feats) lines.push({ label: r.feats === 1 ? 'Feat' : `${r.feats} feats`, n: PAY.feat * r.feats })
   if (r.stayed) lines.push({ label: 'Stayed to the end', n: PAY.stayed })
@@ -173,7 +178,6 @@ export function payOut(r: Result) {
         already = null
         lines = linesFor(r, paid)
         const total = Math.min(MAX_PAYOUT, lines.reduce((s, l) => s + l.n, 0))
-        if (!total) return
         // forget entries older than KEEP_DAYS
         const cutoff = today(Date.now() - KEEP_DAYS * 864e5)
         const kept = Object.fromEntries(Object.entries(paid).filter(([, p]) => p.d >= cutoff))
@@ -195,7 +199,7 @@ export function payOut(r: Result) {
           moments: r.moments,
         })
       if (res.committed && total) show({ key: r.key, lines, total: Math.min(MAX_PAYOUT, total), fresh: true, at })
-      else if (already) show({ key: r.key, lines: [], total: (already as Paid).t, fresh: false, at })
+      else if (already && (already as Paid).t) show({ key: r.key, lines: [], total: (already as Paid).t, fresh: false, at })
     })
     .catch(() => {})
 }
