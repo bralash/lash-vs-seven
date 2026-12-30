@@ -3,6 +3,7 @@ import { Lobby } from '../../lobby/Lobby'
 import { gameBySlug } from '../registry'
 import { preloadPool } from './Board'
 import { poolSense } from './bot'
+import { poolPictures } from './howTo'
 import { PoolMatch, initialPoolState } from './PoolMatch'
 
 const game = gameBySlug('pool')!
@@ -24,6 +25,7 @@ export function Pool() {
       }}
       initialState={(choice) => ({ ...initialPoolState(Number(choice ?? 2)) })}
       sense={poolSense}
+      pictures={poolPictures}
       renderGame={(room, me, exit) => <PoolMatch room={room} me={me} exit={exit} />}
     />
   )

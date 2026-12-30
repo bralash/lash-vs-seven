@@ -212,3 +212,21 @@ html:has(.poolm-spot) .play .topbar .icon-btn { background: #fffaf0eb; }
   .poolm-side { grid-template-rows: 52px 1fr 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .poolm-spot > canvas, .poolm-rack .in { animation: none; } }
+
+/* ── How to play: part of the flat table in each moving picture (howTo.tsx), in table widths ── */
+.pl-show { background: #2a1220; }
+.pl-show > .poolm-flat {
+  inset: auto;
+  left: calc(var(--vx) / var(--w) * -100cqw);
+  top: calc(var(--vy) / var(--w) * -100cqw);
+  width: calc(var(--tw) / var(--w) * 100cqw);
+  height: auto;
+  filter: none;
+}
+.pl-show .poolm-guide line { stroke-width: 2.4; }
+.pl-show__ring { z-index: 5; width: 6.8cqw; height: 6.8cqw; border: .8cqw solid #ffd23f; border-radius: 50%; translate: calc(var(--x) * 1cqw - 50%) calc(var(--y) * 1cqw - 50%); }
+.pl-show__finger { position: absolute; z-index: 30; width: 9cqw; height: 9cqw; border: .8cqw solid #1c1512; border-radius: 50%; background: #fffaf0a0; }
+.pl-show > .pl-show__finger { translate: calc(var(--x) * 1cqw - 50%) calc(var(--y) * 1cqw - 50%); }
+.pl-show > .pl-show__side { left: auto; right: 0; width: 14cqw; height: 100%; padding: 3cqw 2.5cqw; background: #1d2433; }
+.pl-show__side > .poolm-power { display: block; height: 100%; }
+.pl-show__side > .pl-show__finger { left: 50%; translate: -50% -50%; }

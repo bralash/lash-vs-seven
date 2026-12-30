@@ -92,6 +92,12 @@ export function canPlace(l: Live, x: number, y: number) {
   return true
 }
 
+/** Why it can't go there, in a few words (null: it can, or it's off the table). */
+export function whyNotThere(l: Live, x: number, y: number): string | null {
+  if (!l.inHand || canPlace(l, x, y) || x < R || x > WIDTH - R || y < R || y > LENGTH - R) return null
+  return l.inHand === 'kitchen' && y < HEAD_Y ? 'It stays behind the line for the break' : 'Not on top of another ball'
+}
+
 export interface Play {
   /** where the cue ball was put, when it was in hand */
   cueAt?: { x: number; y: number } | null
@@ -143,7 +149,7 @@ export function playShot(l: Live, by: Seat, shot: Shot, name: (s: Seat) => strin
       // (the shot is kept, so every screen still plays it out before the balls go back in the rack)
       return { ...freshLive(other(by), l.frame, l.scores, l.history), shot: played, says: `${who}’s break was too soft (${railed} to a cushion): racked again, ${name(other(by))} breaks` }
     }
-    if (scratch) return { ...base, ...fouls, pos, broken: true, turn: other(by), inHand: 'anywhere', foul: true, says: `${who} scratches on the break · ball in hand` }
+    if (scratch) return { ...base, ...fouls, pos, broken: true, turn: other(by), inHand: 'anywhere', foul: true, says: `${who} pots the white ball on the break` }
     const again = objects.length > 0
     const says = objects.length ? `${who} pots ${objects.length === 1 ? 'one' : objects.length} on the break` : eight ? 'The 8 goes down on the break and comes back up' : 'Nothing down off the break'
     return { ...base, pos, broken: true, turn: again ? by : other(by), says }
@@ -155,12 +161,12 @@ export function playShot(l: Live, by: Seat, shot: Shot, name: (s: Seat) => strin
   const firstTouch = out.events.find((e) => e.k === 'ball' && e.a === 0)
   const railAfter = !!firstTouch && (potted.some((n) => n !== 0) || out.events.some((e) => e.k === 'cushion' && e.t >= firstTouch.t))
   let foul: string | null = null
-  if (scratch) foul = `${who} scratches`
+  if (scratch) foul = `${who} pots the white ball`
   else if (out.first === null) foul = `${who} misses everything`
   else if (!eightUp && out.first === 8) foul = `${who} hits the 8 first`
   else if (groups && !eightUp && groupOf(out.first) !== mine) foul = `${who} hits ${groupName(groups[other(by)]).toLowerCase()} first`
   else if (eightUp && out.first !== 8) foul = `${who} misses the 8`
-  else if (!railAfter) foul = `${who}: nothing reaches a cushion`
+  else if (!railAfter) foul = `${who}’s shot was too soft`
 
   /* the 8 */
   if (eight) {
@@ -169,7 +175,7 @@ export function playShot(l: Live, by: Seat, shot: Shot, name: (s: Seat) => strin
     let why: string
     let won = false
     if (!eightUp) why = `${who} pots the 8 too soon`
-    else if (scratch) why = `${who} scratches on the 8`
+    else if (scratch) why = `${who} pots the white ball with the 8`
     else if (foul) why = `${foul} and the 8 goes down`
     else if (into !== play.call) why = `${who} pots the 8 in the wrong pocket`
     else ((why = `${who} pots the 8`), (won = true))
@@ -185,7 +191,7 @@ export function playShot(l: Live, by: Seat, shot: Shot, name: (s: Seat) => strin
     return { ...base, ...(scratch || foul ? fouls : {}), pos, says: why, groups, scores, result: { winner, why }, history: [...(l.history ?? []), frame] }
   }
 
-  if (foul) return { ...base, ...fouls, pos, groups, turn: other(by), inHand: 'anywhere', foul: true, says: `${foul} · ball in hand` }
+  if (foul) return { ...base, ...fouls, pos, groups, turn: other(by), inHand: 'anywhere', foul: true, says: foul }
 
   /* a clean shot: an open table goes to whoever pots only one kind */
   if (!groups && objects.length) {

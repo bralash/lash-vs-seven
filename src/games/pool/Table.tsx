@@ -22,6 +22,8 @@ const S = 300;
 const RAIL = 26;
 const VW = WIDTH * S + RAIL * 2;
 const VH = LENGTH * S + RAIL * 2;
+/** the whole drawing, frame and all, in table widths (howTo.tsx looks at parts of it) */
+export const TABLE_BOX = { x: -RAIL / S, y: -RAIL / S, w: VW / S };
 const X = (x: number) => RAIL + x * S;
 const Y = (y: number) => RAIL + y * S;
 const CUSHION = 7;

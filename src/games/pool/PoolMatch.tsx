@@ -23,7 +23,7 @@ import { PoolBoard, type BoardHandle } from './Board'
 import { useLying } from '../../match/useLying'
 import { Rack } from './Rack'
 import { STICK_LEN, standOff, type Sink, type View } from './ways'
-import { RESULT_MS, canPlace, freshLive, groupName, nextFrame, onEight, playShot, type Live } from './rules'
+import { RESULT_MS, canPlace, freshLive, groupName, nextFrame, onEight, playShot, whyNotThere, type Live } from './rules'
 import { poolFeats } from './feats'
 import '../../styles/pool.css'
 
@@ -167,8 +167,14 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   /** where on the cue ball you hit it: x left (−) / right (+), y draw (−) / follow (+), inside a circle of 1 */
   const [spin, setSpin] = useState({ x: 0, y: 0 })
   const [spinOpen, setSpinOpen] = useState(false)
-  /** when you tried to shoot at the 8 without calling a pocket (the hint shakes) */
-  const [noCall, setNoCall] = useState(0)
+  /** you tried something that can't be done: why, in the hint's place for a moment */
+  const [why, setWhy] = useState<{ text: string; n: number } | null>(null)
+  useEffect(() => {
+    if (!why) return
+    const t = setTimeout(() => setWhy(null), 2800)
+    return () => clearTimeout(t)
+  }, [why])
+  const refuse = (text: string) => setWhy({ text, n: Date.now() })
   /** ball in hand: where you've put the cue ball (until you shoot) */
   const [placed, setPlaced] = useState<{ x: number; y: number } | null>(null)
   /** on the 8: the pocket you've called (until you shoot) */
@@ -179,6 +185,7 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     setPlaced(null)
     setCalled(null)
     setPower(0)
+    setWhy(null)
   }, [shotKey])
   const inHand = myTurn && live.inHand ? live.inHand : null
   const eightUp = myTurn && live.broken && onEight(live, live.turn)
@@ -245,6 +252,8 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   const grip = useRef<null | 'aim' | 'stick' | 'place'>(null)
   const onTableDown = (e: ReactPointerEvent) => {
     const t = toTable(e)
+    // (online) the other player's shot
+    if (inMatch && !watching && !rolling && !live.result && !myTurn) return refuse(`Wait for ${name(live.turn)} to shoot`)
     if (!myTurn || !t) return
     // on the 8: tap a pocket to call it
     if (eightUp) {
@@ -257,7 +266,11 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     }
     e.currentTarget.setPointerCapture?.(e.pointerId)
     grip.current = inHand && Math.hypot(t.x - cue.x, t.y - cue.y) < R * 3 ? 'place' : onStick(t) ? 'stick' : 'aim'
-    if (grip.current === 'aim') aimAt(t)
+    if (grip.current === 'aim') {
+      // people try to drag the white ball: it only moves when it's in hand
+      if (Math.hypot(t.x - cue.x, t.y - cue.y) < R * 1.5) refuse('Touch where you want it to go')
+      aimAt(t)
+    }
   }
   const onTableMove = (e: ReactPointerEvent) => {
     const t = toTable(e)
@@ -265,7 +278,13 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     if (grip.current === 'aim') return aimAt(t)
     // ball in hand: the cue ball follows your finger wherever it's allowed to go
     if (grip.current === 'place') {
-      if (canPlace(live, t.x, t.y)) setPlaced({ x: t.x, y: t.y })
+      if (canPlace(live, t.x, t.y)) {
+        setPlaced({ x: t.x, y: t.y })
+        if (why) setWhy(null)
+      } else {
+        const text = whyNotThere(live, t.x, t.y)
+        if (text && text !== why?.text) refuse(text)
+      }
       return
     }
     // the cue points from your finger through the ball
@@ -290,22 +309,25 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   }
 
   // the power cue beside the table: pull it down, let go to strike (push it back up to call it off)
-  const pull = useRef<{ y0: number; h: number; power: number } | null>(null)
+  const pull = useRef<{ y0: number; h: number; power: number; most: number } | null>(null)
   const powerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!myTurn) return
     e.currentTarget.setPointerCapture?.(e.pointerId)
-    pull.current = { y0: e.clientY, h: e.currentTarget.getBoundingClientRect().height, power: 0 }
+    pull.current = { y0: e.clientY, h: e.currentTarget.getBoundingClientRect().height, power: 0, most: 0 }
   }
   const powerMove = (e: ReactPointerEvent) => {
     const p = pull.current
     if (!p) return
     p.power = Math.max(0, Math.min(1, (e.clientY - p.y0) / (p.h * 0.72)))
+    p.most = Math.max(p.most, p.power)
     setPower(p.power)
   }
   const powerUp = () => {
     const p = pull.current
     pull.current = null
     // (the cue stays drawn back until the shot comes in and it goes through)
+    // a tap doesn't shoot (pulled and pushed back up is calling it off)
+    if (p && p.most < 0.03) refuse('Pull the cue down, then let go')
     if (!p || p.power < 0.03 || !shoot(p.power)) setPower(0)
   }
 
@@ -313,7 +335,7 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
     if (!myTurn) return false
     if (eightUp && call === null) {
       sound('error')
-      setNoCall(Date.now())
+      refuse('First tap the pocket you’ll sink the 8 in')
       return false
     }
     const play = { cueAt: inHand && placed ? placed : null, call }
@@ -368,13 +390,15 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
   /** what to do now, while it matters: put the cue ball down, call the 8, or wait for the other player */
   const hint = rolling || live.result
     ? null
+    : why
+    ? why.text
     : inHand === 'kitchen'
-      ? 'Drag the cue ball behind the line'
+      ? 'Drag the white ball, then break'
       : inHand
-        ? 'Ball in hand · drag it anywhere'
+        ? 'Drag the white ball anywhere, then shoot'
         : eightUp
           ? call === null
-            ? 'On the 8 · tap a pocket to call it'
+            ? 'Tap the pocket you’ll sink the 8 in'
             : `Called ${POCKET_NAMES[lying ? 1 : 0][call]} · tap to change`
           : !myTurn && !session.local && !watching
             ? `${name(live.turn)} is lining up a shot`
@@ -400,7 +424,7 @@ export function PoolMatch({ room, me, exit }: { room: Room; me: Me; exit: MatchE
             </p>
           )}
           {hint && (
-            <p key={`${hint}:${noCall}`} className={`poolm-hint${noCall ? ' poolm-hint--nudge' : ''}`} role="status">
+            <p key={`${hint}:${why?.n ?? 0}`} className={`poolm-hint${why ? ' poolm-hint--nudge' : ''}`} role="status">
               {hint}
             </p>
           )}
