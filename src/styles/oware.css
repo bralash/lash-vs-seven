@@ -47,8 +47,8 @@
   transition: background .15s, transform .15s var(--ease-snap);
   container-type: inline-size; /* numbers scale with the pit */
 }
-.ow-pit:disabled { cursor: default; }
-.ow-board--live .ow-pit:disabled { opacity: .55; }
+.ow-pit[aria-disabled="true"] { cursor: default; }
+.ow-board--live .ow-pit[aria-disabled="true"] { opacity: .55; }
 .ow-pit--legal { cursor: pointer; background: #fff6d6; box-shadow: inset 0 0 0 3px var(--hit), inset 0 -3px 0 var(--hit-deep); }
 @media (hover: hover) {
   .ow-pit--legal:hover { transform: translateY(-3px); background: var(--hit); }
@@ -115,15 +115,20 @@ html.is-fullscreen .ow-board { width: min(100% - 10px, calc((100dvh - 300px) * 2
 
 /* ── Phones during the match: pinned to one screen ─────── */
 
-/* ── How to play: the walk-through ─────────────────────── */
-.ow-pit--hint { animation: ow-hint .5s ease-in-out infinite alternate; background: var(--hit); }
-@keyframes ow-hint { to { transform: translateY(-4px); } }
-.ow-demo { display: grid; gap: 12px; margin: 0; padding: 14px; background: var(--paper-2); border: var(--edge) solid var(--ink); }
-.ow-demo .ow-board { width: 100%; }
-.ow-demo__score { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
-.ow-demo__who--0 { color: var(--lash); }
-.ow-demo__who--1 { color: var(--seven); }
-.ow-demo__cap { display: flex; gap: 10px; align-items: baseline; min-height: 3.6em; font-size: 15px; line-height: 1.35; }
-.ow-demo__step { flex: none; font-family: var(--mono); font-size: 11px; font-weight: 500; opacity: .6; }
-.ow-demo__replay { justify-self: center; }
-@media (prefers-reduced-motion: reduce) { .ow-pit--hint { animation: none; } }
+/* why that pit can't be sown */
+.ow-no { display: inline-block; animation: ow-no .32s ease-in-out; }
+@keyframes ow-no { 25%, 75% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
+
+/* ── How to play: the small board in each moving picture (howTo.tsx) ── */
+.ow-show { background: #c9854f; }
+.ow-show__board { left: 2.5cqw !important; top: 13cqw !important; width: 95cqw; height: 38cqw; border-radius: 6cqw; background: linear-gradient(#a8622f, #8f4e24); box-shadow: 0 1cqw 0 #6b3716, 0 1.8cqw 3cqw #3b1c0a66; }
+.ow-show__pit, .ow-show__seed, .ow-show__n { translate: calc(var(--x) * 1cqw - 50%) calc(var(--y) * 1cqw - 50%); }
+.ow-show__pit { width: 13.4cqw; height: 13.4cqw; border-radius: 50%; background: radial-gradient(circle at 50% 62%, #6d3b1b, #4a2510 75%); transition: box-shadow .2s; }
+.ow-show__pit--store { width: 11.5cqw; height: 11.5cqw; background: radial-gradient(circle at 50% 60%, #8a5a26, #5f3a15 62%, #d79c50 64%); }
+.ow-show__pit.is-on { box-shadow: 0 0 0 .9cqw #ffd23f; }
+.ow-show__pit.is-won { box-shadow: 0 0 0 1.1cqw #ff6f3c; }
+.ow-show__seed { z-index: 5; width: 3.3cqw; height: 3.3cqw; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #fff, #c9cdbd 45%, #8e9685); box-shadow: 0 .3cqw .6cqw #0008; transition: translate .38s cubic-bezier(.4, .1, .3, 1), opacity .2s; }
+.ow-show__seed.is-dim { opacity: .38; }
+.ow-show__n { z-index: 6; display: grid; place-items: center; min-width: 5.4cqw; height: 5.4cqw; border-radius: 99px; background: #2a1408; color: #fff3da; font: 700 max(10px, 3.6cqw)/1 "Bricolage Grotesque", system-ui, sans-serif; }
+.ow-show__n--store { background: none; color: #2a1408; font-size: 5.6cqw; }
+@media (prefers-reduced-motion: reduce) { .ow-no { animation: none; } .ow-show__seed { transition: none; } }

@@ -207,7 +207,7 @@ html:has(.lobby.play .ch3d__canvas) body::before { content: ''; position: fixed;
 .play .ow-board { background: #6b3f22; }
 .play .ow-pit { border-radius: 18px; background: #e8c79a; box-shadow: inset 0 4px 0 #1c151226; }
 .play .ow-pit--legal { background: #fff0d2; box-shadow: inset 0 0 0 3px #ffc531; }
-.play :is(.ow-pit--legal:hover, .ow-pit--lit, .ow-pit--hint) { background: #ffd23f; }
+.play :is(.ow-pit--legal:hover, .ow-pit--lit) { background: #ffd23f; }
 .play .ow-row::before { border-radius: 9px; }
 /* quoridor */
 /* memory */

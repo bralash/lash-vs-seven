@@ -84,6 +84,21 @@ export function legalMoves(pits: number[], seat: Seat): number[] {
   return mine.filter((i) => sum(sow(pits, i, seat).pits, other) > 0)
 }
 
+/** Why this seat can't sow from `pit` now: it's the other row, it's empty, or it wouldn't reach a side with no seeds. */
+export function whyNot(pits: number[], seat: Seat, pit: number): 'theirs' | 'empty' | 'feed' | null {
+  if (owner(pit) !== seat) return 'theirs'
+  if (!pits[pit]) return 'empty'
+  return legalMoves(pits, seat).includes(pit) ? null : 'feed'
+}
+
+/** The last move would have taken every seed the other side had, so it took none. */
+export function tookNone({ last }: Live): boolean {
+  if (!last || last.took?.length) return false
+  const { pits } = sow(last.before, last.pit, last.seat)
+  const end = sowPath(last.pit, last.before[last.pit]).at(-1)!
+  return owner(end) !== last.seat && (pits[end] === 2 || pits[end] === 3)
+}
+
 /** One move — a pure function of the position, used inside the database transaction. */
 export function play(live: Live, seat: Seat, pit: number): Live | undefined {
   if (live.result || live.turn !== seat || !legalMoves(live.pits, seat).includes(pit)) return undefined

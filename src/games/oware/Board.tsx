@@ -6,14 +6,6 @@ import { legalMoves, sideOf, sowPath, type Live } from './engine'
 const seedMs = (count: number) => Math.max(95, 215 - count * 8)
 const TAKE_MS = 650
 
-/** How long the last move takes to play out on screen (results wait for it). */
-export function sowMs(live: Live) {
-  const l = live.last
-  if (!l) return 0
-  const n = l.before[l.pit]
-  return (n + 1) * seedMs(n) + ((l.took ?? []).length ? TAKE_MS + 300 : 0)
-}
-
 export interface Sowing {
   /** what each pit shows right now (mid-animation, or the real position) */
   pits: number[]
@@ -118,7 +110,7 @@ export function useSowing(live: Live, onSeed?: () => void, onTake?: () => void):
     const fresh = live.moves < seen.current
     seen.current = live.moves
     if (!live.last || fresh) {
-      // a new match, or one move of How to play after another: just the position
+      // a new match: just the position
       stop()
       if (!live.last) setView(still(live))
       else show(live)
@@ -143,15 +135,15 @@ interface Props {
   /** the seat allowed to sow now, or null */
   active: Seat | null
   onSow: (pit: number) => void
-  /** a pit to point at (How to play's walk-through) */
-  hint?: number | null
+  /** tapped one that can't be sown now */
+  onNo: (pit: number) => void
 }
 
 /**
  * Two rows of six pits. Sowing runs counter-clockwise: along the bottom row left to right, then
  * back along the top row right to left. Pits show their seeds (or a number once there are lots).
  */
-export function OwareBoard({ live, view, bottom, active, onSow, hint }: Props) {
+export function OwareBoard({ live, view, bottom, active, onSow, onNo }: Props) {
   const top = (1 - bottom) as Seat
   const legal = new Set(active !== null && !view.busy ? legalMoves(live.pits, active) : [])
   const rows: [Seat, number[]][] = [
@@ -176,7 +168,6 @@ export function OwareBoard({ live, view, bottom, active, onSow, hint }: Props) {
                 className={[
                   'ow-pit',
                   can && 'ow-pit--legal',
-                  hint === i && 'ow-pit--hint',
                   view.from === i && 'ow-pit--from',
                   view.lit === i && 'ow-pit--lit',
                   taking.has(i) && `ow-pit--take ow-pit--take-${view.last?.seat ?? 0}`,
@@ -184,8 +175,9 @@ export function OwareBoard({ live, view, bottom, active, onSow, hint }: Props) {
                 ]
                   .filter(Boolean)
                   .join(' ')}
-                onClick={() => can && onSow(i)}
-                disabled={!can}
+                onClick={() => (can ? onSow(i) : onNo(i))}
+                aria-disabled={!can}
+                tabIndex={can ? undefined : -1}
                 aria-label={`${n} seed${n === 1 ? '' : 's'}${can ? ', sow from here' : ''}`}
               >
                 <Seeds n={n} />

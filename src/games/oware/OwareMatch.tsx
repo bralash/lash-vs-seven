@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSound } from '../../lib/sound'
 import { useBeforeUnload } from '../../lib/useBeforeUnload'
 import { useScrollLock } from '../../lib/useScrollLock'
@@ -20,7 +20,7 @@ import { useOpponentAway } from '../../match/useOpponentAway'
 import { useSowing } from './Board'
 import { OwareTable } from './Table'
 import { owareFeats } from './feats'
-import { TO_WIN, freshLive, play, sideOf, type Live } from './engine'
+import { TO_WIN, freshLive, play, sideOf, tookNone, whyNot, type Live } from './engine'
 import '../../styles/oware.css'
 
 const GAME = 'oware'
@@ -79,6 +79,15 @@ export function OwareMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
     session.move<Live>((cur) => play(cur, mover, pit)).catch(() => {})
   }
 
+  // a pit that can't be sown was tapped: say why for a moment
+  const [no, setNo] = useState<{ text: string; n: number } | null>(null)
+  useEffect(() => setNo(null), [live.moves])
+  useEffect(() => {
+    if (!no) return
+    const t = setTimeout(() => setNo(null), 2800)
+    return () => clearTimeout(t)
+  }, [no])
+
   // a cheer (or not) when the game ends, once the last seed is down
   const ended = useRef(over)
   useEffect(() => {
@@ -130,6 +139,25 @@ export function OwareMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
   // online your row sits along the bottom; on one device (or watching) seat 0 sits at the bottom, seat 1 across the table
   const bottom: Seat = session.local || watching ? 0 : me.seat
 
+  const refuse = (pit: number) => {
+    if (!inMatch || watching || view.busy) return
+    const them = name((1 - live.turn) as Seat)
+    const why = mover === null ? null : whyNot(live.pits, mover, pit)
+    const text =
+      mover === null
+        ? `Wait for ${turnName} to play`
+        : why === 'theirs'
+          ? `Your row is the ${mover === bottom ? 'bottom' : 'top'} one`
+          : why === 'empty'
+            ? 'That pit is empty. Tap one with seeds'
+            : why === 'feed'
+              ? `That one can’t reach ${them}’s row`
+              : null
+    if (!text) return
+    sound('tick')
+    setNo({ text, n: Date.now() })
+  }
+
   /** a player's strip, on their own side of the board */
   const strip = (s: Seat, side: 'top' | 'bottom') => {
     const turn = inMatch && (view.busy && last ? last.seat : live.turn) === s
@@ -145,18 +173,22 @@ export function OwareMatch({ room, me, exit }: { room: Room; me: Me; exit: Match
       </p>
 
       <div className="ch-stage">
-        <OwareTable live={live} view={view} bottom={bottom} active={mover} onSow={sow} />
+        <OwareTable live={live} view={view} bottom={bottom} active={mover} onSow={sow} onNo={refuse} />
       </div>
 
       {strip(bottom, 'bottom')}
 
       <p className="ch-ends ow-hint">
-        <span>
+        <span key={no?.n} className={no ? 'ow-no' : undefined}>
           {live.result && !view.busy
             ? reasonLine(live, name)
-            : mover !== null && !view.busy && live.moves < 4
-              ? 'Tap a pit on your side to sow it'
-              : `First to ${TO_WIN} seeds`}
+            : no
+              ? no.text
+              : !view.busy && tookNone(live)
+                ? 'Taking every seed isn’t allowed'
+                : mover !== null && !view.busy && live.moves < 4
+                  ? 'Tap a pit on your side to sow it'
+                  : `First to ${TO_WIN} seeds`}
         </span>
       </p>
 

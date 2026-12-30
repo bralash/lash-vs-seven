@@ -14,13 +14,15 @@ interface Props {
   /** the seat allowed to sow now, or null */
   active: Seat | null
   onSow: (pit: number) => void
+  /** tapped one that can't be sown now */
+  onNo: (pit: number) => void
 }
 
 /**
  * The board you play on: the 3D one (board3d), with the flat one kept underneath, unseen. That one holds the
  * buttons for keyboards and screen readers, and shows itself while the 3D loads or on a phone that can't draw it.
  */
-export function OwareTable({ live, view, bottom, active, onSow }: Props) {
+export function OwareTable({ live, view, bottom, active, onSow, onNo }: Props) {
   const { scene, host, waiting } = useScene3D((el, onFail) => load().then((m) => m.createOwareScene(el, onFail)))
   const [hover, setHover] = useState<number | null>(null)
   const [focus, setFocus] = useState<number | null>(null)
@@ -44,7 +46,7 @@ export function OwareTable({ live, view, bottom, active, onSow }: Props) {
     // the hidden buttons (a keyboard's) look after themselves
     if (!scene || (e.target as Element).closest('button')) return
     const pit = over(e)
-    if (pit !== null && legal.includes(pit)) onSow(pit)
+    if (pit !== null) (legal.includes(pit) ? onSow : onNo)(pit)
   }
   const focused = (e: FocusEvent) => {
     const el = e.target as HTMLElement
@@ -61,7 +63,7 @@ export function OwareTable({ live, view, bottom, active, onSow }: Props) {
       onBlur={() => setFocus(null)}
     >
       <div className="ch-grid">
-        <OwareBoard live={live} view={view} bottom={bottom} active={active} onSow={onSow} />
+        <OwareBoard live={live} view={view} bottom={bottom} active={active} onSow={onSow} onNo={onNo} />
       </div>
       <div ref={host} className="ch3d" />
     </div>

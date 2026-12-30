@@ -330,10 +330,13 @@ export const GAMES: GameMeta[] = [
     ops: true,
     tagline: 'Sow, count, capture · first to 25 seeds',
     rules: [
-      { title: 'Sow', body: 'Pick one of the six pits on your side. Its seeds go one by one into the next pits, counter-clockwise — along your row, then round into your opponent’s.' },
-      { title: 'Capture 2s and 3s', body: 'If your last seed lands in your opponent’s pit and makes it exactly 2 or 3, you take them — and the pit before it, and the one before that, as long as each is a 2 or 3 on their side.' },
-      { title: 'Keep them fed', body: 'If your opponent has no seeds, you must sow seeds over to them. A capture that would take every seed they have is cancelled. A pit of 12 or more laps the board and skips the pit it came from.' },
-      { title: 'Win', body: 'First to capture 25 of the 48 seeds wins. If nobody can move — or nothing is captured for 50 moves each — each side keeps the seeds on it and the most seeds wins.' },
+      { title: 'The goal', body: 'There are 48 seeds, four in each pit to start. Win 25 of them and the game is yours.' },
+      { title: 'Your move', body: 'Tap a pit in your own row, the one nearest you. Its seeds drop one by one into the next pits: along your row to the right, then back along the other row.' },
+      { title: 'Win seeds', body: 'Look at where your last seed lands. If it’s in their row and that pit now has 2 or 3 seeds, you take them.' },
+      { title: 'Keep going back', body: 'Then look at the pit just before it. If it’s in their row and has 2 or 3 as well, take those too, and carry on back until a pit has any other number.' },
+      { title: 'Keep them fed', body: 'If the other row is empty, you must play a pit that sends seeds there. If a move would take every seed they have, it still counts, but you take none.' },
+      { title: 'Big pits', body: 'A pit with 12 or more seeds goes all the way round, and skips the pit it came from.' },
+      { title: 'No more moves', body: 'If the player whose turn it is can’t play, or nobody wins a seed for 50 moves each, both players keep the seeds in their own row. The most seeds wins.' },
     ],
   },
   {
